@@ -1,0 +1,59 @@
+# Local development only. Includes a throwaway Postgres container so you
+# don't need access to the production host's shared instance to develop.
+# Production uses docker-compose.prod.yml, which has NO postgres service —
+# see ADR-002 in docs/architecture: production connects to the existing
+# host Postgres instance via DATABASE_URL, not a container of its own.
+name: churchos
+
+networks:
+  churchos_net:
+    driver: bridge
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    networks: [churchos_net]
+    environment:
+      POSTGRES_USER: churchos
+      POSTGRES_PASSWORD: churchos_dev_only
+      POSTGRES_DB: churchos
+    ports:
+      - '5433:5432' # 5432 is taken on the real Hetzner box; irrelevant locally, kept off 5432 for muscle-memory safety
+    volumes:
+      - churchos_postgres_dev:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    networks: [churchos_net]
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    networks: [churchos_net]
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql://churchos:churchos_dev_only@postgres:5432/churchos
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - '3003:3003'
+    depends_on:
+      - postgres
+      - redis
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    networks: [churchos_net]
+    env_file:
+      - ../.env
+    ports:
+      - '3002:3002'
+    depends_on:
+      - api
+
+volumes:
+  churchos_postgres_dev:

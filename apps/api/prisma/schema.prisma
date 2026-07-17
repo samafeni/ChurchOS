@@ -1,0 +1,1072 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// Enums
+// ============================================================
+
+enum Gender {
+  MALE
+  FEMALE
+  NOT_SPECIFIED
+}
+
+enum PersonStatus {
+  VISITOR
+  FIRST_TIMER
+  MEMBER
+  WORKER
+  MINISTER
+  LEADER
+}
+
+enum LifecycleStage {
+  VISITOR
+  FIRST_TIMER
+  MEMBER
+  FOUNDATION_CLASS
+  WORKERS_IN_TRAINING
+  WORKER
+  MINISTERS_IN_TRAINING
+  MINISTER
+  LEADER
+}
+
+enum PastoralStatus {
+  ENGAGED
+  NEW
+  NEEDS_ATTENTION
+  AT_RISK
+}
+
+// HOD is intentionally not a global role here — it is team-scoped via
+// TeamMembership.isHod, since one person can be HOD of one team and a
+// plain member of another. See design note in the Phase 3 summary.
+enum RoleName {
+  SUPER_ADMIN
+  MINISTER_IN_CHARGE
+  ADMIN
+  FINANCE_ADMIN
+  WORKER
+  MEMBER
+}
+
+enum FamilyRole {
+  HEAD
+  SPOUSE
+  DEPENDENT
+}
+
+enum CertificateDesign {
+  A_OFFICIAL_RCCG
+  B_SIMPLE_PROFESSIONAL
+  C_MEMBERSHIP_WELCOME
+}
+
+enum CertificateType {
+  BAPTISM
+  FOUNDATION_CLASS
+  WORKERS_IN_TRAINING
+  MINISTERS_IN_TRAINING
+  SCHOOL_OF_PRAYER
+  RAPHA_NATIONS_HEALING
+  MINISTRY_TEAM_TRAINING
+  MEMBERSHIP_WELCOME
+}
+
+enum CertificateStatus {
+  PENDING
+  APPROVED
+  SENT
+  REVOKED
+}
+
+enum BaptismStatus {
+  AWAITING_DATE
+  DATE_SET
+  POSTPONED
+  COMPLETED
+}
+
+enum PrayerStatus {
+  RECEIVED
+  PRAYING
+  ANSWERED
+  CLOSED
+}
+
+enum TestimonyType {
+  WRITTEN
+  VIDEO
+}
+
+enum TestimonyStatus {
+  PENDING
+  APPROVED
+  FEATURED
+  REJECTED
+  RESUBMISSION_REQUESTED
+}
+
+enum DonationCategory {
+  TITHE
+  OFFERING
+  THANKSGIVING
+  BUILDING_FUND
+  MISSION_GIVING
+  SPECIAL_PROJECT
+}
+
+enum DonationSource {
+  STEWARDSHIP
+  XERO_IMPORT
+  MANUAL_BANK_TRANSFER
+}
+
+enum EventType {
+  SUNDAY
+  CONVENTION
+  OUTREACH
+  PRAYER_NIGHT
+  TONGUES_AND_DECLARATION
+  BIBLE_STUDY
+  MIDWEEK
+  OTHER
+}
+
+enum EventFormat {
+  IN_PERSON
+  ONLINE
+  HYBRID
+}
+
+enum EventPublishState {
+  DRAFT
+  WEBSITE_ONLY
+  SCHEDULED
+  SENT
+}
+
+enum RsvpStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+enum SermonReactionType {
+  PRAY
+  FIRE
+  IDEA
+  HEART
+}
+
+enum AppointmentMode {
+  IN_PERSON
+  ONLINE
+}
+
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum NotificationType {
+  TRAINING
+  PRAYER
+  GIVING
+  EVENT
+  ANNOUNCEMENT
+  BIRTHDAY_ANNIVERSARY
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  PORTAL
+}
+
+enum FeedbackType {
+  GENERAL
+  SERMON
+  EVENT
+  TRAINING
+  PORTAL
+}
+
+enum FeedbackStatus {
+  NEW
+  READ
+  ACTIONED
+  NOTED
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  OPENED
+  CLICKED
+}
+
+// ============================================================
+// Parish & Settings
+// ============================================================
+
+model Parish {
+  id        String   @id @default(uuid())
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  settings        ParishSettings?
+  people          Person[]
+  families        Family[]
+  ministryTeams   MinistryTeam[]
+  trainingCourses TrainingCourse[]
+  events          Event[]
+  sermons         Sermon[]
+  sermonSeries    SermonSeries[]
+  donations       Donation[]
+  specialProjects SpecialProject[]
+  appointments    Appointment[]
+  numberSequences NumberSequence[]
+  auditLogs       AuditLog[]
+}
+
+model ParishSettings {
+  id       String @id @default(uuid())
+  parishId String @unique
+  parish   Parish @relation(fields: [parishId], references: [id])
+
+  legalName             String
+  charityNumber         String
+  tagline               String?
+  address               String
+  serviceTimesJson      Json
+  brandColorsJson       Json
+  socialLinksJson       Json
+  bankAccountName       String?
+  bankAccountNumber     String?
+  bankSortCode          String?
+  whatsappCommunityLink String?
+
+  // Feature flags for deferred integrations — see ADR-005.
+  // Turning any of these on is a flag flip, not a migration.
+  oauthLoginEnabled          Boolean @default(false)
+  socialAutoPostEnabled      Boolean @default(false)
+  xeroReconciliationEnabled  Boolean @default(false)
+  whatsappBusinessApiEnabled Boolean @default(false)
+
+  updatedAt DateTime @updatedAt
+}
+
+// Concurrency-safe sequential numbering. 1-19 are reserved and assigned
+// manually by the Pastor outside this sequence; MEMBER sequence starts at 20.
+model NumberSequence {
+  id        String @id @default(uuid())
+  parishId  String
+  parish    Parish @relation(fields: [parishId], references: [id])
+  type      String // "MEMBER" | "VOLUNTEER"
+  nextValue Int    @default(20)
+
+  @@unique([parishId, type])
+}
+
+// ============================================================
+// Identity
+// ============================================================
+
+model Person {
+  id       String @id @default(uuid())
+  parishId String
+  parish   Parish @relation(fields: [parishId], references: [id])
+
+  memberNumber    String? @unique
+  volunteerNumber String? @unique
+
+  firstName        String
+  lastName         String
+  email            String  @unique
+  phone            String?
+  alternativePhone String?
+  gender           Gender  @default(NOT_SPECIFIED)
+  dateOfBirth      DateTime?
+
+  status         PersonStatus   @default(VISITOR)
+  lifecycleStage LifecycleStage @default(VISITOR)
+  pastoralStatus PastoralStatus @default(NEW)
+
+  isBaptised           Boolean @default(false)
+  previousWorkerStatus Boolean @default(false)
+  previousChurchName   String?
+  previousPastorName   String?
+  previousPastorEmail  String?
+
+  giftAidEligible      Boolean @default(false)
+  emailMarketingOptOut Boolean @default(false)
+  inChurchDirectory    Boolean @default(false)
+
+  referralCode       String   @unique
+  referredByPersonId String?
+  referredBy         Person?  @relation("Referrals", fields: [referredByPersonId], references: [id])
+  referredPeople     Person[] @relation("Referrals")
+
+  trainingStreak Int @default(0)
+
+  // Auth — email/password is the only method wired for v1 (ADR-006).
+  passwordHash        String?
+  twoFactorEnabled    Boolean   @default(false)
+  twoFactorSecret     String?
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+
+  // 14-17: portal access with recorded parental consent, linked to a guardian.
+  // Auto-upgrades to a full unrestricted profile at 18 (see 18th-Birthday workflow).
+  isMinor           Boolean   @default(false)
+  guardianPersonId  String?
+  guardian          Person?   @relation("GuardianOf", fields: [guardianPersonId], references: [id])
+  dependents        Person[]  @relation("GuardianOf")
+  parentalConsentAt DateTime?
+
+  familyId   String?
+  family     Family?     @relation(fields: [familyId], references: [id])
+  familyRole FamilyRole?
+
+  weddingAnniversary DateTime?
+  maritalStatus      String?
+  occupation         String?
+  address            String?
+  nationality        String?
+  photoUrl           String?
+
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roles                 PersonRole[]
+  teamMemberships       TeamMembership[]
+  enrollments           Enrollment[]
+  certificates          Certificate[]
+  baptismRecord         BaptismRecord?
+  prayerRequests        PrayerRequest[]
+  testimonies           Testimony[]
+  donations             Donation[]
+  giftAidDeclarations   GiftAidDeclaration[]
+  eventRsvps            EventRsvp[]
+  appointments          Appointment[]
+  notifications         Notification[]
+  emailLogs             EmailLog[]
+  smsLogs               SmsLog[]
+  feedback              Feedback[]
+  pastoralNotes         PastoralNote[]      @relation("NotesAboutPerson")
+  pastoralNotesAuthored PastoralNote[]      @relation("NotesAuthoredBy")
+  sermonReactions       SermonReaction[]
+  sermonComments        SermonComment[]
+  sermonFavorites       SermonFavorite[]
+  sermonDownloads       SermonDownloadLog[]
+  sermonProgress        SermonProgress[]
+  auditLogEntries       AuditLog[]
+  refreshTokens         RefreshToken[]
+  loginHistory          LoginHistory[]
+  referralMilestones    ReferralMilestone[]
+  assignedTasks         InternalTask[]      @relation("TaskAssignee")
+  createdTasks          InternalTask[]      @relation("TaskCreator")
+
+  @@index([parishId])
+  @@index([status])
+  @@index([pastoralStatus])
+}
+
+model PersonRole {
+  id        String   @id @default(uuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id])
+  role      RoleName
+  grantedAt DateTime @default(now())
+
+  @@unique([personId, role])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  personId  String
+  person    Person    @relation(fields: [personId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model LoginHistory {
+  id         String   @id @default(uuid())
+  personId   String
+  person     Person   @relation(fields: [personId], references: [id])
+  ipAddress  String?
+  userAgent  String?
+  successful Boolean
+  createdAt  DateTime @default(now())
+}
+
+// ============================================================
+// Family
+// ============================================================
+
+model Family {
+  id                String   @id @default(uuid())
+  parishId          String
+  parish            Parish   @relation(fields: [parishId], references: [id])
+  householdName     String
+  primaryContactId  String?
+  createdAt         DateTime @default(now())
+
+  members  Person[]
+  children FamilyChild[]
+}
+
+// Under-14 dependents with no login capability — a lightweight record,
+// not a Person. 10-13 may optionally carry their own email/phone; under-10
+// never does (family email/phone used instead).
+model FamilyChild {
+  id          String    @id @default(uuid())
+  familyId    String
+  family      Family    @relation(fields: [familyId], references: [id])
+  firstName   String
+  lastName    String
+  dateOfBirth DateTime
+  gender      Gender    @default(NOT_SPECIFIED)
+  email       String?
+  phone       String?
+  createdAt   DateTime  @default(now())
+}
+
+model ImportBatch {
+  id         String   @id @default(uuid())
+  source     String
+  importedBy String
+  rowCount   Int
+  createdAt  DateTime @default(now())
+
+  people Person[]
+}
+
+// ============================================================
+// Ministry Teams
+// ============================================================
+
+model MinistryTeam {
+  id        String   @id @default(uuid())
+  parishId  String
+  parish    Parish   @relation(fields: [parishId], references: [id])
+  name      String
+  createdAt DateTime @default(now())
+
+  memberships     TeamMembership[]
+  trainingCourses TrainingCourse[]
+}
+
+model TeamMembership {
+  id                   String    @id @default(uuid())
+  teamId               String
+  team                 MinistryTeam @relation(fields: [teamId], references: [id])
+  personId             String
+  person               Person    @relation(fields: [personId], references: [id])
+  isHod                Boolean   @default(false)
+  hodSince             DateTime?
+  hodHandoverExpiresAt DateTime?
+  joinedAt             DateTime  @default(now())
+
+  @@unique([teamId, personId])
+}
+
+// ============================================================
+// Training
+// ============================================================
+
+model TrainingCourse {
+  id                   String   @id @default(uuid())
+  parishId             String
+  parish               Parish   @relation(fields: [parishId], references: [id])
+  ministryTeamId       String?
+  ministryTeam         MinistryTeam? @relation(fields: [ministryTeamId], references: [id])
+
+  name                 String
+  description          String?
+  certificateDesign    CertificateDesign
+  certificateType      CertificateType
+  requiresInvitation   Boolean  @default(false)
+  prerequisiteCourseId String?
+  prerequisiteCourse   TrainingCourse?  @relation("Prerequisite", fields: [prerequisiteCourseId], references: [id])
+  dependentCourses     TrainingCourse[] @relation("Prerequisite")
+  isPublished          Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lessons     Lesson[]
+  enrollments Enrollment[]
+}
+
+model Lesson {
+  id                 String  @id @default(uuid())
+  courseId           String
+  course             TrainingCourse @relation(fields: [courseId], references: [id])
+  order              Int
+  title              String
+  bunnyVideoId       String?
+  articleContent     String?
+  pdfUrl             String?
+  reflectionQuestion String?
+
+  progress LessonProgress[]
+
+  @@unique([courseId, order])
+}
+
+model Enrollment {
+  id                   String    @id @default(uuid())
+  personId             String
+  person               Person    @relation(fields: [personId], references: [id])
+  courseId             String
+  course               TrainingCourse @relation(fields: [courseId], references: [id])
+  enrolledAt           DateTime  @default(now())
+  completedAt          DateTime?
+  lastActivityAt       DateTime  @default(now())
+  abandonedAlertSentAt DateTime?
+
+  lessonProgress LessonProgress[]
+
+  @@unique([personId, courseId])
+}
+
+model LessonProgress {
+  id            String    @id @default(uuid())
+  enrollmentId  String
+  enrollment    Enrollment @relation(fields: [enrollmentId], references: [id])
+  lessonId      String
+  lesson        Lesson     @relation(fields: [lessonId], references: [id])
+  completedAt   DateTime?
+  resumeSeconds Int        @default(0)
+
+  @@unique([enrollmentId, lessonId])
+}
+
+// ============================================================
+// Certificates
+// ============================================================
+
+model Certificate {
+  id                 String   @id @default(uuid())
+  personId           String
+  person             Person   @relation(fields: [personId], references: [id])
+  type               CertificateType
+  design             CertificateDesign
+  status             CertificateStatus @default(PENDING)
+  pdfUrl             String?
+  approvedByPersonId String?
+  approvedAt         DateTime?
+  sentAt             DateTime?
+  revokedAt          DateTime?
+  revocationReason   String?
+  createdAt          DateTime @default(now())
+}
+
+// ============================================================
+// Baptism
+// ============================================================
+
+model BaptismRecord {
+  id       String @id @default(uuid())
+  personId String @unique
+  person   Person @relation(fields: [personId], references: [id])
+
+  status         BaptismStatus @default(AWAITING_DATE)
+  christianName  String?
+  dateOfBirth    DateTime?
+  formerReligion String?
+  homeAddress    String?
+
+  minister      String?
+  scheduledDate DateTime?
+  venue         String?
+  parishAddress String?
+  charityNumber String?
+
+  alreadyBaptisedElsewhere Boolean @default(false)
+  priorCertificateUrl      String?
+
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  postponements BaptismPostponement[]
+}
+
+model BaptismPostponement {
+  id              String        @id @default(uuid())
+  baptismRecordId String
+  baptismRecord   BaptismRecord @relation(fields: [baptismRecordId], references: [id])
+  reason          String
+  previousDate    DateTime?
+  newDate         DateTime?
+  isTbc           Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+}
+
+// ============================================================
+// Prayer & Testimony
+// ============================================================
+
+model PrayerRequest {
+  id       String  @id @default(uuid())
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id])
+
+  guestName  String?
+  guestEmail String?
+  guestPhone String?
+
+  category             String
+  request              String
+  isUrgent             Boolean  @default(false)
+  shareAnonymously     Boolean  @default(false)
+  status               PrayerStatus @default(RECEIVED)
+  isStillStanding      Boolean  @default(false)
+  sharedToPrayerTeamAt DateTime?
+  answeredAt           DateTime?
+  closedAt             DateTime?
+
+  createdAt DateTime @default(now())
+}
+
+model Testimony {
+  id                    String  @id @default(uuid())
+  personId              String?
+  person                Person? @relation(fields: [personId], references: [id])
+  sourcePrayerRequestId String?
+
+  type        TestimonyType
+  content     String?
+  videoUrl    String?
+  isAnonymous Boolean @default(false)
+  status      TestimonyStatus @default(PENDING)
+  isFeatured  Boolean @default(false)
+
+  createdAt   DateTime  @default(now())
+  moderatedAt DateTime?
+}
+
+// ============================================================
+// Giving
+// ============================================================
+
+model Donation {
+  id       String @id @default(uuid())
+  parishId String
+  parish   Parish @relation(fields: [parishId], references: [id])
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id])
+
+  category         DonationCategory
+  amount           Decimal @db.Decimal(10, 2)
+  source           DonationSource
+  specialProjectId String?
+  specialProject   SpecialProject? @relation(fields: [specialProjectId], references: [id])
+
+  stewardshipReference String?
+  xeroReference        String?
+  matchedByEmail       Boolean @default(false)
+
+  receiptSentAt DateTime?
+  createdAt     DateTime @default(now())
+}
+
+model GiftAidDeclaration {
+  id           String   @id @default(uuid())
+  personId     String
+  person       Person   @relation(fields: [personId], references: [id])
+  isUkTaxpayer Boolean
+  declaredAt   DateTime @default(now())
+  homeAddress  String
+  postcode     String
+}
+
+model SpecialProject {
+  id           String   @id @default(uuid())
+  parishId     String
+  parish       Parish   @relation(fields: [parishId], references: [id])
+  name         String
+  description  String?
+  targetAmount Decimal  @db.Decimal(10, 2)
+  endDate      DateTime
+  isClosed     Boolean  @default(false)
+  closedAt     DateTime?
+
+  donations Donation[]
+}
+
+// ============================================================
+// Events
+// ============================================================
+
+model Event {
+  id       String @id @default(uuid())
+  parishId String
+  parish   Parish @relation(fields: [parishId], references: [id])
+
+  title          String
+  type           EventType
+  format         EventFormat
+  description    String?
+  startsAt       DateTime
+  endsAt         DateTime
+  venue          String?
+  onlineJoinLink String?
+  thumbnailUrl   String?
+
+  isRecurring    Boolean @default(false)
+  recurrenceRule String?
+
+  capacity           Int?
+  waitlistEnabled    Boolean @default(false)
+  requiresPreCapture Boolean @default(false)
+
+  publishState EventPublishState @default(DRAFT)
+  publishedAt  DateTime?
+  cancelledAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rsvps         EventRsvp[]
+  postponements EventPostponement[]
+}
+
+model EventPostponement {
+  id           String   @id @default(uuid())
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id])
+  reason       String?
+  previousDate DateTime?
+  newDate      DateTime?
+  isTbc        Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model EventRsvp {
+  id         String  @id @default(uuid())
+  eventId    String
+  event      Event   @relation(fields: [eventId], references: [id])
+  personId   String?
+  person     Person? @relation(fields: [personId], references: [id])
+  guestName  String?
+  guestEmail String?
+  guestCount Int     @default(0)
+  status     RsvpStatus @default(CONFIRMED)
+  createdAt  DateTime @default(now())
+}
+
+// ============================================================
+// Sermons
+// ============================================================
+
+model Speaker {
+  id       String  @id @default(uuid())
+  name     String
+  bio      String?
+  photoUrl String?
+
+  sermons Sermon[]
+}
+
+model SermonSeries {
+  id          String  @id @default(uuid())
+  parishId    String
+  parish      Parish  @relation(fields: [parishId], references: [id])
+  name        String
+  description String?
+
+  sermons Sermon[]
+}
+
+model Sermon {
+  id        String  @id @default(uuid())
+  parishId  String
+  parish    Parish  @relation(fields: [parishId], references: [id])
+  seriesId  String?
+  series    SermonSeries? @relation(fields: [seriesId], references: [id])
+  speakerId String?
+  speaker   Speaker? @relation(fields: [speakerId], references: [id])
+
+  title        String
+  bunnyVideoId String
+  notes        String?
+  topic        String?
+
+  allowDownload  Boolean @default(true)
+  allowReactions Boolean @default(true)
+  allowComments  Boolean @default(true)
+  isPublic       Boolean @default(true)
+
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  reactions SermonReaction[]
+  comments  SermonComment[]
+  favorites SermonFavorite[]
+  downloads SermonDownloadLog[]
+  progress  SermonProgress[]
+}
+
+model SermonReaction {
+  id        String  @id @default(uuid())
+  sermonId  String
+  sermon    Sermon  @relation(fields: [sermonId], references: [id])
+  personId  String
+  person    Person  @relation(fields: [personId], references: [id])
+  type      SermonReactionType
+  createdAt DateTime @default(now())
+
+  @@unique([sermonId, personId, type])
+}
+
+model SermonComment {
+  id        String   @id @default(uuid())
+  sermonId  String
+  sermon    Sermon   @relation(fields: [sermonId], references: [id])
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id])
+  content   String   @db.VarChar(280)
+  createdAt DateTime @default(now())
+}
+
+model SermonFavorite {
+  id        String   @id @default(uuid())
+  sermonId  String
+  sermon    Sermon   @relation(fields: [sermonId], references: [id])
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([sermonId, personId])
+}
+
+// Every row is one download; the API enforces the 3-per-member limit
+// by counting rows for (sermonId, personId) — no separate counter column
+// to keep the log itself as the single source of truth.
+model SermonDownloadLog {
+  id        String   @id @default(uuid())
+  sermonId  String
+  sermon    Sermon   @relation(fields: [sermonId], references: [id])
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model SermonProgress {
+  id             String   @id @default(uuid())
+  sermonId       String
+  sermon         Sermon   @relation(fields: [sermonId], references: [id])
+  personId       String
+  person         Person   @relation(fields: [personId], references: [id])
+  watchedSeconds Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([sermonId, personId])
+}
+
+// ============================================================
+// Appointments
+// ============================================================
+
+model AppointmentAvailability {
+  id                  String @id @default(uuid())
+  dayOfWeek           Int    // 0 = Sunday .. 6 = Saturday
+  startTime           String // "09:00"
+  endTime             String // "17:00"
+  slotDurationMinutes Int    @default(60)
+  bufferMinutes       Int    @default(15)
+  maxPerDay           Int?
+}
+
+model Appointment {
+  id       String @id @default(uuid())
+  parishId String
+  parish   Parish @relation(fields: [parishId], references: [id])
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id])
+
+  guestName  String?
+  guestEmail String?
+  guestPhone String?
+
+  mode        AppointmentMode
+  scheduledAt DateTime
+  venue       String?
+  teamsLink   String?
+  status      AppointmentStatus @default(REQUESTED)
+  confirmedAt DateTime?
+
+  createdAt DateTime @default(now())
+}
+
+// ============================================================
+// Notifications & Communications
+// ============================================================
+
+model Notification {
+  id        String  @id @default(uuid())
+  personId  String
+  person    Person  @relation(fields: [personId], references: [id])
+  type      NotificationType
+  title     String
+  body      String
+  channel   NotificationChannel
+  readAt    DateTime?
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model EmailLog {
+  id          String  @id @default(uuid())
+  personId    String?
+  person      Person? @relation(fields: [personId], references: [id])
+  templateKey String
+  subject     String
+  status      MessageStatus @default(QUEUED)
+  openedAt    DateTime?
+  clickedAt   DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model SmsLog {
+  id          String  @id @default(uuid())
+  personId    String?
+  person      Person? @relation(fields: [personId], references: [id])
+  templateKey String
+  body        String
+  status      MessageStatus @default(QUEUED)
+  createdAt   DateTime @default(now())
+}
+
+model CommunicationTemplate {
+  id        String  @id @default(uuid())
+  key       String  @unique
+  channel   NotificationChannel
+  subject   String?
+  body      String
+  isDefault Boolean @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model CommunicationBroadcast {
+  id      String  @id @default(uuid())
+  scope   String  // "EVERYONE" | "TEAM" | "SEGMENT" | "INDIVIDUAL"
+  channel NotificationChannel
+  subject String?
+  body    String
+  sentAt  DateTime?
+  createdAt DateTime @default(now())
+
+  recipients CommunicationBroadcastRecipient[]
+}
+
+model CommunicationBroadcastRecipient {
+  id          String  @id @default(uuid())
+  broadcastId String
+  broadcast   CommunicationBroadcast @relation(fields: [broadcastId], references: [id])
+  personId    String
+  status      MessageStatus @default(QUEUED)
+  openedAt    DateTime?
+  clickedAt   DateTime?
+}
+
+// ============================================================
+// Referrals
+// ============================================================
+
+model ReferralMilestone {
+  id             String   @id @default(uuid())
+  personId       String
+  person         Person   @relation(fields: [personId], references: [id])
+  milestone      Int      // 1, 3, 5, 10, 15, ...
+  achievedAt     DateTime @default(now())
+  acknowledgedAt DateTime?
+
+  @@unique([personId, milestone])
+}
+
+// ============================================================
+// Feedback
+// ============================================================
+
+model Feedback {
+  id          String  @id @default(uuid())
+  personId    String?
+  person      Person? @relation(fields: [personId], references: [id])
+  isAnonymous Boolean @default(false)
+  type        FeedbackType
+  content     String
+  status      FeedbackStatus @default(NEW)
+  sentiment   String?
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// Pastoral Notes & Audit
+// ============================================================
+
+model PastoralNote {
+  id             String @id @default(uuid())
+  personId       String
+  person         Person @relation("NotesAboutPerson", fields: [personId], references: [id])
+  authorPersonId String
+  author         Person @relation("NotesAuthoredBy", fields: [authorPersonId], references: [id])
+  content        String
+  createdAt      DateTime @default(now())
+}
+
+model AuditLog {
+  id            String  @id @default(uuid())
+  parishId      String?
+  parish        Parish? @relation(fields: [parishId], references: [id])
+  actorPersonId String?
+  actor         Person? @relation(fields: [actorPersonId], references: [id])
+  action        String
+  entityType    String
+  entityId      String
+  beforeJson    Json?
+  afterJson     Json?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// ============================================================
+// Internal Tasks (Admin Internal Calendar)
+// ============================================================
+
+model InternalTask {
+  id             String   @id @default(uuid())
+  assignedToId   String
+  assignedTo     Person   @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  assignedById   String
+  assignedBy     Person   @relation("TaskCreator", fields: [assignedById], references: [id])
+  title          String
+  dueAt          DateTime
+  status         String   @default("PENDING")
+  reminderSentAt DateTime?
+  createdAt      DateTime @default(now())
+}

@@ -1,0 +1,56 @@
+# Production. No postgres service here — this connects to the existing
+# Hetzner host's Postgres instance (a new database + role, not a new server;
+# see ADR-002). No redis service is shared either — ChurchOS gets its own,
+# isolated (ADR-003). Neither raphanations-next, facnations, nor the host's
+# existing n8n instance are referenced or modified by this file.
+#
+# TODO before first deploy: confirm how the host Postgres is actually
+# reachable from a container on churchos_net —
+#   - if Postgres runs natively on the host (not in Docker): DATABASE_URL
+#     should target `host.docker.internal` (the extra_hosts entry below
+#     enables this on Linux) at its usual port.
+#   - if Postgres runs in its own Docker container already: join that
+#     container's network here instead of (or in addition to) churchos_net,
+#     and target its service name.
+name: churchos
+
+networks:
+  churchos_net:
+    driver: bridge
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [churchos_net]
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    networks: [churchos_net]
+    env_file:
+      - ../.env
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '127.0.0.1:3003:3003' # localhost-only — Nginx on the host proxies in; never exposed beyond it
+    depends_on:
+      - redis
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    networks: [churchos_net]
+    env_file:
+      - ../.env
+    ports:
+      - '127.0.0.1:3002:3002' # localhost-only — Nginx on the host proxies in; never exposed beyond it
+    depends_on:
+      - api

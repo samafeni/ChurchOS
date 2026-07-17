@@ -1,0 +1,2909 @@
+openapi: 3.0.3
+info:
+  title: ChurchOS API
+  version: 1.0.0
+  description: >
+    RCCG Carlisle Prayer Chapel — ChurchOS backend. Every endpoint sits behind
+    JWT auth unless tagged `public`. Role gates are documented via the
+    `x-roles` vendor extension: SUPER_ADMIN, MINISTER_IN_CHARGE, ADMIN,
+    FINANCE_ADMIN, WORKER, MEMBER, TEAM_HOD (team-scoped, see ADR on
+    TeamMembership.isHod), SELF (the authenticated person acting on their own
+    record), and PUBLIC (no auth required).
+  license:
+    name: Proprietary — All Rights Reserved
+servers:
+  - url: https://rccgcarlisle.org/api
+    description: Production (Nginx proxies to NestJS on :3003)
+
+tags:
+  - name: Auth
+    description: Login, tokens, password reset, and 2FA enrollment.
+  - name: People
+    description: Member/visitor records, the "I'm New" and member-form journeys, baptism, pastoral notes, and GDPR data actions.
+  - name: Families
+    description: Household grouping and under-14 dependent records.
+  - name: Parishes
+    description: Multi-parish scaffold and church-wide settings, including the deferred-integration feature flags.
+  - name: MinistryTeams
+    description: Teams, membership, and HOD assignment with handover.
+  - name: Training
+    description: Courses, lessons, enrollment, and progress tracking.
+  - name: Sermons
+    description: Sermon library, live/VOD handoff, reactions, comments, and downloads.
+  - name: Events
+    description: Event creation, publishing, RSVPs, cancellation, and postponement.
+  - name: Prayer
+    description: Prayer request intake, status workflow, and the Still Standing list.
+  - name: Testimonies
+    description: Testimony submission and moderation queue.
+  - name: Giving
+    description: Donations, Gift Aid, special projects, and Xero reconciliation.
+  - name: Certificates
+    description: Certificate issuance, the approval queue, and revocation.
+  - name: Communications
+    description: Broadcasts and editable message templates.
+  - name: Referrals
+    description: Referral codes, leaderboard, and milestone tracking.
+  - name: Feedback
+    description: Member feedback intake, moderation, and sentiment analytics.
+  - name: Appointments
+    description: Pastoral appointment booking and slot configuration.
+  - name: Notifications
+    description: In-portal notifications and per-type channel preferences.
+  - name: Reports
+    description: Admin reporting across people, training, giving, engagement, events, referrals, and pastoral care.
+  - name: Webhooks
+    description: Inbound callbacks only — n8n, Stewardship, and Bunny.net (see ADR-008).
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ============================================================
+  # Auth
+  # ============================================================
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: postAuthLogin
+      summary: Email + password login
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Authenticated. Refresh token set as httpOnly cookie.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  person: { $ref: '#/components/schemas/PersonSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: postAuthRefresh
+      summary: Exchange refresh cookie for a new access token
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: New access token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: postAuthLogout
+      summary: Revoke the current refresh token
+      x-roles: [SELF]
+      responses:
+        '204': { description: Logged out }
+
+  /auth/password/forgot:
+    post:
+      tags: [Auth]
+      operationId: postAuthPasswordForgot
+      summary: Request a password reset (email link or SMS code)
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                method: { type: string, enum: [EMAIL, SMS] }
+      responses:
+        '202': { description: Reset instructions sent if the account exists }
+
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      operationId: postAuthPasswordReset
+      summary: Complete a password reset
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, format: password }
+      responses:
+        '200': { description: Password updated }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /auth/2fa/enable:
+    post:
+      tags: [Auth]
+      operationId: postAuth2faEnable
+      summary: Begin 2FA enrollment (returns a TOTP QR payload)
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: TOTP secret + QR data URI
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret: { type: string }
+                  qrDataUri: { type: string }
+
+  /auth/2fa/verify:
+    post:
+      tags: [Auth]
+      operationId: postAuth2faVerify
+      summary: Confirm a 2FA code to finish enrollment or to satisfy step-up auth
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200': { description: 2FA confirmed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getAuthMe
+      summary: Current authenticated person, roles, and team memberships
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+
+  # ============================================================
+  # People
+  # ============================================================
+  /people/public/im-new:
+    post:
+      tags: [People]
+      operationId: postPeoplePublicImNew
+      summary: "Public 'I'm New' entry form (online + in-church QR variants)"
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImNewSubmission' }
+      responses:
+        '201': { description: Visitor record created; welcome workflow triggered }
+
+  /people/public/member-form:
+    post:
+      tags: [People]
+      operationId: postPeoplePublicMemberForm
+      summary: Full member-form completion (post welcome-video)
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberFormSubmission' }
+      responses:
+        '200': { description: Profile completed; certificate queued }
+
+  /people:
+    get:
+      tags: [People]
+      operationId: getPeople
+      summary: List / search members
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Matches name, email, phone, member number, volunteer number
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/PersonStatus' }
+        - in: query
+          name: pastoralStatus
+          schema: { $ref: '#/components/schemas/PastoralStatus' }
+        - in: query
+          name: teamId
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PersonSummary' }
+    post:
+      tags: [People]
+      operationId: postPeople
+      summary: Create a member directly (admin path, outside the visitor journey)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+
+  /people/import:
+    post:
+      tags: [People]
+      operationId: postPeopleImport
+      summary: Bulk legacy-member CSV import
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '202':
+          description: Import batch accepted; chaser sequence scheduled for incomplete rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  importBatchId: { type: string }
+                  rowCount: { type: integer }
+
+  /people/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/PersonId' }
+    get:
+      tags: [People]
+      operationId: getPeopleById
+      summary: Get a member's full profile
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD, SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [People]
+      operationId: patchPeopleById
+      summary: Update a member profile (field-level approval rules enforced server-side — name/email/DOB require admin approval)
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+    delete:
+      tags: [People]
+      operationId: deletePeopleById
+      summary: GDPR right-to-erasure — anonymises the record, history preserved
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '202': { description: Anonymisation scheduled }
+
+  /people/{id}/pastoral-notes:
+    parameters:
+      - { $ref: '#/components/parameters/PersonId' }
+    get:
+      tags: [People]
+      operationId: getPeopleByIdPastoralNotes
+      summary: List pastoral notes (Pastor + Admin only, never HOD)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PastoralNote' }
+    post:
+      tags: [People]
+      operationId: postPeopleByIdPastoralNotes
+      summary: Add a pastoral note
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+      responses:
+        '201': { description: Note added }
+
+  /people/{id}/activity-log:
+    parameters:
+      - { $ref: '#/components/parameters/PersonId' }
+    get:
+      tags: [People]
+      operationId: getPeopleByIdActivityLog
+      summary: Audit trail scoped to this person (reads AuditLog)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditLogEntry' }
+
+  /people/{id}/baptism:
+    parameters:
+      - { $ref: '#/components/parameters/PersonId' }
+    get:
+      tags: [People]
+      operationId: getPeopleByIdBaptism
+      summary: Get baptism record
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BaptismRecord' }
+    patch:
+      tags: [People]
+      operationId: patchPeopleByIdBaptism
+      summary: Member fills in their baptism details (Christian name, former religion, home address)
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BaptismMemberDetails' }
+      responses:
+        '200': { description: Updated }
+
+  /people/{id}/baptism/schedule:
+    post:
+      tags: [People]
+      operationId: postPeopleByIdBaptismSchedule
+      summary: Admin sets/changes the baptism date, minister, and venue
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/PersonId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledDate]
+              properties:
+                scheduledDate: { type: string, format: date }
+                minister: { type: string }
+                venue: { type: string }
+      responses:
+        '200': { description: Scheduled; member notified }
+
+  /people/{id}/baptism/postpone:
+    post:
+      tags: [People]
+      operationId: postPeopleByIdBaptismPostpone
+      summary: Postpone a scheduled baptism (reason required, logged)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/PersonId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+                newDate: { type: string, format: date, nullable: true }
+                isTbc: { type: boolean, default: false }
+      responses:
+        '200': { description: Postponed; member notified }
+
+  /people/{id}/baptism/mark-baptised:
+    post:
+      tags: [People]
+      operationId: postPeopleByIdBaptismMarkBaptised
+      summary: Mark baptism complete (day-of admin action) — queues Design A certificate
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/PersonId' }
+      responses:
+        '200': { description: Marked complete; certificate queued for Pastor approval }
+
+  /people/{id}/baptism/upload-certificate:
+    post:
+      tags: [People]
+      operationId: postPeopleByIdBaptismUploadCertificate
+      summary: "Already-baptised path: member uploads prior certificate for admin verification"
+      x-roles: [SELF]
+      parameters:
+        - { $ref: '#/components/parameters/PersonId' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '202': { description: Submitted for admin verification }
+
+  # ============================================================
+  # Families
+  # ============================================================
+  /families:
+    get:
+      tags: [Families]
+      operationId: getFamilies
+      summary: List households
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Family' }
+    post:
+      tags: [Families]
+      operationId: postFamilies
+      summary: Create a household
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyCreate' }
+      responses:
+        '201': { description: Created }
+
+  /families/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/FamilyId' }
+    get:
+      tags: [Families]
+      operationId: getFamiliesById
+      summary: Get a household
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Family' }
+    patch:
+      tags: [Families]
+      operationId: patchFamiliesById
+      summary: Update household details
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyCreate' }
+      responses:
+        '200': { description: Updated }
+
+  /families/{id}/children:
+    parameters:
+      - { $ref: '#/components/parameters/FamilyId' }
+    post:
+      tags: [Families]
+      operationId: postFamiliesByIdChildren
+      summary: Add a dependent under 14 (no login, basic record only)
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyChild' }
+      responses:
+        '201': { description: Added }
+
+  /families/{id}/children/{childId}:
+    parameters:
+      - { $ref: '#/components/parameters/FamilyId' }
+      - in: path
+        name: childId
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Families]
+      operationId: patchFamiliesByIdChildrenByChildId
+      summary: Update a dependent's record
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyChild' }
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [Families]
+      operationId: deleteFamiliesByIdChildrenByChildId
+      summary: Remove a dependent record
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '204': { description: Removed }
+
+  # ============================================================
+  # Parishes (multi-parish scaffold — inactive today)
+  # ============================================================
+  /parishes:
+    get:
+      tags: [Parishes]
+      operationId: getParishes
+      summary: List parishes (single row today; multi-parish toggle is a Settings switch)
+      x-roles: [SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Parish' }
+    post:
+      tags: [Parishes]
+      operationId: postParishes
+      summary: Add a parish (only meaningful once multi-parish is activated)
+      x-roles: [SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Parish' }
+      responses:
+        '201': { description: Created }
+
+  /parishes/{id}/settings:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Parishes]
+      operationId: getParishesByIdSettings
+      summary: Church profile, brand, bank details, and integration feature flags
+      x-roles: [SUPER_ADMIN, ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ParishSettings' }
+    patch:
+      tags: [Parishes]
+      operationId: patchParishesByIdSettings
+      summary: Update church settings (including OAuth/social/Xero/WhatsApp-Business flags — see ADR-005)
+      x-roles: [SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ParishSettings' }
+      responses:
+        '200': { description: Updated }
+
+  # ============================================================
+  # Ministry Teams
+  # ============================================================
+  /ministry-teams:
+    get:
+      tags: [MinistryTeams]
+      operationId: getMinistryTeams
+      summary: List ministry teams
+      x-roles: [ADMIN, SUPER_ADMIN, MEMBER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MinistryTeam' }
+    post:
+      tags: [MinistryTeams]
+      operationId: postMinistryTeams
+      summary: Create a ministry team
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '201': { description: Created }
+
+  /ministry-teams/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/TeamId' }
+    get:
+      tags: [MinistryTeams]
+      operationId: getMinistryTeamsById
+      summary: Team detail — members, HOD, training, events, announcements
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD, MEMBER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinistryTeamDetail' }
+
+  /ministry-teams/{id}/members:
+    parameters:
+      - { $ref: '#/components/parameters/TeamId' }
+    post:
+      tags: [MinistryTeams]
+      operationId: postMinistryTeamsByIdMembers
+      summary: Add a member to the team (HOD notified, no approval needed)
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personId]
+              properties:
+                personId: { type: string }
+      responses:
+        '201': { description: Added }
+
+  /ministry-teams/{id}/members/{personId}:
+    parameters:
+      - { $ref: '#/components/parameters/TeamId' }
+      - in: path
+        name: personId
+        required: true
+        schema: { type: string }
+    delete:
+      tags: [MinistryTeams]
+      operationId: deleteMinistryTeamsByIdMembersByPersonId
+      summary: Remove a member from the team
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD]
+      responses:
+        '204': { description: Removed }
+
+  /ministry-teams/{id}/hod:
+    parameters:
+      - { $ref: '#/components/parameters/TeamId' }
+    post:
+      tags: [MinistryTeams]
+      operationId: postMinistryTeamsByIdHod
+      summary: Change HOD — new HOD gets immediate access, old HOD gets 7-day read-only
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personId]
+              properties:
+                personId: { type: string }
+      responses:
+        '200': { description: HOD changed; handover reminder scheduled }
+
+  # ============================================================
+  # Training
+  # ============================================================
+  /training/courses:
+    get:
+      tags: [Training]
+      operationId: getTrainingCourses
+      summary: List courses (visibility gated — never shown until signup + assignment)
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD, MEMBER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TrainingCourseSummary' }
+    post:
+      tags: [Training]
+      operationId: postTrainingCourses
+      summary: Course builder — details, lessons, settings, publish
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrainingCourseCreate' }
+      responses:
+        '201': { description: Created }
+
+  /training/courses/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/CourseId' }
+    get:
+      tags: [Training]
+      operationId: getTrainingCoursesById
+      summary: Course detail with lessons
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD, MEMBER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingCourseDetail' }
+    patch:
+      tags: [Training]
+      operationId: patchTrainingCoursesById
+      summary: Edit course (allowed after enrollment, with a warning surfaced client-side)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrainingCourseCreate' }
+      responses:
+        '200': { description: Updated }
+
+  /training/courses/{id}/lessons:
+    parameters:
+      - { $ref: '#/components/parameters/CourseId' }
+    post:
+      tags: [Training]
+      operationId: postTrainingCoursesByIdLessons
+      summary: Add a lesson (video / article / PDF)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Lesson' }
+      responses:
+        '201': { description: Added }
+
+  /training/courses/{id}/enroll:
+    parameters:
+      - { $ref: '#/components/parameters/CourseId' }
+    post:
+      tags: [Training]
+      operationId: postTrainingCoursesByIdEnroll
+      summary: Enroll self, or admin/HOD enrolls another person
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD, SELF]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                personId: { type: string, description: Omit to enroll self }
+      responses:
+        '201': { description: Enrolled; welcome email + first lesson link sent }
+        '409': { description: "Prerequisite not met (system-enforced, e.g. WIT requires Foundation Class)" }
+
+  /training/courses/{id}/abandoned:
+    parameters:
+      - { $ref: '#/components/parameters/CourseId' }
+    get:
+      tags: [Training]
+      operationId: getTrainingCoursesByIdAbandoned
+      summary: Enrollments inactive 14+ days
+      x-roles: [ADMIN, SUPER_ADMIN, TEAM_HOD]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Enrollment' }
+
+  /training/enrollments/me:
+    get:
+      tags: [Training]
+      operationId: getTrainingEnrollmentsMe
+      summary: My training — active, available, completed, recommended
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Enrollment' }
+
+  /training/lessons/{id}/complete:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Training]
+      operationId: postTrainingLessonsByIdComplete
+      summary: Mark a lesson complete (progress auto-saves resume point on every view)
+      x-roles: [SELF]
+      responses:
+        '200': { description: Progress recorded }
+
+  # ============================================================
+  # Sermons
+  # ============================================================
+  /sermons:
+    get:
+      tags: [Sermons]
+      operationId: getSermons
+      summary: List sermons (filter by speaker, series, date, topic)
+      x-roles: [PUBLIC]
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - in: query
+          name: seriesId
+          schema: { type: string }
+        - in: query
+          name: speakerId
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SermonSummary' }
+    post:
+      tags: [Sermons]
+      operationId: postSermons
+      summary: Add a sermon (Bunny.net ID + notes, series, visibility settings)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SermonCreate' }
+      responses:
+        '201': { description: Created (draft) }
+
+  /sermons/live-status:
+    get:
+      tags: [Sermons]
+      operationId: getSermonsLiveStatus
+      summary: Whether the YouTube live broadcast is currently active (drives ADR-004 hybrid switch)
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isLive: { type: boolean }
+                  youtubeVideoId: { type: string, nullable: true }
+                  latestVodSermonId: { type: string, nullable: true }
+
+  /sermons/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    get:
+      tags: [Sermons]
+      operationId: getSermonsById
+      summary: Sermon detail
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SermonDetail' }
+    patch:
+      tags: [Sermons]
+      operationId: patchSermonsById
+      summary: Update sermon metadata/settings
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SermonCreate' }
+      responses:
+        '200': { description: Updated }
+
+  /sermons/{id}/publish:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    post:
+      tags: [Sermons]
+      operationId: postSermonsByIdPublish
+      summary: Publish — triggers email + SMS to all, and social auto-post if enabled
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Published }
+
+  /sermons/{id}/reactions:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    post:
+      tags: [Sermons]
+      operationId: postSermonsByIdReactions
+      summary: "React: 🙏 🔥 💡 ❤️"
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { $ref: '#/components/schemas/SermonReactionType' }
+      responses:
+        '201': { description: Reaction recorded }
+
+  /sermons/{id}/comments:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    get:
+      tags: [Sermons]
+      operationId: getSermonsByIdComments
+      summary: List comments (appear immediately, no moderation queue)
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SermonComment' }
+    post:
+      tags: [Sermons]
+      operationId: postSermonsByIdComments
+      summary: Add a comment (280 characters max)
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, maxLength: 280 }
+      responses:
+        '201': { description: Posted }
+
+  /sermons/{id}/favorite:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    post:
+      tags: [Sermons]
+      operationId: postSermonsByIdFavorite
+      summary: Toggle favourite
+      x-roles: [SELF]
+      responses:
+        '200': { description: Toggled }
+
+  /sermons/{id}/download:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    post:
+      tags: [Sermons]
+      operationId: postSermonsByIdDownload
+      summary: Request a download link (3-per-member limit enforced from SermonDownloadLog)
+      x-roles: [SELF]
+      responses:
+        '200': { description: Download URL issued }
+        '429': { description: Download limit reached for this sermon }
+
+  /sermons/{id}/progress:
+    parameters:
+      - { $ref: '#/components/parameters/SermonId' }
+    patch:
+      tags: [Sermons]
+      operationId: patchSermonsByIdProgress
+      summary: Save watch position (drives "continue watching")
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [watchedSeconds]
+              properties:
+                watchedSeconds: { type: integer }
+      responses:
+        '200': { description: Saved }
+
+  # ============================================================
+  # Events
+  # ============================================================
+  /events:
+    get:
+      tags: [Events]
+      operationId: getEvents
+      summary: List events (public sees published only)
+      x-roles: [PUBLIC]
+      security: []
+      parameters:
+        - in: query
+          name: type
+          schema: { $ref: '#/components/schemas/EventType' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/EventSummary' }
+    post:
+      tags: [Events]
+      operationId: postEvents
+      summary: 7-step event wizard — details, date/time, location, audience, registration, thumbnail, publishing
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventCreate' }
+      responses:
+        '201': { description: Created }
+
+  /events/public-capture:
+    post:
+      tags: [Events]
+      operationId: postEventsPublicCapture
+      summary: Online event pre-capture (name + email before a Teams link is shown)
+      x-roles: [PUBLIC]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, name, email]
+              properties:
+                eventId: { type: string }
+                name: { type: string }
+                email: { type: string, format: email }
+      responses:
+        '200': { description: Confirmation + Teams link sent }
+
+  /events/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    get:
+      tags: [Events]
+      operationId: getEventsById
+      summary: Event detail — countdown, smart-travel data, sharing links
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventDetail' }
+    patch:
+      tags: [Events]
+      operationId: patchEventsById
+      summary: Update event
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventCreate' }
+      responses:
+        '200': { description: Updated }
+
+  /events/{id}/publish:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    post:
+      tags: [Events]
+      operationId: postEventsByIdPublish
+      summary: "Publish per setting: send now / schedule / website only / draft"
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Published }
+
+  /events/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    post:
+      tags: [Events]
+      operationId: postEventsByIdCancel
+      summary: Cancel — immediate notification to all RSVPs across 3 channels
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Cancelled }
+
+  /events/{id}/postpone:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    post:
+      tags: [Events]
+      operationId: postEventsByIdPostpone
+      summary: Postpone — new date or TBC; RSVPs transferred automatically
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+                newDate: { type: string, format: date-time, nullable: true }
+                isTbc: { type: boolean }
+      responses:
+        '200': { description: Postponed; RSVPs transferred }
+
+  /events/{id}/rsvp:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    post:
+      tags: [Events]
+      operationId: postEventsByIdRsvp
+      summary: RSVP with guest count (capacity + waitlist enforced)
+      x-roles: [SELF, PUBLIC]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventRsvpCreate' }
+      responses:
+        '201': { description: RSVP confirmed or waitlisted }
+
+  /events/{id}/rsvps:
+    parameters:
+      - { $ref: '#/components/parameters/EventId' }
+    get:
+      tags: [Events]
+      operationId: getEventsByIdRsvps
+      summary: List RSVPs for this event
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/EventRsvp' }
+
+  # ============================================================
+  # Prayer
+  # ============================================================
+  /prayer/requests:
+    get:
+      tags: [Prayer]
+      operationId: getPrayerRequests
+      summary: Prayer queue (Pastor + Admin only)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/PrayerStatus' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PrayerRequest' }
+    post:
+      tags: [Prayer]
+      operationId: postPrayerRequests
+      summary: Submit a prayer request (member or public guest)
+      x-roles: [PUBLIC, SELF]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrayerRequestCreate' }
+      responses:
+        '201': { description: Received; urgent requests immediately alert the Pastor }
+
+  /prayer/requests/me:
+    get:
+      tags: [Prayer]
+      operationId: getPrayerRequestsMe
+      summary: My prayer requests with status tracking
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PrayerRequest' }
+
+  /prayer/requests/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Prayer]
+      operationId: patchPrayerRequestsById
+      summary: Update status (Received → Praying → Answered → Closed)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: '#/components/schemas/PrayerStatus' }
+      responses:
+        '200': { description: Updated }
+
+  /prayer/requests/{id}/share-to-team:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Prayer]
+      operationId: postPrayerRequestsByIdShareToTeam
+      summary: Pastor shares anonymised request with the prayer team
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Shared }
+
+  /prayer/requests/{id}/still-standing:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Prayer]
+      operationId: postPrayerRequestsByIdStillStanding
+      summary: Move to the permanent "Still Standing" list (monthly encouragement cadence)
+      x-roles: [SELF]
+      responses:
+        '200': { description: Added to Still Standing }
+
+  # ============================================================
+  # Testimonies
+  # ============================================================
+  /testimonies:
+    get:
+      tags: [Testimonies]
+      operationId: getTestimonies
+      summary: Public approved/featured testimonies
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Testimony' }
+    post:
+      tags: [Testimonies]
+      operationId: postTestimonies
+      summary: Submit a testimony (written or video), optionally pre-filled from an answered prayer
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TestimonyCreate' }
+      responses:
+        '201': { description: Submitted for moderation }
+
+  /testimonies/admin:
+    get:
+      tags: [Testimonies]
+      operationId: getTestimoniesAdmin
+      summary: Moderation queue
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/TestimonyStatus' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Testimony' }
+
+  /testimonies/{id}/approve:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Testimonies]
+      operationId: postTestimoniesByIdApprove
+      summary: Approve — goes live, member notified across 3 channels
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Approved }
+
+  /testimonies/{id}/feature:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Testimonies]
+      operationId: postTestimoniesByIdFeature
+      summary: Feature on homepage (max 6)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Featured }
+        '409': { description: Feature cap (6) reached }
+
+  /testimonies/{id}/reject:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Testimonies]
+      operationId: postTestimoniesByIdReject
+      summary: Reject — kept for pastoral reference, never deleted
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Rejected }
+
+  /testimonies/{id}/request-resubmission:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Testimonies]
+      operationId: postTestimoniesByIdRequestResubmission
+      summary: Ask the member to resubmit
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Resubmission requested }
+
+  # ============================================================
+  # Giving
+  # ============================================================
+  /giving/donations:
+    get:
+      tags: [Giving]
+      operationId: getGivingDonations
+      summary: All donations — Pastor + Finance Admin only, no exceptions
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Donation' }
+    post:
+      tags: [Giving]
+      operationId: postGivingDonations
+      summary: Manual entry (bank transfers reconciled by hand)
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DonationCreate' }
+      responses:
+        '201': { description: Recorded; receipt sent }
+
+  /giving/donations/me:
+    get:
+      tags: [Giving]
+      operationId: getGivingDonationsMe
+      summary: My giving history, tithe card, and annual statements
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Donation' }
+
+  /giving/gift-aid-declarations:
+    post:
+      tags: [Giving]
+      operationId: postGivingGiftAidDeclarations
+      summary: Submit a Gift Aid declaration (standalone /gift-aid form, auto-matched by email)
+      x-roles: [SELF, PUBLIC]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GiftAidDeclarationCreate' }
+      responses:
+        '201': { description: Declaration recorded }
+
+  /giving/special-projects:
+    get:
+      tags: [Giving]
+      operationId: getGivingSpecialProjects
+      summary: Special projects with target, progress, and end date
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SpecialProject' }
+    post:
+      tags: [Giving]
+      operationId: postGivingSpecialProjects
+      summary: Create a special project
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SpecialProject' }
+      responses:
+        '201': { description: Created }
+
+  /giving/xero-import:
+    post:
+      tags: [Giving]
+      operationId: postGivingXeroImport
+      summary: Upload Xero CSV export for smart email/name/reference matching (preview only — see /confirm)
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Matched preview, nothing written yet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  previewId: { type: string }
+                  matched:
+                    type: array
+                    items: { $ref: '#/components/schemas/Donation' }
+                  unmatchedRows: { type: array, items: { type: object } }
+
+  /giving/xero-import/confirm:
+    post:
+      tags: [Giving]
+      operationId: postGivingXeroImportConfirm
+      summary: Confirm a previewed Xero import — writes donation records
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [previewId]
+              properties:
+                previewId: { type: string }
+      responses:
+        '200': { description: Import applied }
+
+  /giving/gift-aid/hmrc-export:
+    get:
+      tags: [Giving]
+      operationId: getGivingGiftAidHmrcExport
+      summary: HMRC R68 format export for Gift Aid claims
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: taxYear
+          required: true
+          schema: { type: string, example: "2025-2026" }
+      responses:
+        '200':
+          description: R68 file
+          content:
+            text/csv:
+              schema: { type: string }
+
+  /giving/statements/annual:
+    get:
+      tags: [Giving]
+      operationId: getGivingStatementsAnnual
+      summary: My annual giving statement PDF
+      x-roles: [SELF]
+      parameters:
+        - in: query
+          name: year
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+
+  # ============================================================
+  # Certificates
+  # ============================================================
+  /certificates:
+    get:
+      tags: [Certificates]
+      operationId: getCertificates
+      summary: Pending-approval queue (and full history with filters)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/CertificateStatus' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Certificate' }
+    post:
+      tags: [Certificates]
+      operationId: postCertificates
+      summary: Manual certificate issue (with reason)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CertificateCreate' }
+      responses:
+        '201': { description: Created; queued for approval }
+
+  /certificates/me:
+    get:
+      tags: [Certificates]
+      operationId: getCertificatesMe
+      summary: My earned certificates
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Certificate' }
+
+  /certificates/{id}/approve:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Certificates]
+      operationId: postCertificatesByIdApprove
+      summary: Approve + send (email + SMS + portal + download link)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Approved and sent }
+
+  /certificates/{id}/revoke:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Certificates]
+      operationId: postCertificatesByIdRevoke
+      summary: Revoke (reason required, member notified, removed from portal)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: Revoked }
+
+  /certificates/{id}/download:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Certificates]
+      operationId: getCertificatesByIdDownload
+      summary: Download certificate PDF
+      x-roles: [SELF, ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+
+  # ============================================================
+  # Communications
+  # ============================================================
+  /communications/broadcasts:
+    get:
+      tags: [Communications]
+      operationId: getCommunicationsBroadcasts
+      summary: Broadcast history with open/click rates
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CommunicationBroadcast' }
+    post:
+      tags: [Communications]
+      operationId: postCommunicationsBroadcasts
+      summary: Send to Everyone / Teams / Filtered segment / Individual, via Email/SMS/Portal/All
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunicationBroadcastCreate' }
+      responses:
+        '202': { description: Queued for send }
+
+  /communications/broadcasts/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Communications]
+      operationId: getCommunicationsBroadcastsById
+      summary: Broadcast detail with per-recipient status
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunicationBroadcast' }
+
+  /communications/templates:
+    get:
+      tags: [Communications]
+      operationId: getCommunicationsTemplates
+      summary: List editable email/SMS templates
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CommunicationTemplate' }
+
+  /communications/templates/{key}:
+    parameters:
+      - in: path
+        name: key
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Communications]
+      operationId: patchCommunicationsTemplatesByKey
+      summary: Edit a template (Preview + Restore Default supported client-side)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunicationTemplate' }
+      responses:
+        '200': { description: Updated }
+
+  # ============================================================
+  # Referrals
+  # ============================================================
+  /referrals/leaderboard:
+    get:
+      tags: [Referrals]
+      operationId: getReferralsLeaderboard
+      summary: This month + all-time leaderboard
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    person: { $ref: '#/components/schemas/PersonSummary' }
+                    count: { type: integer }
+
+  /referrals/me:
+    get:
+      tags: [Referrals]
+      operationId: getReferralsMe
+      summary: My referral code, share links, and milestone progress
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  referralCode: { type: string }
+                  totalReferred: { type: integer }
+                  milestones:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReferralMilestone' }
+
+  # ============================================================
+  # Feedback
+  # ============================================================
+  /feedback:
+    get:
+      tags: [Feedback]
+      operationId: getFeedback
+      summary: List feedback (identity hidden when anonymous — system enforced, no override)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/FeedbackStatus' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Feedback' }
+    post:
+      tags: [Feedback]
+      operationId: postFeedback
+      summary: Submit feedback (General / Sermon / Event / Training / Portal), optionally anonymous
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackCreate' }
+      responses:
+        '201': { description: Submitted }
+
+  /feedback/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Feedback]
+      operationId: patchFeedbackById
+      summary: Update status (New → Read → Actioned/Noted)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: '#/components/schemas/FeedbackStatus' }
+      responses:
+        '200': { description: Updated }
+
+  /feedback/analytics:
+    get:
+      tags: [Feedback]
+      operationId: getFeedbackAnalytics
+      summary: Sentiment trends and common themes per sermon/event/course
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  # ============================================================
+  # Appointments
+  # ============================================================
+  /appointments/availability:
+    get:
+      tags: [Appointments]
+      operationId: getAppointmentsAvailability
+      summary: Available slots
+      x-roles: [PUBLIC]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AppointmentAvailability' }
+    patch:
+      tags: [Appointments]
+      operationId: patchAppointmentsAvailability
+      summary: Configure available days/times, slot duration, buffer, max per day
+      x-roles: [ADMIN, SUPER_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: '#/components/schemas/AppointmentAvailability' }
+      responses:
+        '200': { description: Updated }
+
+  /appointments:
+    get:
+      tags: [Appointments]
+      operationId: getAppointments
+      summary: List appointments (admin calendar)
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Appointment' }
+    post:
+      tags: [Appointments]
+      operationId: postAppointments
+      summary: Book a slot (member portal or public Contact page)
+      x-roles: [SELF, PUBLIC]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentCreate' }
+      responses:
+        '201': { description: Requested; Pastor notified via Email + SMS + Portal }
+
+  /appointments/{id}/confirm:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Appointments]
+      operationId: postAppointmentsByIdConfirm
+      summary: Pastor confirms — Teams link generated for online, venue details for in-person
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: Confirmed }
+
+  /appointments/{id}/cancel:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Appointments]
+      operationId: postAppointmentsByIdCancel
+      summary: Cancel appointment
+      x-roles: [ADMIN, SUPER_ADMIN, SELF]
+      responses:
+        '200': { description: Cancelled }
+
+  # ============================================================
+  # Notifications
+  # ============================================================
+  /notifications/me:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationsMe
+      summary: My notifications
+      x-roles: [SELF]
+      parameters:
+        - in: query
+          name: unreadOnly
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+
+  /notifications/{id}/read:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Notifications]
+      operationId: patchNotificationsByIdRead
+      summary: Mark as read
+      x-roles: [SELF]
+      responses:
+        '200': { description: Marked read }
+
+  /notifications/me/preferences:
+    patch:
+      tags: [Notifications]
+      operationId: patchNotificationsMePreferences
+      summary: Per-type notification channel preferences
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties:
+                type: array
+                items: { $ref: '#/components/schemas/NotificationChannel' }
+      responses:
+        '200': { description: Updated }
+
+  # ============================================================
+  # Reports
+  # ============================================================
+  /reports/people-growth:
+    get:
+      tags: [Reports]
+      operationId: getReportsPeopleGrowth
+      summary: Totals, demographics, lifecycle pipeline, pastoral status, retention
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/training:
+    get:
+      tags: [Reports]
+      operationId: getReportsTraining
+      summary: Enrolled, completion rates, drop-off points, abandoned
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/giving:
+    get:
+      tags: [Reports]
+      operationId: getReportsGiving
+      summary: Monthly totals, by category, donor analysis, Gift Aid, Stewardship vs. bank
+      x-roles: [FINANCE_ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/engagement:
+    get:
+      tags: [Reports]
+      operationId: getReportsEngagement
+      summary: Portal activity, sermon views, communication stats
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/events:
+    get:
+      tags: [Reports]
+      operationId: getReportsEvents
+      summary: Totals, RSVPs, conversion, by type
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/referrals:
+    get:
+      tags: [Reports]
+      operationId: getReportsReferrals
+      summary: Totals, conversion, top referrers, source breakdown
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/pastoral:
+    get:
+      tags: [Reports]
+      operationId: getReportsPastoral
+      summary: Prayer, testimony, feedback, at-risk members
+      x-roles: [ADMIN, SUPER_ADMIN]
+      responses:
+        '200': { description: OK }
+
+  /reports/monthly-pdf:
+    get:
+      tags: [Reports]
+      operationId: getReportsMonthlyPdf
+      summary: The auto-generated monthly pastor report (all 7 categories, one PDF)
+      x-roles: [SUPER_ADMIN]
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+
+  # ============================================================
+  # Webhooks (inbound only — see ADR-008; this module never calls out
+  # anywhere itself except to n8n, which isn't a REST consumer of this spec)
+  # ============================================================
+  /webhooks/n8n/callback/{workflowKey}:
+    parameters:
+      - in: path
+        name: workflowKey
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Webhooks]
+      operationId: postWebhooksN8nCallbackByWorkflowKey
+      summary: n8n calls back into ChurchOS after processing a triggered workflow
+      x-roles: [PUBLIC]
+      security:
+        - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Acknowledged }
+        '401': { description: Invalid webhook signature }
+
+  /webhooks/stewardship:
+    post:
+      tags: [Webhooks]
+      operationId: postWebhooksStewardship
+      summary: Inbound donation + Gift Aid event from Stewardship
+      x-roles: [PUBLIC]
+      security:
+        - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Donation recorded; receipt workflow triggered }
+        '401': { description: Invalid webhook signature }
+
+  /webhooks/bunny:
+    post:
+      tags: [Webhooks]
+      operationId: postWebhooksBunny
+      summary: Bunny.net Stream processing/encoding status callback
+      x-roles: [PUBLIC]
+      security:
+        - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Acknowledged }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, default: 1 }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, default: 25, maximum: 100 }
+    PersonId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    FamilyId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    TeamId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    CourseId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    SermonId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    EventId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }
+
+    PaginatedMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+
+    PersonStatus:
+      type: string
+      enum: [VISITOR, FIRST_TIMER, MEMBER, WORKER, MINISTER, LEADER]
+
+    LifecycleStage:
+      type: string
+      enum: [VISITOR, FIRST_TIMER, MEMBER, FOUNDATION_CLASS, WORKERS_IN_TRAINING, WORKER, MINISTERS_IN_TRAINING, MINISTER, LEADER]
+
+    PastoralStatus:
+      type: string
+      enum: [ENGAGED, NEW, NEEDS_ATTENTION, AT_RISK]
+
+    Gender:
+      type: string
+      enum: [MALE, FEMALE, NOT_SPECIFIED]
+
+    PersonSummary:
+      type: object
+      properties:
+        id: { type: string }
+        memberNumber: { type: string, nullable: true }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        status: { $ref: '#/components/schemas/PersonStatus' }
+        pastoralStatus: { $ref: '#/components/schemas/PastoralStatus' }
+        photoUrl: { type: string, nullable: true }
+
+    PersonDetail:
+      allOf:
+        - $ref: '#/components/schemas/PersonSummary'
+        - type: object
+          properties:
+            phone: { type: string, nullable: true }
+            gender: { $ref: '#/components/schemas/Gender' }
+            dateOfBirth: { type: string, format: date, nullable: true }
+            lifecycleStage: { $ref: '#/components/schemas/LifecycleStage' }
+            isBaptised: { type: boolean }
+            giftAidEligible: { type: boolean }
+            inChurchDirectory: { type: boolean }
+            referralCode: { type: string }
+            trainingStreak: { type: integer }
+            roles:
+              type: array
+              items: { type: string }
+
+    PersonCreate:
+      type: object
+      required: [firstName, lastName, email]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        gender: { $ref: '#/components/schemas/Gender' }
+        dateOfBirth: { type: string, format: date }
+
+    PersonUpdate:
+      type: object
+      properties:
+        phone: { type: string }
+        alternativePhone: { type: string }
+        address: { type: string }
+        occupation: { type: string }
+        photoUrl: { type: string }
+        inChurchDirectory: { type: boolean }
+        firstName: { type: string, description: Requires admin approval when changed by a member }
+        lastName: { type: string, description: Requires admin approval when changed by a member }
+        email: { type: string, description: Requires admin approval when changed by a member }
+        dateOfBirth: { type: string, format: date, description: Requires admin approval when changed by a member }
+
+    ImNewSubmission:
+      type: object
+      required: [firstName, lastName, email]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        howHeard: { type: string }
+        isLocalToCarlisle: { type: boolean }
+        visitContext: { type: string, enum: [FIRST_TIME, VISITED_BEFORE, WANT_TO_JOIN], nullable: true }
+        gender: { $ref: '#/components/schemas/Gender' }
+        referralCode: { type: string, nullable: true }
+
+    MemberFormSubmission:
+      type: object
+      properties:
+        personId: { type: string }
+        dateOfBirth: { type: string, format: date }
+        gender: { $ref: '#/components/schemas/Gender' }
+        nationality: { type: string }
+        occupation: { type: string }
+        address: { type: string }
+        weddingAnniversary: { type: string, format: date, nullable: true }
+        maritalStatus: { type: string }
+        previousChurchName: { type: string, nullable: true }
+        previousPastorName: { type: string, nullable: true }
+        previousPastorEmail: { type: string, nullable: true }
+        previousWorkerStatus: { type: boolean }
+        isBaptised: { type: boolean }
+        wantsToVolunteer: { type: boolean }
+
+    PastoralNote:
+      type: object
+      properties:
+        id: { type: string }
+        authorPersonId: { type: string }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id: { type: string }
+        action: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    BaptismRecord:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [AWAITING_DATE, DATE_SET, POSTPONED, COMPLETED] }
+        christianName: { type: string, nullable: true }
+        scheduledDate: { type: string, format: date, nullable: true }
+        minister: { type: string, nullable: true }
+        venue: { type: string, nullable: true }
+
+    BaptismMemberDetails:
+      type: object
+      properties:
+        christianName: { type: string }
+        dateOfBirth: { type: string, format: date }
+        formerReligion: { type: string }
+        homeAddress: { type: string }
+
+    Family:
+      type: object
+      properties:
+        id: { type: string }
+        householdName: { type: string }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/PersonSummary' }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/FamilyChild' }
+
+    FamilyCreate:
+      type: object
+      required: [householdName]
+      properties:
+        householdName: { type: string }
+
+    FamilyChild:
+      type: object
+      properties:
+        id: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        dateOfBirth: { type: string, format: date }
+        gender: { $ref: '#/components/schemas/Gender' }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+
+    Parish:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+
+    ParishSettings:
+      type: object
+      properties:
+        legalName: { type: string }
+        charityNumber: { type: string }
+        address: { type: string }
+        bankAccountName: { type: string, nullable: true }
+        bankAccountNumber: { type: string, nullable: true }
+        bankSortCode: { type: string, nullable: true }
+        whatsappCommunityLink: { type: string, nullable: true }
+        oauthLoginEnabled: { type: boolean }
+        socialAutoPostEnabled: { type: boolean }
+        xeroReconciliationEnabled: { type: boolean }
+        whatsappBusinessApiEnabled: { type: boolean }
+
+    MinistryTeam:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        memberCount: { type: integer }
+        hod: { $ref: '#/components/schemas/PersonSummary' }
+
+    MinistryTeamDetail:
+      allOf:
+        - $ref: '#/components/schemas/MinistryTeam'
+        - type: object
+          properties:
+            members:
+              type: array
+              items: { $ref: '#/components/schemas/PersonSummary' }
+
+    TrainingCourseSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        certificateType: { type: string }
+        certificateDesign: { type: string }
+        requiresInvitation: { type: boolean }
+        prerequisiteCourseId: { type: string, nullable: true }
+
+    TrainingCourseDetail:
+      allOf:
+        - $ref: '#/components/schemas/TrainingCourseSummary'
+        - type: object
+          properties:
+            lessons:
+              type: array
+              items: { $ref: '#/components/schemas/Lesson' }
+
+    TrainingCourseCreate:
+      type: object
+      required: [name, certificateType, certificateDesign]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        certificateType: { type: string }
+        certificateDesign: { type: string }
+        requiresInvitation: { type: boolean }
+        prerequisiteCourseId: { type: string, nullable: true }
+        ministryTeamId: { type: string, nullable: true }
+
+    Lesson:
+      type: object
+      properties:
+        id: { type: string }
+        order: { type: integer }
+        title: { type: string }
+        bunnyVideoId: { type: string, nullable: true }
+        articleContent: { type: string, nullable: true }
+        pdfUrl: { type: string, nullable: true }
+        reflectionQuestion: { type: string, nullable: true }
+
+    Enrollment:
+      type: object
+      properties:
+        id: { type: string }
+        courseId: { type: string }
+        enrolledAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        percentComplete: { type: number }
+
+    Certificate:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        design: { type: string }
+        status: { $ref: '#/components/schemas/CertificateStatus' }
+        pdfUrl: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    CertificateStatus:
+      type: string
+      enum: [PENDING, APPROVED, SENT, REVOKED]
+
+    CertificateCreate:
+      type: object
+      required: [personId, type, design]
+      properties:
+        personId: { type: string }
+        type: { type: string }
+        design: { type: string }
+        reason: { type: string, description: Required for manual issue }
+
+    PrayerStatus:
+      type: string
+      enum: [RECEIVED, PRAYING, ANSWERED, CLOSED]
+
+    PrayerRequest:
+      type: object
+      properties:
+        id: { type: string }
+        category: { type: string }
+        request: { type: string }
+        isUrgent: { type: boolean }
+        shareAnonymously: { type: boolean }
+        status: { $ref: '#/components/schemas/PrayerStatus' }
+        isStillStanding: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    PrayerRequestCreate:
+      type: object
+      required: [category, request]
+      properties:
+        category: { type: string }
+        request: { type: string }
+        isUrgent: { type: boolean, default: false }
+        shareAnonymously: { type: boolean, default: false }
+        guestName: { type: string, nullable: true }
+        guestEmail: { type: string, nullable: true }
+        guestPhone: { type: string, nullable: true }
+
+    TestimonyType:
+      type: string
+      enum: [WRITTEN, VIDEO]
+
+    TestimonyStatus:
+      type: string
+      enum: [PENDING, APPROVED, FEATURED, REJECTED, RESUBMISSION_REQUESTED]
+
+    Testimony:
+      type: object
+      properties:
+        id: { type: string }
+        type: { $ref: '#/components/schemas/TestimonyType' }
+        content: { type: string, nullable: true }
+        videoUrl: { type: string, nullable: true }
+        isAnonymous: { type: boolean }
+        status: { $ref: '#/components/schemas/TestimonyStatus' }
+        isFeatured: { type: boolean }
+
+    TestimonyCreate:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: '#/components/schemas/TestimonyType' }
+        content: { type: string, nullable: true }
+        videoUrl: { type: string, nullable: true }
+        isAnonymous: { type: boolean, default: false }
+        sourcePrayerRequestId: { type: string, nullable: true }
+
+    DonationCategory:
+      type: string
+      enum: [TITHE, OFFERING, THANKSGIVING, BUILDING_FUND, MISSION_GIVING, SPECIAL_PROJECT]
+
+    Donation:
+      type: object
+      properties:
+        id: { type: string }
+        category: { $ref: '#/components/schemas/DonationCategory' }
+        amount: { type: number, format: decimal }
+        source: { type: string, enum: [STEWARDSHIP, XERO_IMPORT, MANUAL_BANK_TRANSFER] }
+        specialProjectId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    DonationCreate:
+      type: object
+      required: [category, amount, source]
+      properties:
+        personId: { type: string, nullable: true }
+        category: { $ref: '#/components/schemas/DonationCategory' }
+        amount: { type: number }
+        source: { type: string, enum: [MANUAL_BANK_TRANSFER] }
+        specialProjectId: { type: string, nullable: true }
+
+    GiftAidDeclarationCreate:
+      type: object
+      required: [isUkTaxpayer, homeAddress, postcode]
+      properties:
+        isUkTaxpayer: { type: boolean }
+        homeAddress: { type: string }
+        postcode: { type: string }
+        email: { type: string, description: Used to auto-match on the standalone /gift-aid form }
+
+    SpecialProject:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        targetAmount: { type: number }
+        currentAmount: { type: number }
+        endDate: { type: string, format: date }
+        isClosed: { type: boolean }
+
+    EventType:
+      type: string
+      enum: [SUNDAY, CONVENTION, OUTREACH, PRAYER_NIGHT, TONGUES_AND_DECLARATION, BIBLE_STUDY, MIDWEEK, OTHER]
+
+    EventFormat:
+      type: string
+      enum: [IN_PERSON, ONLINE, HYBRID]
+
+    EventSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        thumbnailUrl: { type: string, nullable: true }
+
+    EventDetail:
+      allOf:
+        - $ref: '#/components/schemas/EventSummary'
+        - type: object
+          properties:
+            venue: { type: string, nullable: true }
+            onlineJoinLink: { type: string, nullable: true }
+            capacity: { type: integer, nullable: true }
+            spotsRemaining: { type: integer, nullable: true }
+            description: { type: string, nullable: true }
+
+    EventCreate:
+      type: object
+      required: [title, type, format, startsAt, endsAt]
+      properties:
+        title: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        description: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        venue: { type: string }
+        onlineJoinLink: { type: string }
+        thumbnailUrl: { type: string }
+        capacity: { type: integer, nullable: true }
+        waitlistEnabled: { type: boolean }
+        requiresPreCapture: { type: boolean }
+        publishState: { type: string, enum: [DRAFT, WEBSITE_ONLY, SCHEDULED, SENT] }
+
+    EventRsvpCreate:
+      type: object
+      required: [guestCount]
+      properties:
+        guestCount: { type: integer, default: 0 }
+        guestName: { type: string, nullable: true }
+        guestEmail: { type: string, nullable: true }
+
+    EventRsvp:
+      type: object
+      properties:
+        id: { type: string }
+        personId: { type: string, nullable: true }
+        guestName: { type: string, nullable: true }
+        guestCount: { type: integer }
+        status: { type: string, enum: [CONFIRMED, WAITLISTED, CANCELLED] }
+
+    SermonSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        seriesId: { type: string, nullable: true }
+        speakerId: { type: string, nullable: true }
+        publishedAt: { type: string, format: date-time, nullable: true }
+
+    SermonDetail:
+      allOf:
+        - $ref: '#/components/schemas/SermonSummary'
+        - type: object
+          properties:
+            bunnyVideoId: { type: string }
+            notes: { type: string, nullable: true }
+            allowDownload: { type: boolean }
+            allowReactions: { type: boolean }
+            allowComments: { type: boolean }
+
+    SermonCreate:
+      type: object
+      required: [title, bunnyVideoId]
+      properties:
+        title: { type: string }
+        bunnyVideoId: { type: string }
+        notes: { type: string }
+        seriesId: { type: string, nullable: true }
+        speakerId: { type: string, nullable: true }
+        allowDownload: { type: boolean, default: true }
+        allowReactions: { type: boolean, default: true }
+        allowComments: { type: boolean, default: true }
+        isPublic: { type: boolean, default: true }
+
+    SermonReactionType:
+      type: string
+      enum: [PRAY, FIRE, IDEA, HEART]
+
+    SermonComment:
+      type: object
+      properties:
+        id: { type: string }
+        personId: { type: string }
+        content: { type: string, maxLength: 280 }
+        createdAt: { type: string, format: date-time }
+
+    Appointment:
+      type: object
+      properties:
+        id: { type: string }
+        mode: { type: string, enum: [IN_PERSON, ONLINE] }
+        scheduledAt: { type: string, format: date-time }
+        status: { type: string, enum: [REQUESTED, CONFIRMED, CANCELLED, COMPLETED] }
+        venue: { type: string, nullable: true }
+        teamsLink: { type: string, nullable: true }
+
+    AppointmentCreate:
+      type: object
+      required: [mode, scheduledAt]
+      properties:
+        mode: { type: string, enum: [IN_PERSON, ONLINE] }
+        scheduledAt: { type: string, format: date-time }
+        guestName: { type: string, nullable: true }
+        guestEmail: { type: string, nullable: true }
+        guestPhone: { type: string, nullable: true }
+
+    AppointmentAvailability:
+      type: object
+      properties:
+        dayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+        startTime: { type: string, example: "09:00" }
+        endTime: { type: string, example: "17:00" }
+        slotDurationMinutes: { type: integer }
+        bufferMinutes: { type: integer }
+        maxPerDay: { type: integer, nullable: true }
+
+    NotificationType:
+      type: string
+      enum: [TRAINING, PRAYER, GIVING, EVENT, ANNOUNCEMENT, BIRTHDAY_ANNIVERSARY]
+
+    NotificationChannel:
+      type: string
+      enum: [EMAIL, SMS, PORTAL]
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string }
+        body: { type: string }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    FeedbackType:
+      type: string
+      enum: [GENERAL, SERMON, EVENT, TRAINING, PORTAL]
+
+    FeedbackStatus:
+      type: string
+      enum: [NEW, READ, ACTIONED, NOTED]
+
+    Feedback:
+      type: object
+      properties:
+        id: { type: string }
+        type: { $ref: '#/components/schemas/FeedbackType' }
+        content: { type: string }
+        isAnonymous: { type: boolean }
+        status: { $ref: '#/components/schemas/FeedbackStatus' }
+        createdAt: { type: string, format: date-time }
+
+    FeedbackCreate:
+      type: object
+      required: [type, content]
+      properties:
+        type: { $ref: '#/components/schemas/FeedbackType' }
+        content: { type: string }
+        isAnonymous: { type: boolean, default: false }
+
+    ReferralMilestone:
+      type: object
+      properties:
+        milestone: { type: integer }
+        achievedAt: { type: string, format: date-time }
+        acknowledgedAt: { type: string, format: date-time, nullable: true }
+
+    CommunicationTemplate:
+      type: object
+      properties:
+        key: { type: string }
+        channel: { $ref: '#/components/schemas/NotificationChannel' }
+        subject: { type: string, nullable: true }
+        body: { type: string }
+        isDefault: { type: boolean }
+
+    CommunicationBroadcastCreate:
+      type: object
+      required: [scope, channel, body]
+      properties:
+        scope: { type: string, enum: [EVERYONE, TEAM, SEGMENT, INDIVIDUAL] }
+        channel: { type: string, enum: [EMAIL, SMS, PORTAL, ALL] }
+        subject: { type: string, nullable: true }
+        body: { type: string }
+        teamId: { type: string, nullable: true }
+        segmentFilter: { type: object, nullable: true }
+        personIds:
+          type: array
+          items: { type: string }
+          nullable: true
+
+    CommunicationBroadcast:
+      type: object
+      properties:
+        id: { type: string }
+        scope: { type: string }
+        channel: { type: string }
+        subject: { type: string, nullable: true }
+        sentAt: { type: string, format: date-time, nullable: true }
+        openRate: { type: number, nullable: true }
+        clickRate: { type: number, nullable: true }

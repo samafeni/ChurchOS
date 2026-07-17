@@ -1,0 +1,71 @@
+export default () => ({
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  port: parseInt(process.env.PORT ?? '3003', 10),
+  frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:3002',
+
+  database: {
+    url: process.env.DATABASE_URL,
+  },
+
+  jwt: {
+    accessSecret: process.env.JWT_ACCESS_SECRET,
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
+  },
+
+  smtp: {
+    host: process.env.SMTP_HOST,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+
+  twilio: {
+    accountSid: process.env.TWILIO_ACCOUNT_SID,
+    authToken: process.env.TWILIO_AUTH_TOKEN,
+    phoneNumber: process.env.TWILIO_PHONE_NUMBER,
+  },
+
+  bunny: {
+    apiKey: process.env.BUNNY_STREAM_API_KEY,
+    libraryId: process.env.BUNNY_STREAM_LIBRARY_ID,
+  },
+
+  r2: {
+    accountId: process.env.R2_ACCOUNT_ID,
+    accessKey: process.env.R2_ACCESS_KEY,
+    secretKey: process.env.R2_SECRET_KEY,
+    bucketName: process.env.R2_BUCKET_NAME,
+  },
+
+  stewardship: {
+    webhookSecret: process.env.STEWARDSHIP_WEBHOOK_SECRET,
+  },
+
+  n8n: {
+    baseUrl: process.env.N8N_BASE_URL ?? 'http://localhost:5678',
+    apiKey: process.env.N8N_API_KEY,
+  },
+
+  redis: {
+    host: process.env.REDIS_HOST ?? 'redis',
+    port: parseInt(process.env.REDIS_PORT ?? '6379', 10),
+  },
+
+  whatsappCommunityLink: process.env.WHATSAPP_COMMUNITY_LINK,
+
+  // Deferred integrations (ADR-005) — present in config, unused until each
+  // ParishSettings feature flag is flipped on.
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  },
+  facebook: {
+    appId: process.env.FACEBOOK_APP_ID,
+    appSecret: process.env.FACEBOOK_APP_SECRET,
+    pageAccessToken: process.env.FACEBOOK_PAGE_ACCESS_TOKEN,
+    instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN,
+  },
+  xero: {
+    clientId: process.env.XERO_CLIENT_ID,
+    clientSecret: process.env.XERO_CLIENT_SECRET,
+  },
+});
