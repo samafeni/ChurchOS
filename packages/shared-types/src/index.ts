@@ -33,3 +33,54 @@ export interface PersonSummary {
   pastoralStatus: PastoralStatus;
   photoUrl: string | null;
 }
+
+export type EventType =
+  | 'SUNDAY'
+  | 'CONVENTION'
+  | 'OUTREACH'
+  | 'PRAYER_NIGHT'
+  | 'TONGUES_AND_DECLARATION'
+  | 'BIBLE_STUDY'
+  | 'MIDWEEK'
+  | 'OTHER';
+
+export type EventFormat = 'IN_PERSON' | 'ONLINE' | 'HYBRID';
+
+export interface EventSummary {
+  id: string;
+  title: string;
+  type: EventType;
+  format: EventFormat;
+  startsAt: string;
+  endsAt: string;
+  venue: string | null;
+  onlineJoinLink: string | null;
+  thumbnailUrl: string | null;
+}
+
+export interface SermonSummary {
+  id: string;
+  title: string;
+  bunnyVideoId: string;
+  topic: string | null;
+  publishedAt: string | null;
+}
+
+export interface SermonLiveStatus {
+  isLive: boolean;
+  youtubeVideoId: string | null;
+  latestVodSermonId: string | null;
+}
+
+export type TestimonyType = 'WRITTEN' | 'VIDEO';
+
+export interface Testimony {
+  id: string;
+  type: TestimonyType;
+  content: string | null;
+  videoUrl: string | null;
+  isAnonymous: boolean;
+  // Never the real name when isAnonymous — the API resolves this server-side
+  // so the frontend can't accidentally leak identity by reading the wrong field.
+  displayName: string;
+}

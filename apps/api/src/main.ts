@@ -14,6 +14,11 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
 
+  // Every consumer (Nginx's /api/ proxy, NEXT_PUBLIC_API_URL,
+  // API_INTERNAL_URL, and the `servers` block in docs/api/openapi.yaml)
+  // assumes routes live under /api — this is what actually makes that true.
+  app.setGlobalPrefix('api');
+
   app.enableCors({
     origin: config.get<string>('frontendUrl'),
     credentials: true,

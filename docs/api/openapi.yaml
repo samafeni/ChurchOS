@@ -1142,6 +1142,10 @@ paths:
         - in: query
           name: type
           schema: { $ref: '#/components/schemas/EventType' }
+        - in: query
+          name: limit
+          description: Used by the homepage's "next 3" section (§6.2)
+          schema: { type: integer, default: 3 }
       responses:
         '200':
           description: OK

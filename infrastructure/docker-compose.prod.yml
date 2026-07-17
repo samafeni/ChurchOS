@@ -50,6 +50,8 @@ services:
     networks: [churchos_net]
     env_file:
       - ../.env
+    environment:
+      API_INTERNAL_URL: http://api:3003/api
     ports:
       - '127.0.0.1:3002:3002' # localhost-only — Nginx on the host proxies in; never exposed beyond it
     depends_on:
