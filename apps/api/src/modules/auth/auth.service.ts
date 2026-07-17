@@ -1,7 +1,232 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
+import { generateSecret, generateURI, verify as verifyTotp } from 'otplib';
+import * as qrcode from 'qrcode';
+import { Person } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
+
+const BCRYPT_COST = 12;
+const LOCKOUT_THRESHOLD = 5;
+const LOCKOUT_MINUTES = 30;
+const REFRESH_TOKEN_DAYS = 30;
+const PASSWORD_RESET_TTL = '30m';
+const TWO_FACTOR_PENDING_TTL = '5m';
+
+export interface IssuedTokens {
+  accessToken: string;
+  refreshToken: string;
+}
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  private hashRefreshToken(raw: string): string {
+    return createHash('sha256').update(raw).digest('hex');
+  }
+
+  private async signAccessToken(person: Pick<Person, 'id' | 'email'>, roles: string[]): Promise<string> {
+    const payload: JwtPayload = { sub: person.id, email: person.email, roles: roles as JwtPayload['roles'] };
+    return this.jwt.signAsync(payload, {
+      secret: this.config.get<string>('jwt.accessSecret'),
+      expiresIn: '15m',
+    });
+  }
+
+  private async issueTokens(person: Person, roles: string[]): Promise<IssuedTokens> {
+    const accessToken = await this.signAccessToken(person, roles);
+
+    const refreshTokenRaw = randomBytes(64).toString('hex');
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
+    await this.prisma.refreshToken.create({
+      data: {
+        personId: person.id,
+        tokenHash: this.hashRefreshToken(refreshTokenRaw),
+        expiresAt,
+      },
+    });
+
+    return { accessToken, refreshToken: refreshTokenRaw };
+  }
+
+  private async rolesFor(personId: string): Promise<string[]> {
+    const roles = await this.prisma.personRole.findMany({ where: { personId } });
+    return roles.map((r) => r.role);
+  }
+
+  async login(
+    email: string,
+    password: string,
+    context: { ipAddress?: string; userAgent?: string },
+  ): Promise<{ requires2FA: true; loginToken: string } | ({ requires2FA: false } & IssuedTokens & { person: Person })> {
+    const person = await this.prisma.person.findUnique({ where: { email } });
+    if (!person || !person.passwordHash) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (person.lockedUntil && person.lockedUntil > new Date()) {
+      throw new UnauthorizedException('Account locked due to repeated failed attempts — try again later');
+    }
+
+    const passwordValid = await bcrypt.compare(password, person.passwordHash);
+
+    await this.prisma.loginHistory.create({
+      data: {
+        personId: person.id,
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+        successful: passwordValid,
+      },
+    });
+
+    if (!passwordValid) {
+      const failedLoginAttempts = person.failedLoginAttempts + 1;
+      const lockedUntil =
+        failedLoginAttempts >= LOCKOUT_THRESHOLD ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) : null;
+      await this.prisma.person.update({
+        where: { id: person.id },
+        data: { failedLoginAttempts, lockedUntil },
+      });
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    await this.prisma.person.update({
+      where: { id: person.id },
+      data: { failedLoginAttempts: 0, lockedUntil: null },
+    });
+
+    if (person.twoFactorEnabled) {
+      const pendingPayload: PendingTwoFactorPayload = { sub: person.id, purpose: '2fa-pending' };
+      const loginToken = await this.jwt.signAsync(pendingPayload, {
+        secret: this.config.get<string>('jwt.accessSecret'),
+        expiresIn: TWO_FACTOR_PENDING_TTL,
+      });
+      return { requires2FA: true, loginToken };
+    }
+
+    const roles = await this.rolesFor(person.id);
+    const tokens = await this.issueTokens(person, roles);
+    return { requires2FA: false, ...tokens, person };
+  }
+
+  async refresh(refreshTokenRaw: string): Promise<IssuedTokens> {
+    const tokenHash = this.hashRefreshToken(refreshTokenRaw);
+    const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+
+    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh token is invalid or expired');
+    }
+
+    // Rotate — the old token is single-use.
+    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: stored.personId } });
+    const roles = await this.rolesFor(person.id);
+    return this.issueTokens(person, roles);
+  }
+
+  async logout(refreshTokenRaw: string): Promise<void> {
+    const tokenHash = this.hashRefreshToken(refreshTokenRaw);
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async forgotPassword(email: string): Promise<void> {
+    const person = await this.prisma.person.findUnique({ where: { email } });
+    // Always resolve without revealing whether the account exists.
+    if (!person) return;
+
+    const payload: PasswordResetPayload = { sub: person.id, purpose: 'password-reset' };
+    const token = await this.jwt.signAsync(payload, {
+      secret: this.config.get<string>('jwt.accessSecret'),
+      expiresIn: PASSWORD_RESET_TTL,
+    });
+
+    await this.notifications.queuePasswordResetEmail(person.email);
+    // TODO(Phase 13): pass `token` to the queued email once real delivery
+    // exists — deliberately not logged anywhere in the meantime.
+    void token;
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    let payload: PasswordResetPayload;
+    try {
+      payload = await this.jwt.verifyAsync<PasswordResetPayload>(token, {
+        secret: this.config.get<string>('jwt.accessSecret'),
+      });
+    } catch {
+      throw new BadRequestException('Reset link is invalid or has expired');
+    }
+
+    if (payload.purpose !== 'password-reset') {
+      throw new BadRequestException('Reset link is invalid or has expired');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+    await this.prisma.person.update({ where: { id: payload.sub }, data: { passwordHash } });
+
+    // A password change invalidates every existing session, not just this one.
+    await this.prisma.refreshToken.updateMany({
+      where: { personId: payload.sub, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async beginTwoFactorEnrollment(personId: string): Promise<{ secret: string; qrDataUri: string }> {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    const secret = generateSecret();
+    const otpauthUrl = generateURI({ issuer: 'ChurchOS', label: person.email, secret });
+    const qrDataUri = await qrcode.toDataURL(otpauthUrl);
+
+    // Stored but inert until confirmed via verifyTwoFactorEnrollment —
+    // twoFactorEnabled stays false so a half-finished enrollment can't lock
+    // the member out.
+    await this.prisma.person.update({ where: { id: personId }, data: { twoFactorSecret: secret } });
+
+    return { secret, qrDataUri };
+  }
+
+  async verifyTwoFactorEnrollment(personId: string, code: string): Promise<void> {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    const result = person.twoFactorSecret ? await verifyTotp({ secret: person.twoFactorSecret, token: code }) : undefined;
+    if (!result?.valid) {
+      throw new BadRequestException('Incorrect code');
+    }
+    await this.prisma.person.update({ where: { id: personId }, data: { twoFactorEnabled: true } });
+  }
+
+  async verifyTwoFactorLogin(loginToken: string, code: string): Promise<IssuedTokens> {
+    let payload: PendingTwoFactorPayload;
+    try {
+      payload = await this.jwt.verifyAsync<PendingTwoFactorPayload>(loginToken, {
+        secret: this.config.get<string>('jwt.accessSecret'),
+      });
+    } catch {
+      throw new UnauthorizedException('Login session expired — please sign in again');
+    }
+    if (payload.purpose !== '2fa-pending') {
+      throw new UnauthorizedException('Login session expired — please sign in again');
+    }
+
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: payload.sub } });
+    const result = person.twoFactorSecret ? await verifyTotp({ secret: person.twoFactorSecret, token: code }) : undefined;
+    if (!result?.valid) {
+      throw new BadRequestException('Incorrect code');
+    }
+
+    const roles = await this.rolesFor(person.id);
+    return this.issueTokens(person, roles);
+  }
 }

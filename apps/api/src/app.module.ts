@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { DatabaseModule } from './database/database.module';
 import configuration from './config/configuration';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { PeopleModule } from './modules/people/people.module';
@@ -46,6 +49,12 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
     NotificationsModule,
     ReportsModule,
     WebhooksModule,
+  ],
+  providers: [
+    // Order matters: every request must pass JwtAuthGuard (or be @Public())
+    // before RolesGuard evaluates @Roles() against it.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule {}

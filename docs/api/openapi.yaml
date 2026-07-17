@@ -208,6 +208,26 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PersonDetail' }
 
+  /auth/oauth/{provider}:
+    get:
+      tags: [Auth]
+      operationId: getAuthOauthByProvider
+      summary: "OAuth login redirect — scaffold only, see ADR-005/ADR-006"
+      description: >
+        Returns 501 until the parish's `oauthLoginEnabled` flag is on and a
+        real Passport strategy is registered for `provider`. No Google/Facebook
+        app registrations exist yet, so this deliberately does not redirect
+        anywhere today.
+      x-roles: [PUBLIC]
+      security: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema: { type: string, enum: [google, facebook] }
+      responses:
+        '501': { description: OAuth login is not enabled/wired yet }
+
   # ============================================================
   # People
   # ============================================================
