@@ -1,0 +1,36 @@
+import { TextareaHTMLAttributes, forwardRef, useId } from 'react';
+import { cn } from '@/lib/utils';
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
+  error?: string;
+}
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
+  ({ label, error, className, id, rows = 4, ...props }, ref) => {
+    const generatedId = useId();
+    const textareaId = id ?? generatedId;
+
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={textareaId} className="text-sm font-medium text-ink">
+          {label}
+        </label>
+        <textarea
+          id={textareaId}
+          ref={ref}
+          rows={rows}
+          aria-invalid={!!error}
+          className={cn(
+            'rounded-md border border-ink/15 bg-white px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-400/30',
+            error && 'border-red focus:border-red focus:ring-red/20',
+            className,
+          )}
+          {...props}
+        />
+        {error && <p className="text-sm text-red-700">{error}</p>}
+      </div>
+    );
+  },
+);
+Textarea.displayName = 'Textarea';
