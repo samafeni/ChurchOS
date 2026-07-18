@@ -330,6 +330,12 @@ model Person {
   // columns. Purely additive, nullable — no migration risk to existing rows.
   intakeNotes Json?
 
+  // Added in Phase 10 — per-type notification channel preferences (§10.12).
+  // Same reasoning as intakeNotes: a small, per-person preference bag that
+  // nothing else joins/filters on, so JSON beats a rigid preferences table.
+  // Null means "use the defaults."
+  notificationPreferences Json?
+
   // Auth — email/password is the only method wired for v1 (ADR-006).
   passwordHash        String?
   twoFactorEnabled    Boolean   @default(false)
@@ -355,6 +361,10 @@ model Person {
   address            String?
   nationality        String?
   photoUrl           String?
+
+  // Added in Phase 10 — free-edit profile field (§10.3). JSON for the same
+  // reason as intakeNotes: {name, phone, relationship}, never queried on.
+  emergencyContact Json?
 
   importBatchId String?
   importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id])

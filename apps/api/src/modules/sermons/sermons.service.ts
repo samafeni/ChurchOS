@@ -1,5 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { SermonReactionType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+
+const DOWNLOAD_LIMIT_PER_SERMON = 3;
 
 @Injectable()
 export class SermonsService {
@@ -40,5 +43,97 @@ export class SermonsService {
       youtubeVideoId: null as string | null,
       latestVodSermonId: latest?.id ?? null,
     };
+  }
+
+  private async assertReactable(sermonId: string): Promise<{ allowReactions: boolean; allowComments: boolean; allowDownload: boolean }> {
+    const sermon = await this.prisma.sermon.findUnique({ where: { id: sermonId } });
+    if (!sermon || !sermon.isPublic) throw new NotFoundException('Sermon not found');
+    return sermon;
+  }
+
+  // Toggle, not just add — reacting again with the same emoji removes it.
+  async toggleReaction(sermonId: string, personId: string, type: SermonReactionType) {
+    const sermon = await this.assertReactable(sermonId);
+    if (!sermon.allowReactions) throw new ForbiddenException('Reactions are disabled for this sermon');
+
+    const existing = await this.prisma.sermonReaction.findUnique({
+      where: { sermonId_personId_type: { sermonId, personId, type } },
+    });
+
+    if (existing) {
+      await this.prisma.sermonReaction.delete({ where: { id: existing.id } });
+      return { reacted: false };
+    }
+    await this.prisma.sermonReaction.create({ data: { sermonId, personId, type } });
+    return { reacted: true };
+  }
+
+  async listComments(sermonId: string) {
+    return this.prisma.sermonComment.findMany({
+      where: { sermonId },
+      orderBy: { createdAt: 'desc' },
+      include: { person: { select: { firstName: true, lastName: true, photoUrl: true } } },
+    });
+  }
+
+  // "Appear immediately" (§10.7) — no moderation queue, unlike testimonies.
+  async addComment(sermonId: string, personId: string, content: string) {
+    const sermon = await this.assertReactable(sermonId);
+    if (!sermon.allowComments) throw new ForbiddenException('Comments are disabled for this sermon');
+    return this.prisma.sermonComment.create({ data: { sermonId, personId, content } });
+  }
+
+  async toggleFavorite(sermonId: string, personId: string) {
+    await this.assertReactable(sermonId);
+    const existing = await this.prisma.sermonFavorite.findUnique({
+      where: { sermonId_personId: { sermonId, personId } },
+    });
+    if (existing) {
+      await this.prisma.sermonFavorite.delete({ where: { id: existing.id } });
+      return { favorited: false };
+    }
+    await this.prisma.sermonFavorite.create({ data: { sermonId, personId } });
+    return { favorited: true };
+  }
+
+  // Download URL signing against Bunny.net's API isn't wired yet — this
+  // enforces the 3-per-member limit for real (the actual point of this
+  // endpoint) and hands back the direct CDN path in the meantime.
+  async requestDownload(sermonId: string, personId: string) {
+    const sermon = await this.assertReactable(sermonId);
+    if (!sermon.allowDownload) throw new ForbiddenException('Downloads are disabled for this sermon');
+
+    const priorDownloads = await this.prisma.sermonDownloadLog.count({ where: { sermonId, personId } });
+    if (priorDownloads >= DOWNLOAD_LIMIT_PER_SERMON) {
+      throw new ForbiddenException(`Download limit (${DOWNLOAD_LIMIT_PER_SERMON}) reached for this sermon`);
+    }
+
+    await this.prisma.sermonDownloadLog.create({ data: { sermonId, personId } });
+    return { remaining: DOWNLOAD_LIMIT_PER_SERMON - priorDownloads - 1 };
+  }
+
+  async saveProgress(sermonId: string, personId: string, watchedSeconds: number) {
+    return this.prisma.sermonProgress.upsert({
+      where: { sermonId_personId: { sermonId, personId } },
+      update: { watchedSeconds },
+      create: { sermonId, personId, watchedSeconds },
+    });
+  }
+
+  async findContinueWatching(personId: string) {
+    return this.prisma.sermonProgress.findMany({
+      where: { personId, sermon: { isPublic: true } },
+      orderBy: { updatedAt: 'desc' },
+      take: 5,
+      include: { sermon: { include: { series: true, speaker: true } } },
+    });
+  }
+
+  async findFavorites(personId: string) {
+    return this.prisma.sermonFavorite.findMany({
+      where: { personId },
+      orderBy: { createdAt: 'desc' },
+      include: { sermon: { include: { series: true, speaker: true } } },
+    });
   }
 }

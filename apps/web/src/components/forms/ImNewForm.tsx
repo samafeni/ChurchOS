@@ -8,7 +8,7 @@ import { PartyPopper } from 'lucide-react';
 // Two entry points, one smart form (spec §4.2):
 // - Online (rccgcarlisle.org/im-new): Name, Email, Phone, How heard, Local to Carlisle?
 // - In-church QR (?visit=sunday): Name, Email, Phone, Gender, First time / Visited before / Want to join
-export function ImNewForm({ isInChurch }: { isInChurch: boolean }) {
+export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; referralCode?: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -24,6 +24,7 @@ export function ImNewForm({ isInChurch }: { isInChurch: boolean }) {
       lastName: formData.get('lastName'),
       email: formData.get('email'),
       phone: formData.get('phone') || undefined,
+      referralCode: referralCode || undefined,
     };
 
     if (isInChurch) {

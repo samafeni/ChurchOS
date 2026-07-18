@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
 
@@ -31,5 +31,26 @@ export class PrayerService {
     }
 
     return prayerRequest;
+  }
+
+  async findMine(personId: string) {
+    return this.prisma.prayerRequest.findMany({
+      where: { personId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  // Moves an answered request to the permanent Still Standing list —
+  // "monthly encouragement, prayer team intercedes daily" (§13.2) is the
+  // n8n side of this, not built until Phase 13.
+  async markStillStanding(id: string, personId: string) {
+    const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Prayer request not found');
+    if (request.personId !== personId) throw new ForbiddenException('Not your prayer request');
+
+    return this.prisma.prayerRequest.update({
+      where: { id },
+      data: { isStillStanding: true },
+    });
   }
 }

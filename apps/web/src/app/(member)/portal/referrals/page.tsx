@@ -1,0 +1,88 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Star, Share2 } from 'lucide-react';
+import { Container, Card, CardBody, Button, Spinner } from '@/components/ui';
+import { usePortalApi } from '@/hooks/usePortalApi';
+import { cn } from '@/lib/utils';
+
+interface ReferralData {
+  referralCode: string;
+  totalReferred: number;
+  milestones: { milestone: number; achievedAt: string }[];
+}
+
+const MILESTONE_LABELS: Record<number, string> = {
+  1: 'First referral',
+  3: 'Personal thank-you from Pastor Afeni',
+  5: 'Personal email + church mention',
+  10: 'Kingdom Builder badge 🌟 + a personal call',
+};
+
+export default function ReferralsPage() {
+  const { portalFetch } = usePortalApi();
+  const [data, setData] = useState<ReferralData | null>(null);
+
+  useEffect(() => {
+    portalFetch<ReferralData>('/referrals/me').then(setData);
+  }, [portalFetch]);
+
+  if (!data) {
+    return (
+      <Container className="flex justify-center py-24">
+        <Spinner label="Loading referrals" />
+      </Container>
+    );
+  }
+
+  const achievedMilestones = new Set(data.milestones.map((m) => m.milestone));
+  const shareUrl = `https://rccgcarlisle.org/im-new?ref=${data.referralCode}`;
+
+  async function share() {
+    if (navigator.share) {
+      await navigator.share({ title: 'Join me at RCCG Carlisle', url: shareUrl }).catch(() => {});
+    } else {
+      await navigator.clipboard.writeText(shareUrl);
+    }
+  }
+
+  return (
+    <Container className="flex flex-col gap-8 py-8">
+      <h1 className="font-display text-2xl font-semibold text-ink">Referrals</h1>
+
+      <Card>
+        <CardBody className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-display text-3xl font-semibold text-ink">{data.totalReferred}</p>
+            <p className="text-sm text-ink-soft">people joined through your link — code {data.referralCode}</p>
+          </div>
+          <Button intent="primary" onClick={share}>
+            <Share2 className="h-4 w-4" /> Share My Link
+          </Button>
+        </CardBody>
+      </Card>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Milestones</h2>
+        <div className="flex flex-col gap-2">
+          {[1, 3, 5, 10].map((milestone) => {
+            const achieved = achievedMilestones.has(milestone);
+            return (
+              <Card key={milestone} className={cn(!achieved && 'opacity-50')}>
+                <CardBody className="flex items-center gap-3">
+                  <Star className={achieved ? 'h-5 w-5 text-gold-600' : 'h-5 w-5 text-ink-faint'} />
+                  <div>
+                    <p className="font-medium text-ink">
+                      {milestone} join{milestone > 1 ? 's' : ''}
+                    </p>
+                    <p className="text-sm text-ink-soft">{MILESTONE_LABELS[milestone]}</p>
+                  </div>
+                </CardBody>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+    </Container>
+  );
+}

@@ -32,4 +32,25 @@ export class GivingService {
       orderBy: { endDate: 'asc' },
     });
   }
+
+  // "Full giving history, tithe card, Gift Aid status, annual statements
+  // download" (§10.8) — the PDF statement generator itself isn't built
+  // (needs a PDF library decision beyond this bundle's scope); this covers
+  // the history + Gift Aid status half, which is the data that matters most.
+  async findMyDonations(personId: string) {
+    return this.prisma.donation.findMany({
+      where: { personId },
+      orderBy: { createdAt: 'desc' },
+      include: { specialProject: true },
+    });
+  }
+
+  async findMyGiftAidStatus(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    const declarations = await this.prisma.giftAidDeclaration.findMany({
+      where: { personId },
+      orderBy: { declaredAt: 'desc' },
+    });
+    return { giftAidEligible: person.giftAidEligible, declarations };
+  }
 }

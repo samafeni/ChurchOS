@@ -261,6 +261,52 @@ paths:
       responses:
         '200': { description: Profile completed; certificate queued }
 
+  /people/me:
+    get:
+      tags: [People]
+      operationId: getPeopleMe
+      summary: My full profile
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+    patch:
+      tags: [People]
+      operationId: patchPeopleMe
+      summary: Update my free-edit profile fields
+      description: >
+        firstName/lastName/email/dateOfBirth are deliberately excluded —
+        those require admin approval (§10.3) and aren't part of this body.
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string }
+                alternativePhone: { type: string }
+                address: { type: string }
+                occupation: { type: string }
+                photoUrl: { type: string }
+                inChurchDirectory: { type: boolean }
+                emergencyContact:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    phone: { type: string }
+                    relationship: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonDetail' }
+
   /people:
     get:
       tags: [People]
@@ -933,6 +979,29 @@ paths:
       responses:
         '200': { description: Progress recorded }
 
+  /training/lessons/{id}/progress:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Training]
+      operationId: postTrainingLessonsByIdProgress
+      summary: Save watch/read position for resuming later
+      x-roles: [SELF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resumeSeconds]
+              properties:
+                resumeSeconds: { type: integer }
+      responses:
+        '200': { description: Saved }
+
   # ============================================================
   # Sermons
   # ============================================================
@@ -991,6 +1060,24 @@ paths:
                   isLive: { type: boolean }
                   youtubeVideoId: { type: string, nullable: true }
                   latestVodSermonId: { type: string, nullable: true }
+
+  /sermons/me/continue-watching:
+    get:
+      tags: [Sermons]
+      operationId: getSermonsMeContinueWatching
+      summary: My in-progress sermons, most recently watched first
+      x-roles: [SELF]
+      responses:
+        '200': { description: OK }
+
+  /sermons/me/favorites:
+    get:
+      tags: [Sermons]
+      operationId: getSermonsMeFavorites
+      summary: My favourited sermons
+      x-roles: [SELF]
+      responses:
+        '200': { description: OK }
 
   /sermons/{id}:
     parameters:
@@ -1414,7 +1501,8 @@ paths:
       tags: [Testimonies]
       operationId: postTestimonies
       summary: Submit a testimony (written or video), optionally pre-filled from an answered prayer
-      x-roles: [SELF]
+      x-roles: [PUBLIC, SELF]
+      security: []
       requestBody:
         required: true
         content:
@@ -1422,6 +1510,21 @@ paths:
             schema: { $ref: '#/components/schemas/TestimonyCreate' }
       responses:
         '201': { description: Submitted for moderation }
+
+  /testimonies/me:
+    get:
+      tags: [Testimonies]
+      operationId: getTestimoniesMe
+      summary: My testimonies with status
+      x-roles: [SELF]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Testimony' }
 
   /testimonies/admin:
     get:
@@ -1543,6 +1646,15 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Donation' }
+
+  /giving/gift-aid/me:
+    get:
+      tags: [Giving]
+      operationId: getGivingGiftAidMe
+      summary: My Gift Aid eligibility status and declaration history
+      x-roles: [SELF]
+      responses:
+        '200': { description: OK }
 
   /giving/gift-aid-declarations:
     post:
@@ -2090,6 +2202,13 @@ paths:
         '200': { description: Marked read }
 
   /notifications/me/preferences:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationsMePreferences
+      summary: Current per-type notification channel preferences
+      x-roles: [SELF]
+      responses:
+        '200': { description: OK }
     patch:
       tags: [Notifications]
       operationId: patchNotificationsMePreferences

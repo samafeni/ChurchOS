@@ -1,0 +1,148 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { apiFetch, authedFetch, ApiError } from '@/services/api-client';
+import type { RoleName } from '@churchos/shared-types';
+
+export interface SessionPerson {
+  sub: string;
+  email: string;
+  roles: RoleName[];
+}
+
+// The minimal profile fields the portal chrome (header, dashboard greeting)
+// needs everywhere — fetched once here rather than separately by every
+// page that wants a name or photo.
+export interface SessionProfile {
+  firstName: string;
+  lastName: string;
+  photoUrl: string | null;
+  memberNumber: string | null;
+  createdAt: string;
+  trainingStreak: number;
+  referralCode: string;
+}
+
+interface LoginResult {
+  requires2FA: boolean;
+  loginToken?: string;
+}
+
+interface AuthContextValue {
+  person: SessionPerson | null;
+  profile: SessionProfile | null;
+  accessToken: string | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  verifyTwoFactor: (loginToken: string, code: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+// Access tokens live in memory only (this state), never localStorage —
+// deliberately, so an XSS bug can't exfiltrate a persistent credential.
+// The cost is a brief loading flash on every hard refresh while this
+// silently re-authenticates via the httpOnly refresh cookie; accepted as
+// the right trade-off for a member portal handling pastoral/financial data.
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [person, setPerson] = useState<SessionPerson | null>(null);
+  const [profile, setProfile] = useState<SessionProfile | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+  // Refresh tokens rotate on every use (one-time-use) — if React Strict
+  // Mode's dev-only double-invoke fires this mount effect twice, the second
+  // call arrives with a cookie the first call already rotated away,
+  // 401s, and would otherwise bounce a genuinely logged-in user back to
+  // /login. This ref makes the effect body run at most once per mount,
+  // Strict Mode or not.
+  const hasAttemptedRefresh = useRef(false);
+
+  const loadSession = useCallback(async (token: string) => {
+    const [me, myProfile] = await Promise.all([
+      apiFetch<SessionPerson>('/auth/me', { headers: { Authorization: `Bearer ${token}` } }),
+      authedFetch<SessionProfile>('/people/me', token),
+    ]);
+    setPerson(me);
+    setProfile(myProfile);
+    setAccessToken(token);
+  }, []);
+
+  useEffect(() => {
+    if (hasAttemptedRefresh.current) return;
+    hasAttemptedRefresh.current = true;
+
+    (async () => {
+      try {
+        const { accessToken: token } = await apiFetch<{ accessToken: string }>('/auth/refresh', { method: 'POST' });
+        await loadSession(token);
+      } catch {
+        // No valid session — portal layout's redirect handles sending
+        // the user to /login, this just means "not logged in."
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, [loadSession]);
+
+  const login = useCallback(async (email: string, password: string): Promise<LoginResult> => {
+    const result = await apiFetch<{ requires2FA: boolean; loginToken?: string; accessToken?: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (result.requires2FA && result.loginToken) {
+      return { requires2FA: true, loginToken: result.loginToken };
+    }
+    if (result.accessToken) {
+      await loadSession(result.accessToken);
+    }
+    return { requires2FA: false };
+  }, [loadSession]);
+
+  const verifyTwoFactor = useCallback(async (loginToken: string, code: string) => {
+    const result = await apiFetch<{ accessToken: string }>('/auth/2fa/verify', {
+      method: 'POST',
+      body: JSON.stringify({ loginToken, code }),
+    });
+    await loadSession(result.accessToken);
+  }, [loadSession]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!accessToken) return;
+    const myProfile = await authedFetch<SessionProfile>('/people/me', accessToken);
+    setProfile(myProfile);
+  }, [accessToken]);
+
+  const logout = useCallback(async () => {
+    try {
+      if (accessToken) {
+        await apiFetch('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } });
+      }
+    } catch {
+      // Best-effort — clear local state regardless of whether the server
+      // call succeeded, since the user's intent is unambiguous either way.
+    }
+    setPerson(null);
+    setProfile(null);
+    setAccessToken(null);
+    router.push('/login');
+  }, [accessToken, router]);
+
+  return (
+    <AuthContext.Provider value={{ person, profile, accessToken, isLoading, login, verifyTwoFactor, logout, refreshProfile }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
+  return ctx;
+}
+
+export { ApiError };

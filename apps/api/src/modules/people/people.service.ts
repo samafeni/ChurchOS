@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
+import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 
 @Injectable()
 export class PeopleService {
@@ -99,5 +100,37 @@ export class PeopleService {
         isBaptised: dto.isBaptised ?? false,
       },
     });
+  }
+
+  private omitSensitive<T extends { passwordHash?: unknown; twoFactorSecret?: unknown }>(person: T) {
+    const { passwordHash: _p, twoFactorSecret: _t, ...safe } = person;
+    return safe;
+  }
+
+  async findMe(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    return this.omitSensitive(person);
+  }
+
+  // Free-edit fields only (§10.3) — firstName/lastName/email/dateOfBirth
+  // require admin approval and simply aren't part of this DTO, so there's
+  // nothing to silently ignore. A real approval-QUEUE for those (the member
+  // requests a change, an admin reviews it) reuses the ApprovalQueue
+  // pattern from ADR-010 and belongs with the rest of that admin tooling in
+  // Phase 11 — until then, those changes go through Contact instead.
+  async updateMe(personId: string, dto: UpdateMyProfileDto) {
+    const person = await this.prisma.person.update({
+      where: { id: personId },
+      data: {
+        phone: dto.phone,
+        alternativePhone: dto.alternativePhone,
+        address: dto.address,
+        occupation: dto.occupation,
+        photoUrl: dto.photoUrl,
+        inChurchDirectory: dto.inChurchDirectory,
+        emergencyContact: dto.emergencyContact,
+      },
+    });
+    return this.omitSensitive(person);
   }
 }

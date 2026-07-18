@@ -1,0 +1,175 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { Container, Card, CardBody, Button, Input, Spinner } from '@/components/ui';
+import { usePortalApi } from '@/hooks/usePortalApi';
+
+const NOTIFICATION_TYPES = ['TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
+const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
+
+type Preferences = Partial<Record<(typeof NOTIFICATION_TYPES)[number], (typeof CHANNELS)[number][]>>;
+
+export default function SettingsPage() {
+  const { portalFetch } = usePortalApi();
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const [savedPrefs, setSavedPrefs] = useState(false);
+
+  const [twoFactorSetup, setTwoFactorSetup] = useState<{ secret: string; qrDataUri: string } | null>(null);
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+  const [twoFactorConfirmed, setTwoFactorConfirmed] = useState(false);
+
+  useEffect(() => {
+    portalFetch<Preferences>('/notifications/me/preferences').then(setPreferences);
+  }, [portalFetch]);
+
+  function toggleChannel(type: (typeof NOTIFICATION_TYPES)[number], channel: (typeof CHANNELS)[number]) {
+    setPreferences((prev) => {
+      const current = prev?.[type] ?? [];
+      const next = current.includes(channel) ? current.filter((c) => c !== channel) : [...current, channel];
+      return { ...prev, [type]: next };
+    });
+  }
+
+  async function savePreferences() {
+    await portalFetch('/notifications/me/preferences', { method: 'PATCH', body: JSON.stringify(preferences) });
+    setSavedPrefs(true);
+    setTimeout(() => setSavedPrefs(false), 2000);
+  }
+
+  async function beginTwoFactorSetup() {
+    const result = await portalFetch<{ secret: string; qrDataUri: string }>('/auth/2fa/enable', { method: 'POST' });
+    setTwoFactorSetup(result);
+  }
+
+  async function confirmTwoFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setTwoFactorError(null);
+    const code = new FormData(event.currentTarget).get('code') as string;
+    try {
+      await portalFetch('/auth/2fa/verify', { method: 'POST', body: JSON.stringify({ code }) });
+      setTwoFactorConfirmed(true);
+      setTwoFactorSetup(null);
+    } catch {
+      setTwoFactorError('Incorrect code — please try again.');
+    }
+  }
+
+  if (!preferences) {
+    return (
+      <Container className="flex justify-center py-24">
+        <Spinner label="Loading settings" />
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="flex flex-col gap-8 py-8">
+      <h1 className="font-display text-2xl font-semibold text-ink">Settings</h1>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Account</h2>
+        <Card>
+          <CardBody>
+            <p className="text-sm text-ink-soft">
+              To change your password,{' '}
+              <Link href="/forgot-password" className="font-medium text-navy hover:underline">
+                request a reset link
+              </Link>
+              . Name, email, and date of birth changes go through{' '}
+              <Link href="/contact" className="font-medium text-navy hover:underline">
+                Contact
+              </Link>
+              .
+            </p>
+          </CardBody>
+        </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Two-Factor Authentication</h2>
+        <Card>
+          <CardBody className="flex flex-col gap-4">
+            {twoFactorConfirmed ? (
+              <p className="text-sm text-green-700">Two-factor authentication is now enabled.</p>
+            ) : twoFactorSetup ? (
+              <form onSubmit={confirmTwoFactor} className="flex flex-col gap-4">
+                <p className="text-sm text-ink-soft">Scan this QR code with your authenticator app, then enter the 6-digit code.</p>
+                <Image src={twoFactorSetup.qrDataUri} alt="2FA QR code" width={160} height={160} unoptimized />
+                <Input name="code" label="Verification code" required maxLength={6} />
+                {twoFactorError && <p className="text-sm text-red-700">{twoFactorError}</p>}
+                <Button type="submit" intent="primary" className="self-start">
+                  Confirm
+                </Button>
+              </form>
+            ) : (
+              <>
+                <p className="text-sm text-ink-soft">Add an extra layer of security to your account.</p>
+                <Button intent="secondary" className="self-start" onClick={beginTwoFactorSetup}>
+                  Enable 2FA
+                </Button>
+              </>
+            )}
+          </CardBody>
+        </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Notification Preferences</h2>
+        <Card>
+          <CardBody>
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th className="pb-2 text-left font-medium text-ink-soft">Type</th>
+                  {CHANNELS.map((channel) => (
+                    <th key={channel} className="pb-2 text-center font-medium text-ink-soft">
+                      {channel}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {NOTIFICATION_TYPES.map((type) => (
+                  <tr key={type} className="border-t border-ink/10">
+                    <td className="py-2 text-ink">{type.replace(/_/g, ' ')}</td>
+                    {CHANNELS.map((channel) => (
+                      <td key={channel} className="py-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={preferences[type]?.includes(channel) ?? false}
+                          onChange={() => toggleChannel(type, channel)}
+                          className="h-4 w-4 rounded border-ink/30"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Button intent="primary" size="sm" className="mt-4" onClick={savePreferences}>
+              Save Preferences
+            </Button>
+            {savedPrefs && <p className="mt-2 text-sm text-green-700">Saved.</p>}
+          </CardBody>
+        </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Data &amp; Privacy</h2>
+        <Card>
+          <CardBody>
+            <p className="text-sm text-ink-soft">
+              To download a copy of your data or request account deletion,{' '}
+              <Link href="/contact" className="font-medium text-navy hover:underline">
+                contact the church office
+              </Link>
+              . Automated self-service export/deletion isn&apos;t built yet.
+            </p>
+          </CardBody>
+        </Card>
+      </section>
+    </Container>
+  );
+}

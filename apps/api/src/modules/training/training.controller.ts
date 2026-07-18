@@ -1,9 +1,45 @@
-import { Controller } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TrainingService } from './training.service';
+import { CurrentPerson } from '../../common/decorators/current-person.decorator';
+import { JwtPayload } from '../auth/jwt-payload.interface';
 
 @ApiTags('Training')
 @Controller('training')
 export class TrainingController {
   constructor(private readonly trainingService: TrainingService) {}
+
+  @Get('courses')
+  async listCourses(@CurrentPerson() person: JwtPayload) {
+    return this.trainingService.findVisibleForPerson(person.sub);
+  }
+
+  @Get('enrollments/me')
+  async myEnrollments(@CurrentPerson() person: JwtPayload) {
+    return this.trainingService.findMyEnrollments(person.sub);
+  }
+
+  @Get('courses/:id')
+  async getCourse(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.trainingService.findByIdForPerson(id, person.sub);
+  }
+
+  @Post('courses/:id/enroll')
+  async enroll(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.trainingService.enrollSelf(id, person.sub);
+  }
+
+  @Post('lessons/:id/complete')
+  async completeLesson(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.trainingService.completeLesson(id, person.sub);
+  }
+
+  @Post('lessons/:id/progress')
+  async saveProgress(
+    @Param('id') id: string,
+    @Body('resumeSeconds') resumeSeconds: number,
+    @CurrentPerson() person: JwtPayload,
+  ) {
+    return this.trainingService.saveResumePosition(id, person.sub, resumeSeconds);
+  }
 }

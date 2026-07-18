@@ -40,4 +40,11 @@ export class TestimoniesService {
       displayName: t.isAnonymous || !person ? 'A member of RCCG Carlisle' : `${person.firstName} ${person.lastName}`,
     }));
   }
+
+  async findMine(personId: string) {
+    return this.prisma.testimony.findMany({
+      where: { personId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }
