@@ -323,6 +323,13 @@ model Person {
 
   trainingStreak Int @default(0)
 
+  // Added in Phase 9 — the "I'm New" form (spec §4.2) captures a few
+  // one-time, variable answers (how heard, local-to-Carlisle, first-time
+  // vs returning vs want-to-join) that don't drive any query/filter logic
+  // elsewhere, so they get one flexible JSON slot rather than three rigid
+  // columns. Purely additive, nullable — no migration risk to existing rows.
+  intakeNotes Json?
+
   // Auth — email/password is the only method wired for v1 (ADR-006).
   passwordHash        String?
   twoFactorEnabled    Boolean   @default(false)
@@ -693,13 +700,19 @@ model Donation {
 }
 
 model GiftAidDeclaration {
-  id           String   @id @default(uuid())
-  personId     String
-  person       Person   @relation(fields: [personId], references: [id])
+  id       String  @id @default(uuid())
+  // Nullable: the standalone /gift-aid form "auto-matches by email" (§6.10)
+  // on a best-effort basis — a declaration is still valid and recorded even
+  // when no matching Person exists yet. Widened from the original Phase 3
+  // schema (Person-required) once Phase 9 actually built this form.
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id])
+
   isUkTaxpayer Boolean
   declaredAt   DateTime @default(now())
   homeAddress  String
   postcode     String
+  email        String?
 }
 
 model SpecialProject {
@@ -1020,7 +1033,16 @@ model Feedback {
   content     String
   status      FeedbackStatus @default(NEW)
   sentiment   String?
-  createdAt   DateTime @default(now())
+
+  // Added in Phase 9: the public Contact page (§6.11, "all subjects →
+  // pastor@rccgcarlisle.org") reuses FeedbackType.GENERAL for its inquiries,
+  // which only works if there's a reply-to address — unlike the portal's
+  // anonymous sermon/event/training feedback, a contact inquiry is pointless
+  // if the pastor can't respond to it.
+  guestName  String?
+  guestEmail String?
+
+  createdAt DateTime @default(now())
 }
 
 // ============================================================

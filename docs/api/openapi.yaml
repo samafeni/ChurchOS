@@ -1921,7 +1921,11 @@ paths:
       tags: [Feedback]
       operationId: postFeedback
       summary: Submit feedback (General / Sermon / Event / Training / Portal), optionally anonymous
-      x-roles: [SELF]
+      description: >
+        Also doubles as the public Contact page's general-inquiry form
+        (type=GENERAL, guestName/guestEmail set) — see FeedbackCreate.
+      x-roles: [PUBLIC, SELF]
+      security: []
       requestBody:
         required: true
         content:
@@ -2889,6 +2893,8 @@ components:
         type: { $ref: '#/components/schemas/FeedbackType' }
         content: { type: string }
         isAnonymous: { type: boolean, default: false }
+        guestName: { type: string, nullable: true, description: Contact page only }
+        guestEmail: { type: string, nullable: true, description: Contact page only }
 
     ReferralMilestone:
       type: object

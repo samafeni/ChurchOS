@@ -1,10 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { TestimonyStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { CreateTestimonyDto } from './dto/create-testimony.dto';
 
 @Injectable()
 export class TestimoniesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  // Goes into the moderation queue (status defaults to PENDING) — never
+  // live until an admin approves/features it (§11.10).
+  async create(dto: CreateTestimonyDto, personId?: string) {
+    return this.prisma.testimony.create({
+      data: {
+        personId,
+        type: dto.type,
+        content: dto.content,
+        videoUrl: dto.videoUrl,
+        isAnonymous: dto.isAnonymous ?? false,
+        sourcePrayerRequestId: dto.sourcePrayerRequestId,
+      },
+    });
+  }
 
   // "Featured: 6 if available, 3 if less — auto-adjusts" (§6.9). The
   // homepage passes limit=3 for its own "2-3 featured" section (§6.2); the

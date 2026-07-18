@@ -12,4 +12,9 @@ export class ParishesService {
   async getActiveSettings(): Promise<ParishSettings> {
     return this.prisma.parishSettings.findFirstOrThrow();
   }
+
+  async getActiveParishId(): Promise<string> {
+    const settings = await this.getActiveSettings();
+    return settings.parishId;
+  }
 }

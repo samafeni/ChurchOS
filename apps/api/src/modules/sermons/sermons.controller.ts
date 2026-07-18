@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SermonsService } from './sermons.service';
 import { Public } from '../../common/decorators/public.decorator';
@@ -8,8 +8,8 @@ import { Public } from '../../common/decorators/public.decorator';
 export class SermonsController {
   constructor(private readonly sermonsService: SermonsService) {}
 
-  // Static path — must stay declared before any future GET /sermons/:id,
-  // or Nest's routing would treat "live-status" as an :id.
+  // Static path — must stay declared before GET /sermons/:id, or Nest's
+  // routing would treat "live-status" as an :id.
   @Public()
   @Get('live-status')
   async liveStatus() {
@@ -20,5 +20,11 @@ export class SermonsController {
   @Get()
   async list(@Query('limit') limit?: string) {
     return this.sermonsService.findPublishedPublic(limit ? parseInt(limit, 10) : undefined);
+  }
+
+  @Public()
+  @Get(':id')
+  async getById(@Param('id') id: string) {
+    return this.sermonsService.findByIdPublic(id);
   }
 }

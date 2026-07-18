@@ -21,4 +21,16 @@ export const churchProfile = {
     { label: 'Wednesday Midweek (Online, Teams)', time: '7:00pm – 8:00pm' },
   ],
   directionsUrl: 'https://www.google.com/maps/search/?api=1&query=Botcherby+Community+Centre+Victoria+Road+Carlisle+CA1+2UE',
+  // Bank details for direct-transfer giving are meant to be public — unlike
+  // the rest of ParishSettings (which also holds feature flags and is
+  // admin-only), churches routinely publish these openly for donors.
+  bankDetails: {
+    accountName: 'RCCG CARLISLE PRAYER CHAPEL',
+    accountNumber: '25284962',
+    sortCode: '30-99-50',
+  },
+  // Not a real link — this church's actual Stewardship giving page URL
+  // needs to be added here once known. Left as an honest placeholder
+  // rather than a fabricated stewardship.org.uk address.
+  stewardshipGivingUrl: null as string | null,
 } as const;

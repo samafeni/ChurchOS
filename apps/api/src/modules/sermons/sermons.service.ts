@@ -1,9 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 
 @Injectable()
 export class SermonsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findByIdPublic(id: string) {
+    const sermon = await this.prisma.sermon.findUnique({
+      where: { id },
+      include: { series: true, speaker: true },
+    });
+    if (!sermon || !sermon.isPublic || !sermon.publishedAt) {
+      throw new NotFoundException('Sermon not found');
+    }
+    return sermon;
+  }
 
   async findPublishedPublic(limit = 10) {
     return this.prisma.sermon.findMany({
