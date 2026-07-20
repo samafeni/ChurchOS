@@ -5,6 +5,13 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
 RUN npm install
 COPY . .
+# NEXT_PUBLIC_* vars must be real ENV vars at build time — Next.js inlines
+# them into the client bundle during `next build`, so they can't be
+# supplied later via env_file at container runtime like server-only vars.
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_BUNNY_LIBRARY_ID
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_BUNNY_LIBRARY_ID=${NEXT_PUBLIC_BUNNY_LIBRARY_ID}
 RUN npm run build --workspace=apps/web
 
 FROM node:20-alpine AS runtime

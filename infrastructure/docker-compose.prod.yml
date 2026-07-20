@@ -46,6 +46,14 @@ services:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
+      # NEXT_PUBLIC_* vars are baked into the client bundle at `next build`
+      # time, not read at container runtime — env_file below is too late
+      # for them. Docker Compose reads these from the shell/--env-file, not
+      # from env_file, so this only works when running compose with
+      # --env-file ../.env (see the deploy runbook).
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_BUNNY_LIBRARY_ID: ${NEXT_PUBLIC_BUNNY_LIBRARY_ID}
     restart: unless-stopped
     networks: [churchos_net]
     env_file:
