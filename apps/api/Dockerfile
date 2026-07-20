@@ -16,5 +16,6 @@ COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /repo/apps/api/prisma ./prisma
 COPY --from=build /repo/apps/api/package.json ./package.json
+COPY --from=build /repo/apps/api/tsconfig.json ./tsconfig.json
 EXPOSE 3003
 CMD ["node", "dist/main.js"]
