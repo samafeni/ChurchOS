@@ -34,6 +34,26 @@ export interface PersonSummary {
   photoUrl: string | null;
 }
 
+export type FamilyRole = 'HEAD' | 'SPOUSE' | 'DEPENDENT';
+
+export interface FamilyChild {
+  id: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  gender: Gender;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface Family {
+  id: string;
+  householdName: string;
+  primaryContactId: string | null;
+  members: PersonSummary[];
+  children: FamilyChild[];
+}
+
 export type EventType =
   | 'SUNDAY'
   | 'CONVENTION'

@@ -1975,6 +1975,11 @@ paths:
       operationId: getReferralsLeaderboard
       summary: This month + all-time leaderboard
       x-roles: [ADMIN, SUPER_ADMIN]
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [month, all], default: all }
+          description: Frontend calls this once per period to render both views.
       responses:
         '200':
           description: OK

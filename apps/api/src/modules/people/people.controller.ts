@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PeopleService } from './people.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+import { CreatePersonAdminDto, UpdatePersonAdminDto, AddPastoralNoteDto } from './dto/admin-people.dto';
 import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -33,5 +35,67 @@ export class PeopleController {
   @Patch('me')
   async updateMe(@Body() dto: UpdateMyProfileDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.updateMe(person.sub, dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get()
+  async list(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('pastoralStatus') pastoralStatus?: string,
+    @Query('teamId') teamId?: string,
+  ) {
+    return this.peopleService.findAllAdmin({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      q,
+      status,
+      pastoralStatus,
+      teamId,
+    });
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post()
+  async create(@Body() dto: CreatePersonAdminDto) {
+    return this.peopleService.createByAdmin(dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get(':id')
+  async getById(@Param('id') id: string) {
+    return this.peopleService.findByIdAdmin(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Patch(':id')
+  async updateById(@Param('id') id: string, @Body() dto: UpdatePersonAdminDto) {
+    return this.peopleService.updateByIdAdmin(id, dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Delete(':id')
+  async anonymize(@Param('id') id: string) {
+    return this.peopleService.anonymizeAdmin(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get(':id/pastoral-notes')
+  async listPastoralNotes(@Param('id') id: string) {
+    return this.peopleService.listPastoralNotes(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/pastoral-notes')
+  async addPastoralNote(@Param('id') id: string, @Body() dto: AddPastoralNoteDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.addPastoralNote(id, person.sub, dto.content);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get(':id/activity-log')
+  async activityLog(@Param('id') id: string) {
+    return this.peopleService.listActivityLog(id);
   }
 }

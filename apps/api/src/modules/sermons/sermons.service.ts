@@ -1,12 +1,17 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { SermonReactionType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { ParishesService } from '../parishes/parishes.service';
+import { CreateSermonDto, UpdateSermonDto } from './dto/admin-sermon.dto';
 
 const DOWNLOAD_LIMIT_PER_SERMON = 3;
 
 @Injectable()
 export class SermonsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parishes: ParishesService,
+  ) {}
 
   async findByIdPublic(id: string) {
     const sermon = await this.prisma.sermon.findUnique({
@@ -135,5 +140,63 @@ export class SermonsService {
       orderBy: { createdAt: 'desc' },
       include: { sermon: { include: { series: true, speaker: true } } },
     });
+  }
+
+  // §11.8 — "Add sermon: Details → Bunny.net ID + notes → Series →
+  // Settings → Publish." Created unpublished (isPublic true by default per
+  // schema, but publishedAt null) so it sits ready without going live.
+  async findAllAdmin() {
+    return this.prisma.sermon.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { series: true, speaker: true },
+    });
+  }
+
+  async createAdmin(dto: CreateSermonDto) {
+    const parishId = await this.parishes.getActiveParishId();
+    return this.prisma.sermon.create({
+      data: {
+        parishId,
+        title: dto.title,
+        bunnyVideoId: dto.bunnyVideoId,
+        notes: dto.notes,
+        topic: dto.topic,
+        seriesId: dto.seriesId,
+        speakerId: dto.speakerId,
+        allowDownload: dto.allowDownload ?? true,
+        allowReactions: dto.allowReactions ?? true,
+        allowComments: dto.allowComments ?? true,
+        isPublic: dto.isPublic ?? true,
+      },
+    });
+  }
+
+  async updateAdmin(id: string, dto: UpdateSermonDto) {
+    return this.prisma.sermon.update({ where: { id }, data: dto });
+  }
+
+  // "On publish: email + SMS to all, auto-post to Facebook/Instagram/
+  // TikTok" (§11.8) — the dispatch is Phase 13 (n8n) and social auto-post
+  // is ADR-005-deferred; this flips publishedAt, the field everything
+  // else keys off.
+  async publish(id: string) {
+    return this.prisma.sermon.update({ where: { id }, data: { publishedAt: new Date() } });
+  }
+
+  async listSeries() {
+    return this.prisma.sermonSeries.findMany({ orderBy: { name: 'asc' } });
+  }
+
+  async createSeries(name: string, description?: string) {
+    const parishId = await this.parishes.getActiveParishId();
+    return this.prisma.sermonSeries.create({ data: { parishId, name, description } });
+  }
+
+  async listSpeakers() {
+    return this.prisma.speaker.findMany({ orderBy: { name: 'asc' } });
+  }
+
+  async createSpeaker(name: string, bio?: string) {
+    return this.prisma.speaker.create({ data: { name, bio } });
   }
 }

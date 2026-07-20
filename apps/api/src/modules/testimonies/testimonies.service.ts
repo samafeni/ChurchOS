@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { TestimonyStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateTestimonyDto } from './dto/create-testimony.dto';
+
+const MAX_FEATURED = 6;
 
 @Injectable()
 export class TestimoniesService {
@@ -45,6 +47,59 @@ export class TestimoniesService {
     return this.prisma.testimony.findMany({
       where: { personId },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findAllAdmin(status?: TestimonyStatus) {
+    return this.prisma.testimony.findMany({
+      where: status ? { status } : {},
+      orderBy: { createdAt: 'desc' },
+      include: { person: { select: { id: true, firstName: true, lastName: true } } },
+    });
+  }
+
+  private async getOrThrow(id: string) {
+    const testimony = await this.prisma.testimony.findUnique({ where: { id } });
+    if (!testimony) throw new NotFoundException('Testimony not found');
+    return testimony;
+  }
+
+  async approve(id: string) {
+    await this.getOrThrow(id);
+    return this.prisma.testimony.update({
+      where: { id },
+      data: { status: TestimonyStatus.APPROVED, moderatedAt: new Date() },
+    });
+  }
+
+  // "Feature on homepage (max 6)" (§11.10) — 409 once the cap is reached,
+  // an admin must un-feature one first (no eviction/rotation logic here).
+  async feature(id: string) {
+    await this.getOrThrow(id);
+    const featuredCount = await this.prisma.testimony.count({ where: { status: TestimonyStatus.FEATURED } });
+    if (featuredCount >= MAX_FEATURED) {
+      throw new ConflictException(`Feature cap (${MAX_FEATURED}) reached`);
+    }
+
+    return this.prisma.testimony.update({
+      where: { id },
+      data: { status: TestimonyStatus.FEATURED, isFeatured: true, moderatedAt: new Date() },
+    });
+  }
+
+  async reject(id: string) {
+    await this.getOrThrow(id);
+    return this.prisma.testimony.update({
+      where: { id },
+      data: { status: TestimonyStatus.REJECTED, moderatedAt: new Date() },
+    });
+  }
+
+  async requestResubmission(id: string) {
+    await this.getOrThrow(id);
+    return this.prisma.testimony.update({
+      where: { id },
+      data: { status: TestimonyStatus.RESUBMISSION_REQUESTED, moderatedAt: new Date() },
     });
   }
 }

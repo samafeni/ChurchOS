@@ -1,9 +1,52 @@
-import { Controller } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { FamiliesService } from './families.service';
+import { CreateFamilyChildDto, CreateFamilyDto, UpdateFamilyChildDto, UpdateFamilyDto } from './dto/families.dto';
+import { Roles } from '../../common/decorators/roles.decorator';
 
+// Admin-only for now (ADMIN/SUPER_ADMIN) — the Phase 4 contract also lists
+// SELF (a member managing their own household from the portal), but that's
+// Member Portal scope that was never built in Phase 10 either. Flagged as a
+// follow-up, not part of standing up the Admin Portal's Families section.
 @ApiTags('Families')
+@Roles('ADMIN', 'SUPER_ADMIN')
 @Controller('families')
 export class FamiliesController {
   constructor(private readonly familiesService: FamiliesService) {}
+
+  @Get()
+  async list(@Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.familiesService.findAll(page ? parseInt(page, 10) : undefined, limit ? parseInt(limit, 10) : undefined);
+  }
+
+  @Post()
+  async create(@Body() dto: CreateFamilyDto) {
+    return this.familiesService.create(dto);
+  }
+
+  @Get(':id')
+  async getById(@Param('id') id: string) {
+    return this.familiesService.findById(id);
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() dto: UpdateFamilyDto) {
+    return this.familiesService.update(id, dto);
+  }
+
+  @Post(':id/children')
+  async addChild(@Param('id') id: string, @Body() dto: CreateFamilyChildDto) {
+    return this.familiesService.addChild(id, dto);
+  }
+
+  @Patch(':id/children/:childId')
+  async updateChild(@Param('id') id: string, @Param('childId') childId: string, @Body() dto: UpdateFamilyChildDto) {
+    return this.familiesService.updateChild(id, childId, dto);
+  }
+
+  @Delete(':id/children/:childId')
+  async removeChild(@Param('id') id: string, @Param('childId') childId: string) {
+    await this.familiesService.removeChild(id, childId);
+    return { removed: true };
+  }
 }

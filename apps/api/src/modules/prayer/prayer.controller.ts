@@ -1,8 +1,10 @@
-import { Controller, Get, Param, Post, Body } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Post, Body, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { PrayerStatus } from '@prisma/client';
 import { PrayerService } from './prayer.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
 import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -10,6 +12,12 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 @Controller('prayer')
 export class PrayerController {
   constructor(private readonly prayerService: PrayerService) {}
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get('requests')
+  async queue(@Query('status') status?: PrayerStatus) {
+    return this.prayerService.findQueue(status);
+  }
 
   // Public for guests; attaches personId automatically when called from
   // the portal with a valid session (see JwtAuthGuard's optional-auth
@@ -23,6 +31,18 @@ export class PrayerController {
   @Get('requests/me')
   async mine(@CurrentPerson() person: JwtPayload) {
     return this.prayerService.findMine(person.sub);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Patch('requests/:id')
+  async updateStatus(@Param('id') id: string, @Body('status') status: PrayerStatus) {
+    return this.prayerService.updateStatus(id, status);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post('requests/:id/share-to-team')
+  async shareToTeam(@Param('id') id: string) {
+    return this.prayerService.shareToTeam(id);
   }
 
   @Post('requests/:id/still-standing')

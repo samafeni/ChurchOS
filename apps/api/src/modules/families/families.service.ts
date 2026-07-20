@@ -1,7 +1,96 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ParishesService } from '../parishes/parishes.service';
+import { CreateFamilyChildDto, CreateFamilyDto, UpdateFamilyChildDto, UpdateFamilyDto } from './dto/families.dto';
+
+const FAMILY_INCLUDE = {
+  members: {
+    select: {
+      id: true,
+      memberNumber: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      status: true,
+      pastoralStatus: true,
+      photoUrl: true,
+    },
+  },
+  children: true,
+} as const;
 
 @Injectable()
 export class FamiliesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parishes: ParishesService,
+  ) {}
+
+  async findAll(page = 1, limit = 25) {
+    const take = Math.min(limit, 100);
+    return this.prisma.family.findMany({
+      skip: (page - 1) * take,
+      take,
+      orderBy: { createdAt: 'desc' },
+      include: FAMILY_INCLUDE,
+    });
+  }
+
+  private async getOrThrow(id: string) {
+    const family = await this.prisma.family.findUnique({ where: { id }, include: FAMILY_INCLUDE });
+    if (!family) throw new NotFoundException('Family not found');
+    return family;
+  }
+
+  async findById(id: string) {
+    return this.getOrThrow(id);
+  }
+
+  async create(dto: CreateFamilyDto) {
+    const parishId = await this.parishes.getActiveParishId();
+    const family = await this.prisma.family.create({
+      data: { parishId, householdName: dto.householdName, primaryContactId: dto.primaryContactId },
+    });
+    return this.getOrThrow(family.id);
+  }
+
+  async update(id: string, dto: UpdateFamilyDto) {
+    await this.getOrThrow(id);
+    await this.prisma.family.update({ where: { id }, data: dto });
+    return this.getOrThrow(id);
+  }
+
+  async addChild(familyId: string, dto: CreateFamilyChildDto) {
+    await this.getOrThrow(familyId);
+    return this.prisma.familyChild.create({
+      data: {
+        familyId,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        dateOfBirth: new Date(dto.dateOfBirth),
+        gender: dto.gender,
+        email: dto.email,
+        phone: dto.phone,
+      },
+    });
+  }
+
+  private async getChildOrThrow(familyId: string, childId: string) {
+    const child = await this.prisma.familyChild.findUnique({ where: { id: childId } });
+    if (!child || child.familyId !== familyId) throw new NotFoundException('Family child not found');
+    return child;
+  }
+
+  async updateChild(familyId: string, childId: string, dto: UpdateFamilyChildDto) {
+    await this.getChildOrThrow(familyId, childId);
+    return this.prisma.familyChild.update({
+      where: { id: childId },
+      data: { ...dto, dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined },
+    });
+  }
+
+  async removeChild(familyId: string, childId: string) {
+    await this.getChildOrThrow(familyId, childId);
+    await this.prisma.familyChild.delete({ where: { id: childId } });
+  }
 }

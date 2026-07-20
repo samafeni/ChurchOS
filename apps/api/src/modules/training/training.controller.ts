@@ -1,8 +1,14 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Patch } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TrainingService } from './training.service';
+import { CreateCourseDto, UpdateCourseDto, CreateLessonDto } from './dto/admin-training.dto';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
+
+function isAdmin(person: JwtPayload): boolean {
+  return person.roles.includes('ADMIN') || person.roles.includes('SUPER_ADMIN');
+}
 
 @ApiTags('Training')
 @Controller('training')
@@ -11,7 +17,13 @@ export class TrainingController {
 
   @Get('courses')
   async listCourses(@CurrentPerson() person: JwtPayload) {
-    return this.trainingService.findVisibleForPerson(person.sub);
+    return isAdmin(person) ? this.trainingService.findAllAdmin() : this.trainingService.findVisibleForPerson(person.sub);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post('courses')
+  async createCourse(@Body() dto: CreateCourseDto) {
+    return this.trainingService.createCourse(dto);
   }
 
   @Get('enrollments/me')
@@ -22,6 +34,24 @@ export class TrainingController {
   @Get('courses/:id')
   async getCourse(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
     return this.trainingService.findByIdForPerson(id, person.sub);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Patch('courses/:id')
+  async updateCourse(@Param('id') id: string, @Body() dto: UpdateCourseDto) {
+    return this.trainingService.updateCourse(id, dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post('courses/:id/lessons')
+  async addLesson(@Param('id') id: string, @Body() dto: CreateLessonDto) {
+    return this.trainingService.addLesson(id, dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN', 'TEAM_HOD')
+  @Get('courses/:id/abandoned')
+  async abandoned(@Param('id') id: string) {
+    return this.trainingService.findAbandoned(id);
   }
 
   @Post('courses/:id/enroll')

@@ -1,10 +1,16 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SermonsService } from './sermons.service';
 import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { ReactToSermonDto, CommentOnSermonDto, SaveSermonProgressDto } from './dto/sermon-interactions.dto';
+import { CreateSermonDto, UpdateSermonDto } from './dto/admin-sermon.dto';
+
+function isAdmin(person?: JwtPayload): boolean {
+  return !!person && (person.roles.includes('ADMIN') || person.roles.includes('SUPER_ADMIN'));
+}
 
 @ApiTags('Sermons')
 @Controller('sermons')
@@ -21,8 +27,15 @@ export class SermonsController {
 
   @Public()
   @Get()
-  async list(@Query('limit') limit?: string) {
+  async list(@Query('limit') limit?: string, @CurrentPerson() person?: JwtPayload) {
+    if (isAdmin(person)) return this.sermonsService.findAllAdmin();
     return this.sermonsService.findPublishedPublic(limit ? parseInt(limit, 10) : undefined);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post()
+  async create(@Body() dto: CreateSermonDto) {
+    return this.sermonsService.createAdmin(dto);
   }
 
   @Get('me/continue-watching')
@@ -35,10 +48,46 @@ export class SermonsController {
     return this.sermonsService.findFavorites(person.sub);
   }
 
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get('series')
+  async listSeries() {
+    return this.sermonsService.listSeries();
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post('series')
+  async createSeries(@Body('name') name: string, @Body('description') description?: string) {
+    return this.sermonsService.createSeries(name, description);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get('speakers')
+  async listSpeakers() {
+    return this.sermonsService.listSpeakers();
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post('speakers')
+  async createSpeaker(@Body('name') name: string, @Body('bio') bio?: string) {
+    return this.sermonsService.createSpeaker(name, bio);
+  }
+
   @Public()
   @Get(':id')
   async getById(@Param('id') id: string) {
     return this.sermonsService.findByIdPublic(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() dto: UpdateSermonDto) {
+    return this.sermonsService.updateAdmin(id, dto);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/publish')
+  async publish(@Param('id') id: string) {
+    return this.sermonsService.publish(id);
   }
 
   @Public()

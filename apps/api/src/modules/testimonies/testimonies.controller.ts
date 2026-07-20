@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { TestimonyStatus } from '@prisma/client';
 import { TestimoniesService } from './testimonies.service';
 import { CreateTestimonyDto } from './dto/create-testimony.dto';
 import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -22,6 +24,14 @@ export class TestimoniesController {
     return this.testimoniesService.findMine(person.sub);
   }
 
+  // Static path — must stay declared before POST /testimonies/:id/*, or
+  // Nest's routing would treat "admin" as an :id.
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get('admin')
+  async queue(@Query('status') status?: TestimonyStatus) {
+    return this.testimoniesService.findAllAdmin(status);
+  }
+
   // Public for guests; attaches personId automatically when called from
   // the portal with a valid session — see JwtAuthGuard's optional-auth
   // behavior for @Public() routes.
@@ -29,5 +39,29 @@ export class TestimoniesController {
   @Post()
   async create(@Body() dto: CreateTestimonyDto, @CurrentPerson() person: JwtPayload | undefined) {
     return this.testimoniesService.create(dto, person?.sub);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/approve')
+  async approve(@Param('id') id: string) {
+    return this.testimoniesService.approve(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/feature')
+  async feature(@Param('id') id: string) {
+    return this.testimoniesService.feature(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/reject')
+  async reject(@Param('id') id: string) {
+    return this.testimoniesService.reject(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Post(':id/request-resubmission')
+  async requestResubmission(@Param('id') id: string) {
+    return this.testimoniesService.requestResubmission(id);
   }
 }

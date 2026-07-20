@@ -1,0 +1,237 @@
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { Container, Card, CardHeader, CardBody, Input, Select, Button, Avatar, Spinner } from '@/components/ui';
+import { usePortalApi } from '@/hooks/usePortalApi';
+import { formatDate } from '@/lib/format';
+import type { Family, PersonSummary, FamilyRole } from '@churchos/shared-types';
+
+const ROLE_OPTIONS: { value: FamilyRole; label: string }[] = [
+  { value: 'HEAD', label: 'Head' },
+  { value: 'SPOUSE', label: 'Spouse' },
+  { value: 'DEPENDENT', label: 'Dependent' },
+];
+
+const GENDER_OPTIONS = [
+  { value: 'NOT_SPECIFIED', label: 'Prefer not to say' },
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+];
+
+export default function AdminFamilyDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { portalFetch } = usePortalApi();
+
+  const [family, setFamily] = useState<Family | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<PersonSummary[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  const load = useCallback(async () => {
+    const data = await portalFetch<Family>(`/families/${id}`);
+    setFamily(data);
+  }, [portalFetch, id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleRenameSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    await portalFetch(`/families/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ householdName: formData.get('householdName') }),
+    });
+    await load();
+  }
+
+  async function handleSearch() {
+    if (!searchQuery.trim()) return;
+    setIsSearching(true);
+    try {
+      const result = await portalFetch<{ data: PersonSummary[] }>(`/people?q=${encodeURIComponent(searchQuery)}&limit=5`);
+      setSearchResults(result.data);
+    } finally {
+      setIsSearching(false);
+    }
+  }
+
+  async function addMember(personId: string, role: FamilyRole) {
+    await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyId: id, familyRole: role }) });
+    setSearchResults((prev) => prev.filter((p) => p.id !== personId));
+    await load();
+  }
+
+  async function removeMember(personId: string) {
+    await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyId: null, familyRole: null }) });
+    await load();
+  }
+
+  async function changeMemberRole(personId: string, role: FamilyRole) {
+    await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyRole: role }) });
+    await load();
+  }
+
+  async function handleAddChild(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // Capture before the first `await` — the DOM nulls `currentTarget` once
+    // the event finishes dispatching, which happens well before an async
+    // handler resumes.
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    await portalFetch(`/families/${id}/children`, {
+      method: 'POST',
+      body: JSON.stringify({
+        firstName: formData.get('firstName'),
+        lastName: formData.get('lastName'),
+        dateOfBirth: formData.get('dateOfBirth'),
+        gender: formData.get('gender'),
+      }),
+    });
+    form.reset();
+    await load();
+  }
+
+  async function removeChild(childId: string) {
+    if (!confirm('Remove this dependent record?')) return;
+    await portalFetch(`/families/${id}/children/${childId}`, { method: 'DELETE' });
+    await load();
+  }
+
+  if (!family) {
+    return (
+      <Container className="flex justify-center py-24">
+        <Spinner label="Loading household" />
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="flex flex-col gap-6 py-8">
+      <Card>
+        <CardHeader>
+          <h1 className="font-display text-xl font-semibold text-ink">Household</h1>
+        </CardHeader>
+        <CardBody>
+          <form onSubmit={handleRenameSubmit} className="flex items-end gap-3">
+            <div className="flex-1">
+              <Input name="householdName" label="Household name" defaultValue={family.householdName} />
+            </div>
+            <Button type="submit">Save</Button>
+          </form>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-lg font-semibold text-ink">Members</h2>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-4">
+          {family.members.length === 0 ? (
+            <p className="text-sm text-ink-soft">No members linked yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {family.members.map((member) => (
+                <li key={member.id} className="flex items-center justify-between gap-3 rounded-md border border-ink/10 p-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar firstName={member.firstName} lastName={member.lastName} photoUrl={member.photoUrl} size="sm" />
+                    <div>
+                      <p className="font-medium text-ink">{member.firstName} {member.lastName}</p>
+                      <p className="text-sm text-ink-soft">{member.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      defaultValue="DEPENDENT"
+                      onChange={(e) => changeMemberRole(member.id, e.target.value as FamilyRole)}
+                      className="h-9 rounded-md border border-ink/15 bg-white px-2 text-sm"
+                    >
+                      {ROLE_OPTIONS.map((role) => (
+                        <option key={role.value} value={role.value}>
+                          {role.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Button intent="secondary" size="sm" onClick={() => removeMember(member.id)}>
+                      Remove
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex flex-col gap-2 border-t border-ink/10 pt-4">
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <Input
+                  label="Find an existing person to add"
+                  placeholder="Search by name or email"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                />
+              </div>
+              <div className="self-end">
+                <Button type="button" intent="secondary" onClick={handleSearch} disabled={isSearching}>
+                  {isSearching ? 'Searching…' : 'Search'}
+                </Button>
+              </div>
+            </div>
+            {searchResults.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {searchResults.map((result) => (
+                  <li key={result.id} className="flex items-center justify-between rounded-md border border-ink/10 p-2">
+                    <span className="text-sm text-ink">
+                      {result.firstName} {result.lastName} · {result.email}
+                    </span>
+                    <Button size="sm" onClick={() => addMember(result.id, 'DEPENDENT')}>
+                      Add
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-lg font-semibold text-ink">Dependents (under 14)</h2>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-4">
+          {family.children.length === 0 ? (
+            <p className="text-sm text-ink-soft">No dependents recorded yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {family.children.map((child) => (
+                <li key={child.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3">
+                  <div>
+                    <p className="font-medium text-ink">{child.firstName} {child.lastName}</p>
+                    <p className="text-sm text-ink-soft">Born {formatDate(child.dateOfBirth)}</p>
+                  </div>
+                  <Button intent="secondary" size="sm" onClick={() => removeChild(child.id)}>
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form onSubmit={handleAddChild} className="grid grid-cols-1 gap-3 border-t border-ink/10 pt-4 sm:grid-cols-2">
+            <Input name="firstName" label="First name" required />
+            <Input name="lastName" label="Last name" required />
+            <Input name="dateOfBirth" type="date" label="Date of birth" required />
+            <Select name="gender" label="Gender" options={GENDER_OPTIONS} defaultValue="NOT_SPECIFIED" />
+            <div className="sm:col-span-2">
+              <Button type="submit">Add Dependent</Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+    </Container>
+  );
+}

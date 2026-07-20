@@ -1,0 +1,295 @@
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Badge, Spinner } from '@/components/ui';
+import { usePortalApi } from '@/hooks/usePortalApi';
+import { formatDate } from '@/lib/format';
+import type { PersonSummary } from '@churchos/shared-types';
+
+type Scope = 'EVERYONE' | 'TEAM' | 'SEGMENT' | 'INDIVIDUAL';
+
+interface BroadcastRow {
+  id: string;
+  scope: string;
+  channel: string;
+  subject: string | null;
+  sentAt: string | null;
+  createdAt: string;
+  _count: { recipients: number };
+}
+
+interface Template {
+  key: string;
+  channel: string;
+  subject: string | null;
+  body: string;
+  isDefault: boolean;
+}
+
+interface Team {
+  id: string;
+  name: string;
+}
+
+const SCOPE_OPTIONS = [
+  { value: 'EVERYONE', label: 'Everyone' },
+  { value: 'TEAM', label: 'Ministry Team' },
+  { value: 'SEGMENT', label: 'Filtered Segment' },
+  { value: 'INDIVIDUAL', label: 'Individual(s)' },
+];
+
+const CHANNEL_OPTIONS = [
+  { value: 'PORTAL', label: 'Portal (in-app)' },
+  { value: 'EMAIL', label: 'Email' },
+  { value: 'SMS', label: 'SMS' },
+  { value: 'ALL', label: 'All Channels' },
+];
+
+const STATUS_SEGMENT_OPTIONS = [
+  { value: '', label: 'Any status' },
+  { value: 'VISITOR', label: 'Visitor' },
+  { value: 'FIRST_TIMER', label: 'First Timer' },
+  { value: 'MEMBER', label: 'Member' },
+  { value: 'WORKER', label: 'Worker' },
+  { value: 'MINISTER', label: 'Minister' },
+  { value: 'LEADER', label: 'Leader' },
+];
+
+const PASTORAL_SEGMENT_OPTIONS = [
+  { value: '', label: 'Any pastoral status' },
+  { value: 'ENGAGED', label: 'Engaged' },
+  { value: 'NEW', label: 'New' },
+  { value: 'NEEDS_ATTENTION', label: 'Needs Attention' },
+  { value: 'AT_RISK', label: 'At Risk' },
+];
+
+export default function AdminCommunicationsPage() {
+  const { portalFetch } = usePortalApi();
+  const [broadcasts, setBroadcasts] = useState<BroadcastRow[] | null>(null);
+  const [templates, setTemplates] = useState<Template[] | null>(null);
+  const [teams, setTeams] = useState<Team[] | null>(null);
+  const [scope, setScope] = useState<Scope>('EVERYONE');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<PersonSummary[]>([]);
+  const [selectedPeople, setSelectedPeople] = useState<PersonSummary[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const load = useCallback(async () => {
+    const [broadcastData, templateData, teamData] = await Promise.all([
+      portalFetch<BroadcastRow[]>('/communications/broadcasts'),
+      portalFetch<Template[]>('/communications/templates'),
+      portalFetch<Team[]>('/ministry-teams'),
+    ]);
+    setBroadcasts(broadcastData);
+    setTemplates(templateData);
+    setTeams(teamData);
+  }, [portalFetch]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleSearch() {
+    if (!searchQuery.trim()) return;
+    const result = await portalFetch<{ data: PersonSummary[] }>(`/people?q=${encodeURIComponent(searchQuery)}&limit=5`);
+    setSearchResults(result.data);
+  }
+
+  function addPerson(person: PersonSummary) {
+    setSelectedPeople((prev) => (prev.some((p) => p.id === person.id) ? prev : [...prev, person]));
+    setSearchResults([]);
+    setSearchQuery('');
+  }
+
+  function removePerson(id: string) {
+    setSelectedPeople((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  async function handleSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSent(false);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    const body: Record<string, unknown> = {
+      scope,
+      channel: formData.get('channel'),
+      subject: formData.get('subject') || undefined,
+      body: formData.get('bodyText'),
+    };
+    if (scope === 'TEAM') body.teamId = formData.get('teamId');
+    if (scope === 'SEGMENT') {
+      body.segmentFilter = {
+        status: formData.get('segmentStatus') || undefined,
+        pastoralStatus: formData.get('segmentPastoralStatus') || undefined,
+      };
+    }
+    if (scope === 'INDIVIDUAL') body.personIds = selectedPeople.map((p) => p.id);
+
+    await portalFetch('/communications/broadcasts', { method: 'POST', body: JSON.stringify(body) });
+    form.reset();
+    setSelectedPeople([]);
+    setSent(true);
+    await load();
+  }
+
+  async function handleTemplateSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingTemplate) return;
+    const formData = new FormData(event.currentTarget);
+    await portalFetch(`/communications/templates/${editingTemplate.key}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ subject: formData.get('subject') || undefined, body: formData.get('body') }),
+    });
+    setEditingTemplate(null);
+    await load();
+  }
+
+  if (!broadcasts || !templates || !teams) {
+    return (
+      <Container className="flex justify-center py-24">
+        <Spinner label="Loading communications" />
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="flex flex-col gap-6 py-8">
+      <h1 className="font-display text-2xl font-semibold text-ink">Communications</h1>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-lg font-semibold text-ink">Send a Broadcast</h2>
+        </CardHeader>
+        <CardBody>
+          <form onSubmit={handleSend} className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select
+                label="Send to"
+                options={SCOPE_OPTIONS}
+                value={scope}
+                onChange={(e) => setScope(e.target.value as Scope)}
+              />
+              <Select name="channel" label="Channel" options={CHANNEL_OPTIONS} defaultValue="PORTAL" />
+            </div>
+
+            {scope === 'TEAM' && (
+              <Select name="teamId" label="Team" options={teams.map((t) => ({ value: t.id, label: t.name }))} required />
+            )}
+
+            {scope === 'SEGMENT' && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Select name="segmentStatus" label="Status" options={STATUS_SEGMENT_OPTIONS} />
+                <Select name="segmentPastoralStatus" label="Pastoral status" options={PASTORAL_SEGMENT_OPTIONS} />
+              </div>
+            )}
+
+            {scope === 'INDIVIDUAL' && (
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <Input
+                      label="Find people to add"
+                      placeholder="Search by name or email"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                    />
+                  </div>
+                  <div className="self-end">
+                    <Button type="button" intent="secondary" onClick={handleSearch}>Search</Button>
+                  </div>
+                </div>
+                {searchResults.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {searchResults.map((result) => (
+                      <li key={result.id} className="flex items-center justify-between rounded-md border border-ink/10 p-2">
+                        <span className="text-sm text-ink">{result.firstName} {result.lastName} · {result.email}</span>
+                        <Button size="sm" onClick={() => addPerson(result)}>Add</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {selectedPeople.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedPeople.map((person) => (
+                      <Badge key={person.id} tone="navy">
+                        {person.firstName} {person.lastName}{' '}
+                        <button type="button" className="ml-1" onClick={() => removePerson(person.id)}>×</button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <Input name="subject" label="Subject (optional)" />
+            <Textarea name="bodyText" label="Message" required />
+
+            {sent && <p className="text-sm text-green-700">Sent.</p>}
+            <div>
+              <Button type="submit">Send Broadcast</Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-lg font-semibold text-ink">Broadcast History</h2>
+        </CardHeader>
+        <CardBody>
+          {broadcasts.length === 0 ? (
+            <p className="text-sm text-ink-soft">No broadcasts sent yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {broadcasts.map((broadcast) => (
+                <li key={broadcast.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3 text-sm">
+                  <div>
+                    <p className="font-medium text-ink">{broadcast.subject ?? '(No subject)'}</p>
+                    <p className="text-ink-soft">
+                      {broadcast.scope} · {broadcast.channel} · {broadcast._count.recipients} recipients · {formatDate(broadcast.createdAt)}
+                    </p>
+                  </div>
+                  <Badge tone={broadcast.sentAt ? 'green' : 'gold'}>{broadcast.sentAt ? 'Sent' : 'Queued'}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-lg font-semibold text-ink">Templates</h2>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-3">
+          {templates.map((template) => (
+            <div key={template.key} className="rounded-md border border-ink/10 p-3">
+              {editingTemplate?.key === template.key ? (
+                <form onSubmit={handleTemplateSave} className="flex flex-col gap-3">
+                  <p className="text-sm font-medium text-ink">{template.key}</p>
+                  <Input name="subject" label="Subject" defaultValue={template.subject ?? ''} />
+                  <Textarea name="body" label="Body" defaultValue={template.body} required />
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm">Save</Button>
+                    <Button type="button" intent="secondary" size="sm" onClick={() => setEditingTemplate(null)}>Cancel</Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-ink">{template.key}</p>
+                    <p className="text-sm text-ink-soft">{template.channel} {template.isDefault && '· default'}</p>
+                  </div>
+                  <Button size="sm" intent="secondary" onClick={() => setEditingTemplate(template)}>Edit</Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </CardBody>
+      </Card>
+    </Container>
+  );
+}

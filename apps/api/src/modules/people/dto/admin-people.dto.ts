@@ -1,0 +1,84 @@
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { Gender, PersonStatus, LifecycleStage, PastoralStatus, FamilyRole } from '@prisma/client';
+
+export class CreatePersonAdminDto {
+  @IsString()
+  firstName!: string;
+
+  @IsString()
+  lastName!: string;
+
+  @IsEmail()
+  email!: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+}
+
+export class UpdatePersonAdminDto {
+  @IsOptional()
+  @IsString()
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  lastName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsEnum(PersonStatus)
+  status?: PersonStatus;
+
+  @IsOptional()
+  @IsEnum(LifecycleStage)
+  lifecycleStage?: LifecycleStage;
+
+  @IsOptional()
+  @IsEnum(PastoralStatus)
+  pastoralStatus?: PastoralStatus;
+
+  @IsOptional()
+  @IsBoolean()
+  isBaptised?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  giftAidEligible?: boolean;
+
+  @IsOptional()
+  @IsString()
+  familyId?: string;
+
+  @IsOptional()
+  @IsEnum(FamilyRole)
+  familyRole?: FamilyRole;
+}
+
+export class AddPastoralNoteDto {
+  @IsString()
+  content!: string;
+}

@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PrayerStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
 
@@ -51,6 +52,43 @@ export class PrayerService {
     return this.prisma.prayerRequest.update({
       where: { id },
       data: { isStillStanding: true },
+    });
+  }
+
+  async findQueue(status?: PrayerStatus) {
+    return this.prisma.prayerRequest.findMany({
+      where: status ? { status } : {},
+      orderBy: [{ isUrgent: 'desc' }, { createdAt: 'desc' }],
+      include: { person: { select: { id: true, firstName: true, lastName: true } } },
+    });
+  }
+
+  async updateStatus(id: string, status: PrayerStatus) {
+    const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Prayer request not found');
+
+    return this.prisma.prayerRequest.update({
+      where: { id },
+      data: {
+        status,
+        answeredAt: status === PrayerStatus.ANSWERED ? new Date() : request.answeredAt,
+        closedAt: status === PrayerStatus.CLOSED ? new Date() : request.closedAt,
+      },
+    });
+  }
+
+  // Prayer team notification is an n8n workflow (Phase 13, ADR-008) — this
+  // records the share so the queue reflects it now, same disclosed pattern
+  // as the urgent-request logger.warn above.
+  async shareToTeam(id: string) {
+    const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Prayer request not found');
+
+    this.logger.warn(`Prayer request shared to prayer team (id=${id}) — n8n notification not yet wired (Phase 13)`);
+
+    return this.prisma.prayerRequest.update({
+      where: { id },
+      data: { sharedToPrayerTeamAt: new Date() },
     });
   }
 }

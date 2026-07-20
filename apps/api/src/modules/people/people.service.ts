@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import { PersonStatus, LifecycleStage } from '@prisma/client';
+import { PersonStatus, LifecycleStage, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
 
 @Injectable()
 export class PeopleService {
@@ -132,5 +133,157 @@ export class PeopleService {
       },
     });
     return this.omitSensitive(person);
+  }
+
+  // §11.3 — table + card view, filters, global search by name/email/phone/
+  // member/volunteer number. Legacy CSV bulk import and full duplicate
+  // detection (§4.6/§11.3) aren't built in this bundle — flagged as a known
+  // gap, not silently skipped.
+  async findAllAdmin(params: {
+    page?: number;
+    limit?: number;
+    q?: string;
+    status?: string;
+    pastoralStatus?: string;
+    teamId?: string;
+  }) {
+    const page = params.page ?? 1;
+    const limit = Math.min(params.limit ?? 25, 100);
+
+    const where: Prisma.PersonWhereInput = {
+      ...(params.status ? { status: params.status as PersonStatus } : {}),
+      ...(params.pastoralStatus ? { pastoralStatus: params.pastoralStatus as never } : {}),
+      ...(params.teamId ? { teamMemberships: { some: { teamId: params.teamId } } } : {}),
+      ...(params.q
+        ? {
+            OR: [
+              { firstName: { contains: params.q, mode: 'insensitive' } },
+              { lastName: { contains: params.q, mode: 'insensitive' } },
+              { email: { contains: params.q, mode: 'insensitive' } },
+              { phone: { contains: params.q, mode: 'insensitive' } },
+              { memberNumber: { contains: params.q, mode: 'insensitive' } },
+              { volunteerNumber: { contains: params.q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [data, total] = await Promise.all([
+      this.prisma.person.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.person.count({ where }),
+    ]);
+
+    return { data: data.map((p) => this.omitSensitive(p)), page, limit, total };
+  }
+
+  async findByIdAdmin(id: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id } });
+    return this.omitSensitive(person);
+  }
+
+  async createByAdmin(dto: CreatePersonAdminDto) {
+    const parishId = await this.parishes.getActiveParishId();
+    const referralCode = await this.generateReferralCode();
+
+    const person = await this.prisma.person.create({
+      data: {
+        parishId,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: dto.email,
+        phone: dto.phone,
+        gender: dto.gender,
+        dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+        status: PersonStatus.MEMBER,
+        lifecycleStage: LifecycleStage.MEMBER,
+        referralCode,
+      },
+    });
+    // "Auto-sends welcome email on creation" (§11.3) is Phase 13 (n8n/SMTP),
+    // not built here.
+    return this.omitSensitive(person);
+  }
+
+  async updateByIdAdmin(id: string, dto: UpdatePersonAdminDto) {
+    const person = await this.prisma.person.update({
+      where: { id },
+      data: {
+        ...dto,
+        dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+      },
+    });
+    return this.omitSensitive(person);
+  }
+
+  // GDPR right-to-erasure (§14.2) — anonymises rather than deletes, so
+  // history/relations stay consistent.
+  async anonymizeAdmin(id: string) {
+    const anonymizedEmail = `anonymized-${id}@deleted.invalid`;
+    return this.prisma.person.update({
+      where: { id },
+      data: {
+        firstName: 'Anonymized',
+        lastName: 'Member',
+        email: anonymizedEmail,
+        phone: null,
+        alternativePhone: null,
+        address: null,
+        photoUrl: null,
+        emergencyContact: Prisma.JsonNull,
+        passwordHash: null,
+        twoFactorSecret: null,
+        twoFactorEnabled: false,
+      },
+    });
+  }
+
+  async listPastoralNotes(personId: string) {
+    return this.prisma.pastoralNote.findMany({
+      where: { personId },
+      orderBy: { createdAt: 'desc' },
+      include: { author: { select: { firstName: true, lastName: true } } },
+    });
+  }
+
+  async addPastoralNote(personId: string, authorPersonId: string, content: string) {
+    return this.prisma.pastoralNote.create({ data: { personId, authorPersonId, content } });
+  }
+
+  // Populated once other admin actions actually write AuditLog entries — no
+  // module does that yet (would need a cross-cutting interceptor, a
+  // reasonable follow-up rather than part of standing up the People
+  // section itself). Returns an honestly empty list until then.
+  async listActivityLog(personId: string) {
+    return this.prisma.auditLog.findMany({
+      where: { entityType: 'Person', entityId: personId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  // Lean contact-info lookup for Communications broadcasts (ADR-009 — the
+  // Communications module resolves recipients through this rather than
+  // querying the Person table directly). `segment` is a deliberately small
+  // filter (status/pastoralStatus), not a full query builder.
+  async findLeanForBroadcast(params: {
+    personIds?: string[];
+    status?: PersonStatus;
+    pastoralStatus?: string;
+  }) {
+    const where: Prisma.PersonWhereInput = params.personIds
+      ? { id: { in: params.personIds } }
+      : {
+          ...(params.status ? { status: params.status } : {}),
+          ...(params.pastoralStatus ? { pastoralStatus: params.pastoralStatus as never } : {}),
+        };
+
+    return this.prisma.person.findMany({
+      where,
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+    });
   }
 }

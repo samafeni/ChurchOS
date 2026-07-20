@@ -1,5 +1,16 @@
-// Session/role gate (ADMIN, SUPER_ADMIN, FINANCE_ADMIN, TEAM_HOD scoping) lands
-// here in Phase 6 (Authentication) — unguarded for now.
+import { AuthProvider } from '@/lib/auth-context';
+import { RequireAdminAuth } from '@/components/admin/RequireAdminAuth';
+import { AdminHeader } from '@/components/admin/AdminHeader';
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen bg-gray-50">{children}</div>;
+  return (
+    <AuthProvider>
+      <RequireAdminAuth>
+        <div className="min-h-screen bg-paper">
+          <AdminHeader />
+          {children}
+        </div>
+      </RequireAdminAuth>
+    </AuthProvider>
+  );
 }

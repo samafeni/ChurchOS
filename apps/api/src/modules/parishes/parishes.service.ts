@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ParishSettings } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { CreateParishDto, UpdateParishSettingsDto } from './dto/admin-parishes.dto';
 
 @Injectable()
 export class ParishesService {
@@ -16,5 +17,24 @@ export class ParishesService {
   async getActiveParishId(): Promise<string> {
     const settings = await this.getActiveSettings();
     return settings.parishId;
+  }
+
+  async findAll() {
+    return this.prisma.parish.findMany({ orderBy: { createdAt: 'asc' } });
+  }
+
+  async create(dto: CreateParishDto) {
+    return this.prisma.parish.create({ data: { name: dto.name } });
+  }
+
+  async getSettingsById(parishId: string) {
+    const settings = await this.prisma.parishSettings.findUnique({ where: { parishId } });
+    if (!settings) throw new NotFoundException('Parish settings not found');
+    return settings;
+  }
+
+  async updateSettingsById(parishId: string, dto: UpdateParishSettingsDto) {
+    await this.getSettingsById(parishId);
+    return this.prisma.parishSettings.update({ where: { parishId }, data: dto });
   }
 }

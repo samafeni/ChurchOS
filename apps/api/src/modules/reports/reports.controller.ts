@@ -1,9 +1,53 @@
-import { Controller } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @ApiTags('Reports')
+@Roles('ADMIN', 'SUPER_ADMIN')
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
+
+  @Get('people-growth')
+  async peopleGrowth() {
+    return this.reportsService.peopleGrowth();
+  }
+
+  @Get('training')
+  async training() {
+    return this.reportsService.training();
+  }
+
+  @Roles('FINANCE_ADMIN', 'SUPER_ADMIN')
+  @Get('giving')
+  async giving() {
+    return this.reportsService.giving();
+  }
+
+  @Get('engagement')
+  async engagement() {
+    return this.reportsService.engagement();
+  }
+
+  @Get('events')
+  async events() {
+    return this.reportsService.events();
+  }
+
+  @Get('referrals')
+  async referrals() {
+    return this.reportsService.referrals();
+  }
+
+  @Get('pastoral')
+  async pastoral() {
+    return this.reportsService.pastoral();
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Get('monthly-pdf')
+  async monthlyPdf() {
+    return this.reportsService.monthlyPdf();
+  }
 }

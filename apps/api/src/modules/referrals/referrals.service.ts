@@ -43,6 +43,25 @@ export class ReferralsService {
     return { referralCode: person.referralCode, totalReferred, milestones };
   }
 
-  // Leaderboard is Admin Portal scope (§11.15), not Member Portal — left
-  // for whichever phase builds that admin section.
+  // "This month + all-time leaderboard" (§11.15). `period` isn't in the
+  // Phase 4 contract's query params — added here since the summary clearly
+  // implies two views; the frontend calls this twice (once per period).
+  async findLeaderboard(period: 'month' | 'all' = 'all') {
+    const since = period === 'month' ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : undefined;
+
+    const referrers = await this.prisma.person.findMany({
+      where: { referredPeople: { some: since ? { createdAt: { gte: since } } : {} } },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        referredPeople: { where: since ? { createdAt: { gte: since } } : undefined, select: { id: true } },
+      },
+    });
+
+    return referrers
+      .map((r) => ({ person: { id: r.id, firstName: r.firstName, lastName: r.lastName }, count: r.referredPeople.length }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 20);
+  }
 }

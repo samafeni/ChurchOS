@@ -1,9 +1,16 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ParishesService } from '../parishes/parishes.service';
+import { CertificatesService } from '../certificates/certificates.service';
+import { CreateCourseDto, UpdateCourseDto, CreateLessonDto } from './dto/admin-training.dto';
 
 @Injectable()
 export class TrainingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parishes: ParishesService,
+    private readonly certificates: CertificatesService,
+  ) {}
 
   // "Training NEVER appears on portal until (1) signed up, (2) admin
   // assigns, (3) HOD assigns" (§7.1). In practice that means: open-enrol
@@ -97,10 +104,10 @@ export class TrainingService {
       this.prisma.lessonProgress.count({ where: { enrollmentId: enrollment.id, completedAt: { not: null } } }),
     ]);
 
-    // Certificate issuance on completion is the Certificates module's job
-    // (approval-queue pattern, ADR-010) — Phase 11, not here.
     if (completedLessons >= totalLessons && !enrollment.completedAt) {
       await this.prisma.enrollment.update({ where: { id: enrollment.id }, data: { completedAt: new Date() } });
+      const course = await this.prisma.trainingCourse.findUniqueOrThrow({ where: { id: lesson.courseId } });
+      await this.certificates.issueForCourseCompletion(personId, course.certificateType, course.certificateDesign);
     }
 
     return { totalLessons, completedLessons };
@@ -117,6 +124,52 @@ export class TrainingService {
       where: { enrollmentId_lessonId: { enrollmentId: enrollment.id, lessonId } },
       update: { resumeSeconds },
       create: { enrollmentId: enrollment.id, lessonId, resumeSeconds },
+    });
+  }
+
+  // §11.6 course builder: Details → Lessons → Settings → Publish.
+  async findAllAdmin() {
+    return this.prisma.trainingCourse.findMany({
+      include: { lessons: { orderBy: { order: 'asc' } }, _count: { select: { enrollments: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createCourse(dto: CreateCourseDto) {
+    const parishId = await this.parishes.getActiveParishId();
+    return this.prisma.trainingCourse.create({
+      data: {
+        parishId,
+        name: dto.name,
+        description: dto.description,
+        certificateType: dto.certificateType,
+        certificateDesign: dto.certificateDesign,
+        requiresInvitation: dto.requiresInvitation ?? false,
+        prerequisiteCourseId: dto.prerequisiteCourseId,
+        ministryTeamId: dto.ministryTeamId,
+        isPublished: false,
+      },
+    });
+  }
+
+  async updateCourse(id: string, dto: UpdateCourseDto) {
+    return this.prisma.trainingCourse.update({ where: { id }, data: dto });
+  }
+
+  async addLesson(courseId: string, dto: CreateLessonDto) {
+    const lastLesson = await this.prisma.lesson.findFirst({ where: { courseId }, orderBy: { order: 'desc' } });
+    return this.prisma.lesson.create({
+      data: { courseId, order: (lastLesson?.order ?? 0) + 1, ...dto },
+    });
+  }
+
+  // "Abandoned tracker: 14+ days → [Send Nudge] [Alert Pastor]" (§11.6) —
+  // the nudge/alert dispatch itself is Phase 13; this surfaces who qualifies.
+  async findAbandoned(courseId: string) {
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    return this.prisma.enrollment.findMany({
+      where: { courseId, completedAt: null, lastActivityAt: { lt: fourteenDaysAgo } },
+      include: { person: { select: { id: true, firstName: true, lastName: true, email: true } } },
     });
   }
 }
