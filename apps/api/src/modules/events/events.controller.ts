@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Param, Post, Patch, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { EventType, EventPublishState } from '@prisma/client';
@@ -41,6 +42,7 @@ export class EventsController {
 
   // Static path — must stay declared before GET /events/:id.
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('public-capture')
   async publicCapture(@Body() dto: PublicCaptureDto) {
     return this.eventsService.publicCapture(dto);
@@ -85,6 +87,7 @@ export class EventsController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':id/rsvp')
   async rsvp(@Param('id') id: string, @Body() dto: CreateEventRsvpDto) {
     return this.eventsService.rsvp(id, dto);

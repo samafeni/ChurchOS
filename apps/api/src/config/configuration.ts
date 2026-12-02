@@ -12,11 +12,17 @@ export default () => ({
     refreshSecret: process.env.JWT_REFRESH_SECRET,
   },
 
-  smtp: {
-    host: process.env.SMTP_HOST,
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
+  // Email via Microsoft 365 (Graph sendMail, app-only). The sender mailbox
+  // must be one the app registration is allowed to send as.
+  graph: {
+    tenantId: process.env.GRAPH_TENANT_ID,
+    clientId: process.env.GRAPH_CLIENT_ID,
+    clientSecret: process.env.GRAPH_CLIENT_SECRET,
+    sender: process.env.MAIL_FROM,
   },
+
+  // Who receives urgent prayer alerts.
+  pastoralAlertEmail: process.env.PASTORAL_ALERT_EMAIL,
 
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID,

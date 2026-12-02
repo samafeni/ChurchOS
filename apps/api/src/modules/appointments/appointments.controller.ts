@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AppointmentsService } from './appointments.service';
@@ -16,6 +17,7 @@ export class AppointmentsController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   async book(@Body() dto: CreateAppointmentDto) {
     return this.appointmentsService.book(dto);

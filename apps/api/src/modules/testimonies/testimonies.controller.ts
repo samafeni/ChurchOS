@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TestimonyStatus } from '@prisma/client';
@@ -36,6 +37,7 @@ export class TestimoniesController {
   // the portal with a valid session — see JwtAuthGuard's optional-auth
   // behavior for @Public() routes.
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   async create(@Body() dto: CreateTestimonyDto, @CurrentPerson() person: JwtPayload | undefined) {
     return this.testimoniesService.create(dto, person?.sub);

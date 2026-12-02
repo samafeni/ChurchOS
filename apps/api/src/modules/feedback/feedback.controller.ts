@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { FeedbackStatus } from '@prisma/client';
@@ -25,6 +26,7 @@ export class FeedbackController {
   // submissions with a valid session (JwtAuthGuard's optional-auth
   // behavior for @Public() routes).
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   async create(@Body() dto: CreateFeedbackDto, @CurrentPerson() person: JwtPayload | undefined) {
     return this.feedbackService.create(dto, person?.sub);

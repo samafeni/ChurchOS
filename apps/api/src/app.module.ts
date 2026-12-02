@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { WriteThrottlerGuard } from './common/guards/write-throttler.guard';
 import { DatabaseModule } from './database/database.module';
+import { MailModule } from './modules/mail/mail.module';
 import configuration from './config/configuration';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -25,11 +28,17 @@ import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+    // Per-IP request limits. Sensitive routes (login, password reset, public
+    // forms) tighten this further with @Throttle() on the handler.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
+    HealthModule,
     DatabaseModule,
+    MailModule,
     AuthModule,
     PeopleModule,
     FamiliesModule,
@@ -51,6 +60,8 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
     WebhooksModule,
   ],
   providers: [
+    // Rate limiting runs first so floods are rejected before any auth work.
+    { provide: APP_GUARD, useClass: WriteThrottlerGuard },
     // Order matters: every request must pass JwtAuthGuard (or be @Public())
     // before RolesGuard evaluates @Roles() against it.
     { provide: APP_GUARD, useClass: JwtAuthGuard },

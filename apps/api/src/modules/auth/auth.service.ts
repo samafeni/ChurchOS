@@ -143,21 +143,29 @@ export class AuthService {
     });
   }
 
+  // Short, non-reversible fingerprint of the current password hash. A reset
+  // token carries this, so it stops working as soon as the password changes.
+  private passwordFingerprint(passwordHash: string | null): string {
+    return createHash('sha256').update(passwordHash ?? 'no-password-set').digest('hex').slice(0, 32);
+  }
+
   async forgotPassword(email: string): Promise<void> {
     const person = await this.prisma.person.findUnique({ where: { email } });
     // Always resolve without revealing whether the account exists.
     if (!person) return;
 
-    const payload: PasswordResetPayload = { sub: person.id, purpose: 'password-reset' };
+    const payload: PasswordResetPayload = {
+      sub: person.id,
+      purpose: 'password-reset',
+      pwf: this.passwordFingerprint(person.passwordHash),
+    };
     const token = await this.jwt.signAsync(payload, {
       secret: this.config.get<string>('jwt.accessSecret'),
       expiresIn: PASSWORD_RESET_TTL,
     });
 
-    await this.notifications.queuePasswordResetEmail(person.email);
-    // TODO(Phase 13): pass `token` to the queued email once real delivery
-    // exists — deliberately not logged anywhere in the meantime.
-    void token;
+    // Never logged — only handed to the mailer, which puts it in the link.
+    await this.notifications.sendPasswordResetEmail(person, token);
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
@@ -170,12 +178,22 @@ export class AuthService {
       throw new BadRequestException('Reset link is invalid or has expired');
     }
 
-    if (payload.purpose !== 'password-reset') {
+    if (payload.purpose !== 'password-reset' || typeof payload.pwf !== 'string') {
+      throw new BadRequestException('Reset link is invalid or has expired');
+    }
+
+    const person = await this.prisma.person.findUnique({ where: { id: payload.sub } });
+    if (!person || this.passwordFingerprint(person.passwordHash) !== payload.pwf) {
+      // Already used (password changed since the link was issued) or the
+      // account no longer exists.
       throw new BadRequestException('Reset link is invalid or has expired');
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
-    await this.prisma.person.update({ where: { id: payload.sub }, data: { passwordHash } });
+    await this.prisma.person.update({
+      where: { id: payload.sub },
+      data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+    });
 
     // A password change invalidates every existing session, not just this one.
     await this.prisma.refreshToken.updateMany({

@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PeopleService } from './people.service';
@@ -16,12 +17,14 @@ export class PeopleController {
   constructor(private readonly peopleService: PeopleService) {}
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('public/im-new')
   async imNew(@Body() dto: ImNewDto) {
     return this.peopleService.createVisitor(dto);
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('public/member-form')
   async memberForm(@Body() dto: MemberFormDto) {
     return this.peopleService.completeMemberForm(dto);

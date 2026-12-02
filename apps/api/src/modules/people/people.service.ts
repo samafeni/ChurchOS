@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import { PersonStatus, LifecycleStage, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
@@ -13,6 +14,7 @@ export class PeopleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async generateReferralCode(): Promise<string> {
@@ -45,7 +47,7 @@ export class PeopleService {
       referredByPersonId = referrer?.id;
     }
 
-    return this.prisma.person.create({
+    const visitor = await this.prisma.person.create({
       data: {
         parishId,
         firstName: dto.firstName,
@@ -64,6 +66,12 @@ export class PeopleService {
         },
       },
     });
+
+    // Fire-and-forget: the visitor gets their confirmation straight away and
+    // a slow or failed email never blocks the form (MailService never throws).
+    void this.notifications.sendVisitorWelcome(visitor);
+
+    return visitor;
   }
 
   // Member-form completion (spec §4.3) — the step that actually promotes a

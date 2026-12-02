@@ -63,8 +63,16 @@ async function main() {
     create: { parishId: parish.id, type: 'VOLUNTEER', nextValue: 1 },
   });
 
-  // Bootstrap Super Admin / Pastor — password must be rotated on first login.
-  const pastorPasswordHash = await bcrypt.hash(randomUUID(), 12);
+  // Bootstrap Super Admin / Pastor. With SEED_ADMIN_PASSWORD set (one-off,
+  // at first deploy, read from the secret store) the pastor can sign in
+  // straight away; otherwise the password is random and the pastor uses
+  // "Forgot password" once email is configured. Only applies when the
+  // account is first created — never overwrites an existing password.
+  const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (seedAdminPassword !== undefined && seedAdminPassword.length < 12) {
+    throw new Error('SEED_ADMIN_PASSWORD must be at least 12 characters');
+  }
+  const pastorPasswordHash = await bcrypt.hash(seedAdminPassword || randomUUID(), 12);
   const pastor = await prisma.person.upsert({
     where: { email: 'pastor@rccgcarlisle.org' },
     update: {},

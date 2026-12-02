@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { GivingService } from './giving.service';
@@ -38,6 +39,7 @@ export class GivingController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('gift-aid-declarations')
   async createGiftAidDeclaration(@Body() dto: CreateGiftAidDeclarationDto) {
     return this.givingService.createGiftAidDeclaration(dto);

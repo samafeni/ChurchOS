@@ -1,18 +1,86 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
+import { MailService } from '../mail/mail.service';
+import {
+  DefaultEmail,
+  PASSWORD_RESET_EMAIL,
+  PRAYER_ACKNOWLEDGE_EMAIL,
+  URGENT_PRAYER_ALERT_EMAIL,
+  VISITOR_WELCOME_EMAIL,
+} from './email-defaults';
+
+interface Recipient {
+  id?: string | null;
+  email: string;
+  firstName?: string | null;
+}
 
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService,
+  ) {}
 
-  // Stubbed until Phase 13 (Automation) wires this through the `webhooks`
-  // module to n8n → SMTP, per ADR-008. Never log the token/link itself —
-  // only that a send was queued — so this stub can't leak a live reset
-  // credential into log storage once real sending replaces it.
-  async queuePasswordResetEmail(email: string): Promise<void> {
-    this.logger.log(`Password reset email queued for ${email} (stub — Phase 13 wires real delivery)`);
+  // Admin-edited wording (isDefault = false) wins; otherwise the built-in text.
+  private async resolveTemplate(fallback: DefaultEmail): Promise<{ subject: string; body: string }> {
+    const custom = await this.prisma.communicationTemplate
+      .findUnique({ where: { key: fallback.key } })
+      .catch(() => null);
+    if (custom && !custom.isDefault && custom.body.trim()) {
+      return { subject: custom.subject || fallback.subject, body: custom.body };
+    }
+    return { subject: fallback.subject, body: fallback.body };
+  }
+
+  private async sendTemplate(template: DefaultEmail, to: Recipient, vars: Record<string, string | null | undefined>) {
+    const { subject, body } = await this.resolveTemplate(template);
+    const allVars = { firstName: to.firstName || 'friend', ...vars };
+    return this.mail.send({
+      to: to.email,
+      personId: to.id ?? null,
+      templateKey: template.key,
+      subject: MailService.render(subject, allVars),
+      body: MailService.render(body, allVars),
+    });
+  }
+
+  private get frontendUrl(): string {
+    return (this.config.get<string>('frontendUrl') ?? '').replace(/\/$/, '');
+  }
+
+  async sendPasswordResetEmail(person: Recipient, token: string): Promise<void> {
+    const resetLink = `${this.frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+    await this.sendTemplate(PASSWORD_RESET_EMAIL, person, { resetLink });
+  }
+
+  async sendVisitorWelcome(person: Recipient): Promise<void> {
+    await this.sendTemplate(VISITOR_WELCOME_EMAIL, person, {
+      whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+    });
+  }
+
+  async sendPrayerAcknowledgement(to: Recipient): Promise<void> {
+    await this.sendTemplate(PRAYER_ACKNOWLEDGE_EMAIL, to, {});
+  }
+
+  async sendUrgentPrayerAlert(details: { name?: string | null; email?: string | null; phone?: string | null; category?: string | null }) {
+    const alertTo = this.config.get<string>('pastoralAlertEmail');
+    if (!alertTo) {
+      this.logger.warn('Urgent prayer request received but PASTORAL_ALERT_EMAIL is not set');
+      return;
+    }
+    await this.sendTemplate(URGENT_PRAYER_ALERT_EMAIL, { email: alertTo, firstName: 'Pastor' }, {
+      name: details.name ?? 'Not given',
+      email: details.email ?? 'Not given',
+      phone: details.phone ?? 'Not given',
+      category: details.category ?? 'Not given',
+      adminLink: `${this.frontendUrl}/admin/prayer`,
+    });
   }
 
   async findMine(personId: string, unreadOnly?: boolean) {

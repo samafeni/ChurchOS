@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Controller, Get, Param, Patch, Post, Body, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PrayerStatus } from '@prisma/client';
@@ -23,6 +24,7 @@ export class PrayerController {
   // the portal with a valid session (see JwtAuthGuard's optional-auth
   // behavior for @Public() routes) so "My Requests" can find it again.
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('requests')
   async create(@Body() dto: CreatePrayerRequestDto, @CurrentPerson() person: JwtPayload | undefined) {
     return this.prayerService.create(dto, person?.sub);

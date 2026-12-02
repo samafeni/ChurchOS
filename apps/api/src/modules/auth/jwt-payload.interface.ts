@@ -19,4 +19,8 @@ export interface PendingTwoFactorPayload {
 export interface PasswordResetPayload {
   sub: string;
   purpose: 'password-reset';
+  // Fingerprint of the password hash at the moment the link was issued.
+  // Once the password changes the fingerprint no longer matches, so each
+  // reset link works exactly once (and older links die too).
+  pwf: string;
 }

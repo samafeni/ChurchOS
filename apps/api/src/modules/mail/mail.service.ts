@@ -1,0 +1,113 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MessageStatus } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  /** Plain text only — never HTML, so user-supplied values can't inject markup. */
+  body: string;
+  templateKey: string;
+  personId?: string | null;
+}
+
+interface CachedToken {
+  value: string;
+  expiresAt: number;
+}
+
+// Sends email through Microsoft 365 using the Microsoft Graph `sendMail` API
+// with an Entra ID app registration (client credentials). No mailbox password
+// is stored anywhere; the app's permission should be limited to the sending
+// mailbox with an Exchange application access policy.
+//
+// When Graph isn't configured (local development), sends are logged and
+// recorded as FAILED instead of throwing — callers never break because email
+// is unavailable.
+@Injectable()
+export class MailService {
+  private readonly logger = new Logger(MailService.name);
+  private token: CachedToken | null = null;
+
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  get isConfigured(): boolean {
+    const g = this.config.get('graph');
+    return Boolean(g?.tenantId && g?.clientId && g?.clientSecret && g?.sender);
+  }
+
+  /** Replaces {{name}} placeholders. Unknown placeholders become empty. */
+  static render(template: string, vars: Record<string, string | null | undefined>): string {
+    return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => vars[key] ?? '');
+  }
+
+  /** Never throws: failures are logged and recorded in EmailLog. */
+  async send(email: OutgoingEmail): Promise<boolean> {
+    let status: MessageStatus = MessageStatus.FAILED;
+    try {
+      if (!this.isConfigured) {
+        this.logger.warn(`Email not configured — "${email.templateKey}" to ${email.to} not sent`);
+        return false;
+      }
+      await this.sendViaGraph(email);
+      status = MessageStatus.SENT;
+      return true;
+    } catch (err) {
+      this.logger.error(`Email "${email.templateKey}" to ${email.to} failed: ${(err as Error).message}`);
+      return false;
+    } finally {
+      await this.prisma.emailLog
+        .create({
+          data: {
+            personId: email.personId ?? null,
+            templateKey: email.templateKey,
+            subject: email.subject,
+            status,
+          },
+        })
+        .catch((e: Error) => this.logger.error(`Could not write EmailLog: ${e.message}`));
+    }
+  }
+
+  private async accessToken(): Promise<string> {
+    if (this.token && this.token.expiresAt > Date.now() + 60_000) return this.token.value;
+
+    const { tenantId, clientId, clientSecret } = this.config.get('graph');
+    const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        scope: 'https://graph.microsoft.com/.default',
+        grant_type: 'client_credentials',
+      }),
+    });
+    if (!res.ok) throw new Error(`token request failed (${res.status})`);
+    const json = (await res.json()) as { access_token: string; expires_in: number };
+    this.token = { value: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+    return json.access_token;
+  }
+
+  private async sendViaGraph(email: OutgoingEmail): Promise<void> {
+    const sender = this.config.get<string>('graph.sender') ?? '';
+    const token = await this.accessToken();
+    const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          subject: email.subject,
+          body: { contentType: 'Text', content: email.body },
+          toRecipients: [{ emailAddress: { address: email.to } }],
+        },
+        saveToSentItems: true,
+      }),
+    });
+    if (res.status !== 202) throw new Error(`sendMail failed (${res.status})`);
+  }
+}

@@ -2,12 +2,16 @@ import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nest
 import { PrayerStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class PrayerService {
   private readonly logger = new Logger(PrayerService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async create(dto: CreatePrayerRequestDto, personId?: string) {
     const prayerRequest = await this.prisma.prayerRequest.create({
@@ -23,12 +27,27 @@ export class PrayerService {
       },
     });
 
-    // "Urgent → immediate pastor SMS + email" (§6.8) is an n8n workflow
-    // triggered through the `webhooks` module (ADR-008) — not built until
-    // Phase 13. Logged here so an urgent request is at least visible
-    // somewhere in the meantime, not silently dropped.
+    // Acknowledge the requester and, if urgent, alert the pastoral team.
+    // Fire-and-forget — email problems never block the submission.
+    const person = personId
+      ? await this.prisma.person.findUnique({ where: { id: personId } })
+      : null;
+    const replyTo = person?.email ?? dto.guestEmail;
+    if (replyTo) {
+      void this.notifications.sendPrayerAcknowledgement({
+        id: person?.id ?? null,
+        email: replyTo,
+        firstName: person?.firstName ?? dto.guestName?.split(' ')[0] ?? null,
+      });
+    }
     if (prayerRequest.isUrgent) {
-      this.logger.warn(`Urgent prayer request received (id=${prayerRequest.id}) — pastor alert not yet wired (Phase 13)`);
+      this.logger.warn(`Urgent prayer request received (id=${prayerRequest.id})`);
+      void this.notifications.sendUrgentPrayerAlert({
+        name: person ? `${person.firstName} ${person.lastName}` : dto.guestName,
+        email: replyTo,
+        phone: person?.phone ?? dto.guestPhone,
+        category: String(dto.category ?? ''),
+      });
     }
 
     return prayerRequest;
