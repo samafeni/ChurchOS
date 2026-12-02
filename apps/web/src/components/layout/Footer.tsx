@@ -57,11 +57,13 @@ export function Footer() {
 
         <div className="flex min-w-0 flex-[1_1_160px] flex-col gap-2.5 text-[15px]">
           <p className="mb-2 text-[11px] font-semibold tracking-[0.22em] text-brass-light">FOLLOW</p>
-          <a href={churchProfile.facebookUrl} target="_blank" rel="noopener noreferrer" className="text-ivory/70 hover:text-ivory">
-            Facebook
-          </a>
-          <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="text-ivory/70 hover:text-ivory">
-            WhatsApp community
+          {churchProfile.socials.map((x) => (
+            <a key={x.label} href={x.href} target="_blank" rel="noopener noreferrer" className="text-ivory/70 hover:text-ivory">
+              {x.label}
+            </a>
+          ))}
+          <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="text-ivory/70 hover:text-ivory">
+            All links
           </a>
         </div>
       </div>

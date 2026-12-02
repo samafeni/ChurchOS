@@ -1,0 +1,42 @@
+import Image from 'next/image';
+import { churchProfile } from '@/lib/church-profile';
+
+export function AsideList({ title, items }: { title: string; items: [string, string][] }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold tracking-[0.28em] text-forest">{title.toUpperCase()}</p>
+      <ol className="mt-8 flex flex-col">
+        {items.map(([h, b], i) => (
+          <li key={h} className="flex gap-5 border-t border-ivory-line py-6 first:border-t-0 first:pt-0">
+            <span className="font-display text-sm text-brass-dark">{String(i + 1).padStart(2, '0')}</span>
+            <div>
+              <p className="font-display text-xl text-midnight">{h}</p>
+              <p className="mt-1.5 text-[#5A5F6E]">{b}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function VisitAside() {
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl">
+        <Image src="/images/sunday-service.jpg" alt="Members at a Sunday service" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover object-[center_35%]" />
+      </div>
+      <AsideList
+        title="Your first Sunday"
+        items={[
+          ['When', 'Sundays, Main Service 11:30am to 1:00pm. Sunday School from 11:00am.'],
+          ['Where', 'Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE.'],
+          ['Children', "Children's church runs alongside the Main Service."],
+        ]}
+      />
+      <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="self-start border-b border-brass pb-0.5 font-medium text-midnight">
+        Get directions
+      </a>
+    </div>
+  );
+}

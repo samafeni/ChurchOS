@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Calendar, Video, MapPin } from 'lucide-react';
-import { Container, Card, CardBody, Badge, EmptyState } from '@/components/ui';
+import { Card, CardBody, Badge, EmptyState } from '@/components/ui';
+import { PageHero, Accent } from '@/components/layout/PageHero';
 import { Countdown } from '@/components/events/Countdown';
 import { serverFetch } from '@/lib/server-api';
 import type { EventSummary } from '@churchos/shared-types';
@@ -21,24 +22,29 @@ export default async function EventsPage() {
   const events = await serverFetch<EventSummary[]>('/events?limit=50', []);
 
   return (
-    <Container className="py-12">
-      <h1 className="font-display text-3xl font-semibold text-ink">Events</h1>
-      <p className="mt-2 text-ink-soft">Everything happening at RCCG Carlisle — in person and online.</p>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow="EVENTS"
+        title={<>What&apos;s <Accent>coming up.</Accent></>}
+        lede="Everything happening at RCCG Carlisle, in person and online."
+        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
+      />
+      <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
 
       {events.length === 0 ? (
-        <div className="mt-8">
-          <EmptyState icon={<Calendar className="h-8 w-8 text-ink-faint" />} title="No upcoming events yet" />
+        <div>
+          <EmptyState icon={<Calendar className="h-8 w-8 text-brass-dark" />} title="No upcoming events just yet" description="Join our WhatsApp community to hear about new events first." />
         </div>
       ) : (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => (
             <Link key={event.id} href={`/events/${event.id}`}>
-              <Card className="h-full transition-shadow hover:shadow-md">
-                <CardBody className="flex flex-col gap-2">
+              <Card className="h-full transition hover:-translate-y-1 hover:shadow-[0_30px_60px_-40px_rgba(14,30,69,.45)]">
+                <CardBody className="flex flex-col gap-3 p-7">
                   <Badge tone="gold">
                     <Countdown startsAt={event.startsAt} />
                   </Badge>
-                  <p className="font-display text-lg font-semibold text-ink">{event.title}</p>
+                  <p className="font-display text-2xl font-light text-midnight">{event.title}</p>
                   <p className="text-sm text-ink-soft">{formatEventTime(event.startsAt)}</p>
                   <p className="flex items-center gap-1.5 text-sm text-ink-soft">
                     {event.format === 'ONLINE' ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
@@ -50,6 +56,7 @@ export default async function EventsPage() {
           ))}
         </div>
       )}
-    </Container>
+      </div>
+    </main>
   );
 }

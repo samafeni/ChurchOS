@@ -1,60 +1,79 @@
-import { Container, Card, CardBody, Avatar } from '@/components/ui';
+import Image from 'next/image';
+import Link from 'next/link';
+import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 
 export const metadata = { title: 'About — RCCG Carlisle Prayer Chapel' };
 
 export default function AboutPage() {
   return (
-    <Container className="flex flex-col gap-12 py-12">
-      <section>
-        <h1 className="font-display text-3xl font-semibold text-ink">Our Story</h1>
-        <p className="mt-4 max-w-prose text-ink-soft">
-          RCCG Carlisle Prayer Chapel was founded on 18th June 2023 — a mustard seed planted as a house of prayer
-          for all people.
-        </p>
-      </section>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow="OUR STORY"
+        title={
+          <>
+            A house of prayer <Accent>for all people.</Accent>
+          </>
+        }
+        lede="RCCG Carlisle Prayer Chapel was founded on 18th June 2023, a mustard seed planted in the heart of Cumbria."
+        image={{ src: '/images/worship.jpg', alt: 'Members worshipping together at Botcherby Community Centre', position: '60% center' }}
+      />
 
-      <section>
-        <h2 className="font-display text-2xl font-semibold text-ink">RCCG Mission &amp; Vision</h2>
-        {/* The six official RCCG mission/vision points are a specific,
-            verbatim denominational document — not something to invent here.
-            Replace this placeholder with the real wording from RCCG's own
-            materials before this page goes live. */}
-        <div className="mt-4 rounded-md border border-dashed border-ink/15 px-4 py-3 text-sm text-ink-soft">
-          Add RCCG&apos;s six official mission and vision points here, in their exact published wording.
+      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2 lg:gap-20">
+        <figure className="overflow-hidden rounded-3xl bg-white shadow-[0_40px_80px_-50px_rgba(14,30,69,.45)] ring-1 ring-ivory-line">
+          <div className="relative aspect-[5/4]">
+            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-cover object-bottom" />
+          </div>
+        </figure>
+        <div>
+          <SectionTitle eyebrow="OUR PASTORS" title={<>Pastor Samuel &amp; <br />Pastor Christabel Afeni</>} />
+          <div className="my-8 h-px w-14 bg-brass" />
+          <p className="text-[17px] leading-relaxed text-[#5A5F6E]">
+            Two decades in ministry together, and the founding pastors of RCCG Carlisle Prayer Chapel. They are blessed with three children: Sampraise, Sampeace and Samprecious.
+          </p>
         </div>
       </section>
 
-      <section>
-        <h2 className="font-display text-2xl font-semibold text-ink">Our Local Vision</h2>
-        <p className="mt-4 max-w-prose text-ink-soft">
-          To fulfil the RCCG vision here in Carlisle — a house of prayer for all nations, raising leaders for
-          ministry and the marketplace.
-        </p>
+      <section className="bg-midnight text-ivory">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-2 md:px-8 md:py-28 md:gap-20">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">OUR LOCAL VISION</p>
+            <p className="mt-6 font-display text-[28px] font-light leading-[1.3] md:text-[38px]">
+              To fulfil the RCCG vision here in Carlisle: a house of prayer for all nations, raising leaders for <span className="italic text-brass-light">ministry and the marketplace.</span>
+            </p>
+          </div>
+          <div className="flex flex-col justify-end">
+            <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">THE RCCG NETWORK</p>
+            <p className="mt-6 text-[17px] leading-relaxed text-ivory/75">
+              The Redeemed Christian Church of God is a global family present in 196+ countries, under the leadership of the General Overseer, Pastor E.A. Adeboye.
+            </p>
+            <Link href="/what-we-believe" className="mt-8 self-start border-b border-ivory/40 pb-0.5 font-medium text-ivory">
+              What we believe
+            </Link>
+          </div>
+        </div>
       </section>
 
-      <section>
-        <h2 className="font-display text-2xl font-semibold text-ink">Our Pastors</h2>
-        <Card className="mt-4">
-          <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <Avatar firstName="Samuel" lastName="Afeni" size="lg" />
-            <div>
-              <p className="font-display text-lg font-semibold text-ink">Pastor Samuel &amp; Christabel Afeni</p>
-              <p className="mt-1 text-sm text-ink-soft">
-                Two decades in ministry together. Blessed with three children — Sampraise, Sampeace, and
-                Samprecious.
-              </p>
+      <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            ['/images/baptism.jpg', 'A newly baptised member with friends from the church', 'center 30%'],
+            ['/images/sunday-service.jpg', 'Members listening during a Sunday service', 'center 35%'],
+            ['/images/outing.jpg', 'Church members on a summer outing by a lake', 'center'],
+          ].map(([src, alt, pos]) => (
+            <div key={src} className="relative h-72 overflow-hidden rounded-3xl md:h-96">
+              <Image src={src} alt={alt} fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" style={{ objectPosition: pos }} />
             </div>
-          </CardBody>
-        </Card>
+          ))}
+        </div>
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-6">
+          <p className="font-display text-[28px] font-light text-midnight md:text-[36px]">
+            Come and see. <span className="italic text-brass-dark">You belong here.</span>
+          </p>
+          <Link href="/im-new" className="rounded-full bg-midnight px-7 py-4 text-[15px] font-semibold text-ivory">
+            Plan your visit
+          </Link>
+        </div>
       </section>
-
-      <section>
-        <h2 className="font-display text-2xl font-semibold text-ink">The RCCG Network</h2>
-        <p className="mt-4 max-w-prose text-ink-soft">
-          The Redeemed Christian Church of God is a global family present in 196+ countries, under the leadership
-          of the General Overseer, Pastor E.A. Adeboye.
-        </p>
-      </section>
-    </Container>
+    </main>
   );
 }

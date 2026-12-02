@@ -20,7 +20,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
 
     return (
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={selectId} className="text-sm font-medium text-ink">
+        <label htmlFor={selectId} className="text-sm font-medium text-midnight">
           {label}
         </label>
         <div className="relative">
@@ -29,7 +29,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             ref={ref}
             aria-invalid={!!error}
             className={cn(
-              'h-11 w-full appearance-none rounded-md border border-ink/15 bg-white px-3 pr-9 text-base text-ink focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-400/30',
+              'h-11 w-full appearance-none rounded-xl border border-ivory-line bg-white px-3 pr-9 text-base text-ink focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/25',
               error && 'border-red focus:border-red focus:ring-red/20',
               className,
             )}

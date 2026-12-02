@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { CopyBankDetails } from '@/components/home/CopyBankDetails';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { churchProfile } from '@/lib/church-profile';
 
 const eyebrow = 'text-xs font-semibold tracking-[0.28em]';
@@ -26,8 +26,6 @@ const STEPS = [
 ];
 
 export default function HomePage() {
-  const bank = churchProfile.bankDetails;
-
   return (
     <main className="bg-ivory text-[#1B2033]">
       {/* Hero — full-bleed church family photo; header floats over it */}
@@ -67,19 +65,17 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-6 md:px-8 md:pb-8">
-          <div className="flex flex-wrap gap-px overflow-hidden rounded-[18px] border border-ivory/20 bg-ivory/20 backdrop-blur-md">
-            <div className="flex-[1_1_260px] bg-midnight-ink/55 px-5 py-4 md:px-6 md:py-5">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-brass-light">THIS SUNDAY</p>
-              <p className="mt-1 font-display text-[22px]">Main Service · 11:30am</p>
-            </div>
-            <div className="flex-[1_1_260px] bg-midnight-ink/55 px-5 py-4 md:px-6 md:py-5">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-brass-light">WHERE</p>
-              <p className="mt-1">Botcherby Community Centre, Victoria Road, CA1 2UE</p>
-            </div>
-            <div className="flex-[1_1_220px] bg-midnight-ink/55 px-5 py-4 md:px-6 md:py-5">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-brass-light">MIDWEEK</p>
-              <p className="mt-1">Bible Study · Wednesday 7pm, online</p>
-            </div>
+          <div className="grid overflow-hidden rounded-2xl border border-ivory/15 bg-midnight-ink/40 backdrop-blur-md md:grid-cols-[1fr_1.4fr_1fr]">
+            {[
+              ['THIS SUNDAY', 'Main Service · 11:30am'],
+              ['WHERE', 'Botcherby Community Centre, CA1 2UE'],
+              ['MIDWEEK', 'Bible Study · Wed 7pm, online'],
+            ].map(([k, v], i) => (
+              <div key={k} className={`px-5 py-4 md:px-7 md:py-5 ${i > 0 ? 'border-t border-ivory/10 md:border-l md:border-t-0' : ''}`}>
+                <p className="text-[10.5px] font-semibold tracking-[0.22em] text-brass-light">{k}</p>
+                <p className="mt-1 text-[15px] text-ivory md:text-base">{v}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -88,7 +84,7 @@ export default function HomePage() {
       <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-12 px-5 py-20 md:gap-[72px] md:px-8 md:py-32">
         <div className="min-w-0 flex-[1_1_440px]">
           <p className={`${eyebrow} text-forest`}>WELCOME HOME</p>
-          <p className="mt-7 font-display text-[28px] font-light leading-[1.3] tracking-[-0.01em] text-midnight md:text-[44px] md:leading-[1.22]">
+          <p className="mt-6 font-display text-[27px] font-light leading-[1.32] tracking-[-0.01em] text-midnight md:text-[40px] md:leading-[1.25]">
             We are a family of every age, every nation and every story, gathered around Jesus, devoted to prayer, and{' '}
             <span className="italic text-brass-dark">rooted in Carlisle</span>.
           </p>
@@ -106,11 +102,10 @@ export default function HomePage() {
 
       {/* Pastors */}
       <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-12 px-5 pb-20 md:gap-[72px] md:px-8 md:pb-32">
-        <figure className="relative isolate min-w-0 max-w-[520px] flex-[1_1_420px]">
-          <div className="relative aspect-[4/5] overflow-hidden rounded">
-            <Image src="/images/pastors.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 768px) 520px, 100vw" className="object-cover object-[center_30%]" />
+        <figure className="min-w-0 flex-[1_1_480px] overflow-hidden rounded-3xl bg-white shadow-[0_40px_80px_-50px_rgba(14,30,69,.45)] ring-1 ring-ivory-line">
+          <div className="relative aspect-[5/4]">
+            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 768px) 600px, 100vw" className="object-cover object-bottom" />
           </div>
-          <div aria-hidden className="absolute -bottom-3.5 -right-2.5 left-3.5 top-3.5 -z-10 rounded border border-brass md:-bottom-6 md:-right-6 md:left-6 md:top-6" />
         </figure>
         <div className="min-w-0 flex-[1_1_460px]">
           <p className={`${eyebrow} text-forest`}>OUR PASTORS</p>
@@ -120,7 +115,7 @@ export default function HomePage() {
             Pastor Christabel Afeni
           </h2>
           <div className="my-8 h-px w-14 bg-brass" />
-          <p className="text-[#5A5F6E]">Founding pastors of RCCG Carlisle Prayer Chapel since June 2023.</p>
+          <p className="max-w-md text-[17px] leading-relaxed text-[#5A5F6E]">Founding pastors of RCCG Carlisle Prayer Chapel since June 2023, serving together in ministry for two decades.</p>
           <Link href="/about" className={`${textLink} mt-7 text-midnight`}>
             Read our story
           </Link>
@@ -187,62 +182,52 @@ export default function HomePage() {
       </section>
 
       {/* Next steps */}
-      <section className="border-y border-ivory-line">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 md:grid-cols-3 md:px-8">
-          {STEPS.map((s, i) => (
+      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-32">
+        <p className={`${eyebrow} text-forest`}>YOUR NEXT STEP</p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3 md:gap-5">
+          {STEPS.map((s) => (
             <Link
               key={s.n}
               href={s.href}
-              className={`flex flex-col gap-3.5 py-9 md:py-14 ${i > 0 ? 'border-t border-ivory-line md:border-l md:border-t-0 md:pl-10' : ''} ${i < 2 ? 'md:pr-10' : ''}`}
+              className="group flex flex-col rounded-3xl border border-ivory-line bg-white p-7 transition hover:-translate-y-1 hover:shadow-[0_30px_60px_-40px_rgba(14,30,69,.45)] md:p-9"
             >
-              <span className="font-display text-[15px] text-brass-dark">{s.n}</span>
-              <span className="font-display text-[30px] text-midnight">{s.title}</span>
-              <span className="text-[#5A5F6E]">{s.body}</span>
-              <span className="mt-2 font-medium text-forest">{s.cta} →</span>
+              <span className="font-display text-sm text-brass-dark">{s.n}</span>
+              <span className="mt-5 font-display text-[28px] font-light text-midnight">{s.title}</span>
+              <span className="mt-3 flex-1 text-[#5A5F6E]">{s.body}</span>
+              <span className="mt-8 flex items-center justify-between border-t border-ivory-line pt-5 font-medium text-forest">
+                {s.cta}
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ivory transition group-hover:bg-forest group-hover:text-ivory">
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
       {/* Giving */}
-      <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-12 px-5 py-20 md:gap-[72px] md:px-8 md:py-32">
-        <div className="min-w-0 flex-[1_1_440px]">
-          <p className={`${eyebrow} text-forest`}>GENEROSITY</p>
-          <h2 className={h2}>
-            Together, we build
-            <br />
-            <span className="italic text-brass-dark">for tomorrow.</span>
+      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-32">
+        <div className="relative isolate overflow-hidden rounded-[32px] bg-forest px-7 py-12 text-ivory md:px-16 md:py-20">
+          <div aria-hidden className="absolute -right-24 -top-24 -z-10 h-80 w-80 rounded-full border border-brass/30" />
+          <div aria-hidden className="absolute -right-8 -top-8 -z-10 h-80 w-80 rounded-full border border-brass/20" />
+          <p className={`${eyebrow} text-brass-light`}>GENEROSITY</p>
+          <h2 className="mt-4 max-w-2xl font-display text-[38px] font-light leading-[1.05] tracking-[-0.015em] md:text-[54px]">
+            Together, we build <span className="italic text-brass-light">for tomorrow.</span>
           </h2>
-          <p className="mt-6 max-w-[460px] text-[#5A5F6E]">
-            Every gift brings us closer to a permanent home and greater impact for God&apos;s Kingdom. UK taxpayers can add 25% at no cost with Gift Aid.
+          <p className="mt-6 max-w-xl text-ivory/75">
+            Every gift brings us closer to a permanent home and greater impact for God&apos;s Kingdom. Giving is handled securely by Stewardship, and UK taxpayers can add 25% with Gift Aid.
           </p>
-          <div className="mt-9 flex flex-wrap items-center gap-7">
-            <Link href="/give" className="rounded-full bg-midnight px-7 py-4 text-[15px] font-semibold text-ivory hover:bg-midnight-deep">
-              Give online
-            </Link>
-            <Link href="/gift-aid" className={`${textLink} text-midnight`}>
-              Make a Gift Aid declaration
+          <div className="mt-10 flex flex-wrap items-center gap-4">
+            <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-ivory px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-white">
+              Tithes &amp; offerings <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <a href={churchProfile.buildingFundUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-ivory/40 px-7 py-4 text-[15px] font-semibold text-ivory hover:bg-ivory/10">
+              Building Fund <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <Link href="/gift-aid" className="ml-1 border-b border-ivory/40 pb-0.5 text-[15px] font-medium text-ivory">
+              Gift Aid declaration
             </Link>
           </div>
-        </div>
-        <div className="min-w-0 flex-[1_1_440px] rounded bg-forest px-6 py-7 text-ivory md:p-11">
-          <p className="text-xs font-semibold tracking-[0.2em] text-brass-light">BANK TRANSFER</p>
-          <p className="mb-8 mt-3.5 font-display text-[26px]">RCCG Carlisle Prayer Chapel</p>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ivory/20 pt-6 md:grid-cols-3">
-            <div>
-              <dt className="text-[11px] tracking-[0.16em] text-ivory/60">SORT CODE</dt>
-              <dd className="mt-1.5 text-xl tabular-nums tracking-wide md:text-[22px]">{bank.sortCode}</dd>
-            </div>
-            <div>
-              <dt className="text-[11px] tracking-[0.16em] text-ivory/60">ACCOUNT</dt>
-              <dd className="mt-1.5 text-xl tabular-nums tracking-wide md:text-[22px]">{bank.accountNumber}</dd>
-            </div>
-            <div>
-              <dt className="text-[11px] tracking-[0.16em] text-ivory/60">BANK</dt>
-              <dd className="mt-1.5 text-xl md:text-[22px]">Lloyds</dd>
-            </div>
-          </dl>
-          <CopyBankDetails />
         </div>
       </section>
     </main>

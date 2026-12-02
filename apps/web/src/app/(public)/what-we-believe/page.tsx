@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Container, Card, CardBody } from '@/components/ui';
+import { PageHero, Accent } from '@/components/layout/PageHero';
 
 export const metadata = { title: 'What We Believe — RCCG Carlisle Prayer Chapel' };
 
@@ -58,31 +58,26 @@ const BELIEFS = [
 
 export default function WhatWeBelievePage() {
   return (
-    <Container className="py-12">
-      <h1 className="font-display text-3xl font-semibold text-ink">What We Believe</h1>
-      <p className="mt-3 max-w-prose text-ink-soft">Ten convictions that shape everything we do.</p>
-
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {BELIEFS.map((belief, index) => (
-          <Card key={belief.title}>
-            <CardBody>
-              <p className="text-xs font-semibold uppercase tracking-wide text-gold-700">
-                {String(index + 1).padStart(2, '0')} · {belief.scripture}
+    <main className="bg-ivory">
+      <PageHero eyebrow="WHAT WE BELIEVE" title={<>Ten convictions <Accent>that shape us.</Accent></>} lede="The truths at the heart of our worship, our prayer and our life together." />
+      <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
+        <div className="grid gap-px overflow-hidden rounded-3xl border border-ivory-line bg-ivory-line md:grid-cols-2">
+          {BELIEFS.map((belief, index) => (
+            <div key={belief.title} className="bg-white p-7 md:p-10">
+              <p className="flex items-baseline justify-between gap-4">
+                <span className="font-display text-sm text-brass-dark">{String(index + 1).padStart(2, '0')}</span>
+                <span className="text-xs font-semibold tracking-[0.14em] text-forest">{belief.scripture.toUpperCase()}</span>
               </p>
-              <p className="mt-1 font-display text-lg font-semibold text-ink">{belief.title}</p>
-              <p className="mt-2 text-sm text-ink-soft">{belief.statement}</p>
-            </CardBody>
-          </Card>
-        ))}
-      </div>
-
-      <p className="mt-10 text-ink-soft">
-        Want to talk about any of this?{' '}
-        <Link href="/contact" className="font-medium text-navy hover:underline">
-          Get in touch
-        </Link>
-        .
-      </p>
-    </Container>
+              <p className="mt-4 font-display text-[26px] font-light text-midnight">{belief.title}</p>
+              <p className="mt-3 text-[#5A5F6E]">{belief.statement}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-12 text-[17px] text-[#5A5F6E]">
+          Want to talk about any of this?{' '}
+          <Link href="/contact" className="border-b border-brass pb-0.5 font-medium text-midnight">Get in touch</Link>
+        </p>
+      </section>
+    </main>
   );
 }

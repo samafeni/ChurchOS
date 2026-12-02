@@ -30,8 +30,15 @@ export const churchProfile = {
     accountNumber: '25284962',
     sortCode: '30-99-50',
   },
-  // Not a real link — this church's actual Stewardship giving page URL
-  // needs to be added here once known. Left as an honest placeholder
-  // rather than a fabricated stewardship.org.uk address.
-  stewardshipGivingUrl: null as string | null,
+  // Giving is handled by Stewardship (no card payments on this site). These
+  // are the church's own links, as published on its Linktree.
+  stewardshipGivingUrl: 'https://www.stewardship.org.uk/partners/rccgcarlisle',
+  buildingFundUrl: 'https://www.stewardship.org.uk/pages/buildingcarlisle',
+  linktreeUrl: 'https://linktr.ee/rccgcarlisle',
+  socials: [
+    { label: 'YouTube', href: 'https://www.youtube.com/@rccgcarlisle' },
+    { label: 'Facebook', href: 'https://www.facebook.com/rccgcarlisle' },
+    { label: 'Instagram', href: 'https://www.instagram.com/rccgcarlisle' },
+    { label: 'TikTok', href: 'https://www.tiktok.com/@rccgcarlisle' },
+  ],
 } as const;

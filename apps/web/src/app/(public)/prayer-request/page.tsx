@@ -1,18 +1,31 @@
-import { Container } from '@/components/ui';
 import { PrayerRequestForm } from '@/components/forms/PrayerRequestForm';
+import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
+import { AsideList } from '@/components/layout/Asides';
 
 export const metadata = { title: 'Prayer Request — RCCG Carlisle Prayer Chapel' };
 
 export default function PrayerRequestPage() {
   return (
-    <Container className="py-12">
-      <div className="mx-auto max-w-lg">
-        <h1 className="font-display text-3xl font-semibold text-ink">Prayer Request</h1>
-        <p className="mt-2 text-ink-soft">Whatever you&apos;re carrying, you don&apos;t have to carry it alone.</p>
-        <div className="mt-8">
-          <PrayerRequestForm />
-        </div>
-      </div>
-    </Container>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow="PRAYER"
+        title={<>You don&apos;t have to <Accent>carry it alone.</Accent></>}
+        lede="Whatever you are facing, our pastors and prayer team will stand with you in prayer."
+      />
+      <FormLayout
+        aside={
+          <AsideList
+            title="What happens next"
+            items={[
+              ['Received with care', 'Your request goes to our pastoral team, not a public list.'],
+              ['Prayed over', 'Our intercessors pray over every request, including at our nightly prayer call.'],
+              ['Followed up', 'If you would like a call or a visit, just say so and a pastor will reach out.'],
+            ]}
+          />
+        }
+      >
+        <PrayerRequestForm />
+      </FormLayout>
+    </main>
   );
 }

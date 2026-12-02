@@ -1,4 +1,6 @@
-import { Container, Card, CardBody, EmptyState } from '@/components/ui';
+import { EmptyState } from '@/components/ui';
+import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
+import { churchProfile } from '@/lib/church-profile';
 import { serverFetch } from '@/lib/server-api';
 import { SermonArchive, type ArchiveSermon } from '@/components/watch/SermonArchive';
 import { PlayCircle } from 'lucide-react';
@@ -13,18 +15,24 @@ export default async function WatchPage() {
   ]);
 
   return (
-    <Container className="flex flex-col gap-10 py-12">
-      <div>
-        <h1 className="font-display text-3xl font-semibold text-ink">Watch</h1>
-        <p className="mt-2 text-ink-soft">Join us live on Sundays, or catch up on the full sermon archive.</p>
-      </div>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow="WATCH"
+        title={<>Worship with us, <Accent>wherever you are.</Accent></>}
+        lede="Join us live on Sundays at 11:30am, or catch up on the sermon archive."
+      >
+        <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+          Subscribe on YouTube
+        </a>
+      </PageHero>
+      <div className="mx-auto flex max-w-7xl flex-col gap-14 px-5 py-14 md:px-8 md:py-20">
 
       <section>
-        <h2 className="mb-4 font-display text-xl font-semibold text-ink">Live</h2>
-        <Card>
-          <CardBody>
+        <SectionTitle eyebrow="LIVE" title="Sunday service" className="mb-6" />
+        <div>
+          <div>
             {status.isLive && status.youtubeVideoId ? (
-              <div className="aspect-video overflow-hidden rounded-md">
+              <div className="aspect-video overflow-hidden rounded-3xl">
                 <iframe
                   className="h-full w-full"
                   src={`https://www.youtube.com/embed/${status.youtubeVideoId}?autoplay=1`}
@@ -35,19 +43,20 @@ export default async function WatchPage() {
               </div>
             ) : (
               <EmptyState
-                icon={<PlayCircle className="h-8 w-8 text-ink-faint" />}
+                icon={<PlayCircle className="h-8 w-8 text-brass-dark" />}
                 title="We're not live right now"
                 description="Join us Sundays at 11:30am — or watch the latest sermon below in the meantime."
               />
             )}
-          </CardBody>
-        </Card>
+          </div>
+        </div>
       </section>
 
       <section>
-        <h2 className="mb-4 font-display text-xl font-semibold text-ink">Archive</h2>
+        <SectionTitle eyebrow="ARCHIVE" title="Past sermons" className="mb-6" />
         <SermonArchive sermons={sermons} />
       </section>
-    </Container>
+      </div>
+    </main>
   );
 }

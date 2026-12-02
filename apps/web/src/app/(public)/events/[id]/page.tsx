@@ -33,12 +33,12 @@ export default async function EventDetailPage({ params }: { params: { id: string
   const isOnline = event.format === 'ONLINE';
 
   return (
-    <Container className="py-12">
+    <Container className="py-14 md:py-20">
       <div className="mx-auto max-w-2xl">
         <Badge tone="gold">
           <Countdown startsAt={event.startsAt} />
         </Badge>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink">{event.title}</h1>
+        <h1 className="mt-3 font-display text-[40px] font-light leading-tight text-midnight md:text-[52px]">{event.title}</h1>
 
         <div className="mt-3 flex flex-col gap-1 text-ink-soft">
           <p className="flex items-center gap-1.5">
@@ -64,7 +64,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
         )}
 
         <div className="mt-8">
-          <h2 className="mb-3 font-display text-xl font-semibold text-ink">
+          <h2 className="mb-3 font-display text-2xl font-light text-midnight">
             {isOnline && event.requiresPreCapture ? 'Get the join link' : 'RSVP'}
           </h2>
           {isOnline && event.requiresPreCapture ? <OnlineCaptureForm eventId={event.id} /> : <RsvpForm eventId={event.id} />}

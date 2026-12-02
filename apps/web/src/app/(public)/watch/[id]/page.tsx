@@ -19,7 +19,7 @@ export default async function SermonDetailPage({ params }: { params: { id: strin
   if (!sermon) notFound();
 
   return (
-    <Container className="py-12">
+    <Container className="py-14 md:py-20">
       <div className="mx-auto max-w-3xl">
         <div className="aspect-video overflow-hidden rounded-md bg-ink">
           <iframe
@@ -31,7 +31,7 @@ export default async function SermonDetailPage({ params }: { params: { id: strin
           />
         </div>
 
-        <h1 className="mt-6 font-display text-2xl font-semibold text-ink">{sermon.title}</h1>
+        <h1 className="mt-6 font-display text-[34px] font-light leading-tight text-midnight">{sermon.title}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
           {sermon.series && <Badge tone="navy">{sermon.series.name}</Badge>}
           {sermon.speaker && <Badge tone="neutral">{sermon.speaker.name}</Badge>}

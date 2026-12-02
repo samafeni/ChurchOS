@@ -10,9 +10,9 @@ export const metadata = { title: 'Privacy Policy — RCCG Carlisle Prayer Chapel
 // GDPR compliance risk for a charity handling Gift Aid and financial data.
 export default function PrivacyPolicyPage() {
   return (
-    <Container className="py-12">
+    <Container className="py-14 md:py-20">
       <div className="mx-auto max-w-2xl">
-        <h1 className="font-display text-3xl font-semibold text-ink">Privacy Policy</h1>
+        <h1 className="font-display text-[40px] font-light leading-tight text-midnight md:text-[52px]">Privacy Policy</h1>
 
         <Card className="mt-6 border-2 border-gold">
           <CardBody>
@@ -26,11 +26,11 @@ export default function PrivacyPolicyPage() {
 
         <div className="mt-8 flex flex-col gap-6 text-ink-soft">
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">Who we are</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">Who we are</h2>
             <p className="mt-2">
               {churchProfile.name} (Charity No. {churchProfile.charityNumber}) is the data controller for
               information collected through this website and member portal. Contact us at{' '}
-              <a href={`mailto:${churchProfile.email}`} className="text-navy hover:underline">
+              <a href={`mailto:${churchProfile.email}`} className="text-midnight underline">
                 {churchProfile.email}
               </a>
               .
@@ -38,7 +38,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">What we collect</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">What we collect</h2>
             <p className="mt-2">
               Name, contact details, and information you choose to share through forms on this site — prayer
               requests, testimonies, visitor and membership forms, giving and Gift Aid declarations, and event
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">How anonymity works</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">How anonymity works</h2>
             <p className="mt-2">
               Where you choose to share a prayer request, testimony, or feedback anonymously, that choice is
               enforced by the system itself — your identity is never shown, even to church administrators, and
@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">How long we keep it</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">How long we keep it</h2>
             <p className="mt-2">
               Gift Aid and financial records are kept for 7 years, in line with HMRC requirements. Other records
               are kept only as long as needed for the purpose you provided them for.
@@ -65,7 +65,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">Your rights</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">Your rights</h2>
             <p className="mt-2">
               You can ask us to erase your record (we anonymise it rather than deleting history outright, so
               church records stay consistent) or to export a copy of your data. Get in touch using the details
@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-ink">Emails and unsubscribing</h2>
+            <h2 className="font-display text-2xl font-light text-midnight">Emails and unsubscribing</h2>
             <p className="mt-2">
               You can unsubscribe from non-essential emails at any time from your portal settings. Essential
               communications (such as safeguarding or account-security notices) will still be sent.

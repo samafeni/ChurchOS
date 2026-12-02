@@ -1,21 +1,31 @@
-import { Container } from '@/components/ui';
 import { GiftAidForm } from '@/components/forms/GiftAidForm';
+import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
+import { AsideList } from '@/components/layout/Asides';
 
 export const metadata = { title: 'Gift Aid — RCCG Carlisle Prayer Chapel' };
 
 export default function GiftAidPage() {
   return (
-    <Container className="py-12">
-      <div className="mx-auto max-w-lg">
-        <h1 className="font-display text-3xl font-semibold text-ink">Gift Aid Declaration</h1>
-        <p className="mt-2 text-ink-soft">
-          If you&apos;re a UK taxpayer, this lets us claim an extra 25p for every £1 you&apos;ve given — at no cost
-          to you.
-        </p>
-        <div className="mt-8">
-          <GiftAidForm />
-        </div>
-      </div>
-    </Container>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow="GIFT AID"
+        title={<>Make your gift <Accent>go further.</Accent></>}
+        lede="If you're a UK taxpayer, this lets us claim an extra 25p for every £1 you've given, at no cost to you."
+      />
+      <FormLayout
+        aside={
+          <AsideList
+            title="Good to know"
+            items={[
+              ['One declaration', 'It can cover gifts from the past four years as well as everything you give in future.'],
+              ['No cost to you', 'HMRC adds the 25% from the tax you have already paid.'],
+              ['Change anytime', 'Let us know if you stop paying enough UK tax or move house.'],
+            ]}
+          />
+        }
+      >
+        <GiftAidForm />
+      </FormLayout>
+    </main>
   );
 }

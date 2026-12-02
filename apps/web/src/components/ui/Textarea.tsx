@@ -13,7 +13,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
 
     return (
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={textareaId} className="text-sm font-medium text-ink">
+        <label htmlFor={textareaId} className="text-sm font-medium text-midnight">
           {label}
         </label>
         <textarea
@@ -22,7 +22,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           rows={rows}
           aria-invalid={!!error}
           className={cn(
-            'rounded-md border border-ink/15 bg-white px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-400/30',
+            'rounded-xl border border-ivory-line bg-white px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/25',
             error && 'border-red focus:border-red focus:ring-red/20',
             className,
           )}

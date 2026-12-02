@@ -3,24 +3,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-navy-400 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brass disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       intent: {
-        primary: 'bg-navy text-white hover:bg-navy-700',
+        primary: 'bg-midnight text-ivory hover:bg-midnight-deep',
         // Gold is "highlights, CTA borders" per the brand sheet — an
         // outlined treatment rather than a filled gold button keeps it
         // legible (gold-on-white text fails contrast) while still reading
         // as the CTA accent.
-        accent: 'border-2 border-gold bg-transparent text-navy-700 hover:bg-gold-50',
-        secondary: 'border border-navy-100 bg-white text-navy hover:bg-navy-50',
+        accent: 'bg-brass text-midnight hover:bg-brass-light',
+        secondary: 'border border-midnight/20 bg-white text-midnight hover:border-midnight/40',
         danger: 'bg-red text-white hover:bg-red-700',
-        ghost: 'text-navy hover:bg-navy-50',
+        ghost: 'text-midnight hover:bg-midnight/5',
       },
       size: {
-        sm: 'h-8 px-3 text-sm',
-        md: 'h-10 px-4 text-sm',
-        lg: 'h-12 px-6 text-base',
+        sm: 'h-9 px-4 text-sm',
+        md: 'h-11 px-6 text-sm',
+        lg: 'h-14 px-8 text-[15px]',
       },
     },
     defaultVariants: {

@@ -1,5 +1,6 @@
-import { Container } from '@/components/ui';
 import { ImNewForm } from '@/components/forms/ImNewForm';
+import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
+import { VisitAside } from '@/components/layout/Asides';
 
 export const metadata = { title: "I'm New — RCCG Carlisle Prayer Chapel" };
 
@@ -10,20 +11,16 @@ export default function ImNewPage({ searchParams }: { searchParams: { visit?: st
   const isInChurch = searchParams.visit === 'sunday';
 
   return (
-    <Container className="py-12">
-      <div className="mx-auto max-w-lg">
-        <h1 className="font-display text-3xl font-semibold text-ink">
-          {isInChurch ? "Welcome — glad you're here today!" : "We'd love to meet you"}
-        </h1>
-        <p className="mt-3 text-ink-soft">
-          {isInChurch
-            ? "Just a few details and we'll be in touch."
-            : "Tell us a bit about yourself and we'll help you plan your visit."}
-        </p>
-        <div className="mt-8">
-          <ImNewForm isInChurch={isInChurch} referralCode={searchParams.ref} />
-        </div>
-      </div>
-    </Container>
+    <main className="bg-ivory">
+      <PageHero
+        eyebrow={isInChurch ? 'WELCOME' : "I'M NEW HERE"}
+        title={isInChurch ? <>Glad you&apos;re <Accent>here today.</Accent></> : <>We&apos;d love to <Accent>meet you.</Accent></>}
+        lede={isInChurch ? "Just a few details and we'll be in touch." : "Tell us a little about yourself and we'll make your first Sunday easy."}
+        image={{ src: '/images/hero-lake.jpg', alt: 'The church family at a summer picnic in the Lake District', position: 'center 62%' }}
+      />
+      <FormLayout aside={<VisitAside />}>
+        <ImNewForm isInChurch={isInChurch} referralCode={searchParams.ref} />
+      </FormLayout>
+    </main>
   );
 }
