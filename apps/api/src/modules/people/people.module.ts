@@ -3,9 +3,10 @@ import { PeopleController } from './people.controller';
 import { PeopleService } from './people.service';
 import { ParishesModule } from '../parishes/parishes.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { FamiliesModule } from '../families/families.module';
 
 @Module({
-  imports: [ParishesModule, NotificationsModule],
+  imports: [ParishesModule, NotificationsModule, FamiliesModule],
   controllers: [PeopleController],
   providers: [PeopleService],
   exports: [PeopleService],

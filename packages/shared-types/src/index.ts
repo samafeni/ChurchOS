@@ -52,6 +52,8 @@ export interface Family {
   primaryContactId: string | null;
   members: PersonSummary[];
   children: FamilyChild[];
+  giftCode?: string | null;
+  giftCollectedAt?: string | null;
 }
 
 export type EventType =

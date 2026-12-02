@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import {
   DefaultEmail,
+  FAMILY_WELCOME_EMAIL,
   PASSWORD_RESET_EMAIL,
   PRAYER_ACKNOWLEDGE_EMAIL,
   URGENT_PRAYER_ALERT_EMAIL,
@@ -60,6 +61,16 @@ export class NotificationsService {
 
   async sendVisitorWelcome(person: Recipient): Promise<void> {
     await this.sendTemplate(VISITOR_WELCOME_EMAIL, person, {
+      whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+    });
+  }
+
+  // Welcome for the smart family form: includes the household gift code
+  // (falls back to the plain welcome once the gift has been collected).
+  async sendFamilyWelcome(person: Recipient, giftCode: string, alreadyCollected: boolean): Promise<void> {
+    if (alreadyCollected) return this.sendVisitorWelcome(person);
+    await this.sendTemplate(FAMILY_WELCOME_EMAIL, person, {
+      giftCode,
       whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
     });
   }

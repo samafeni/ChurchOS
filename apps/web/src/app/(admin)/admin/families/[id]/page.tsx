@@ -124,6 +124,20 @@ export default function AdminFamilyDetailPage() {
         </CardBody>
       </Card>
 
+      {family.giftCode && (
+        <Card>
+          <CardBody className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[14px] font-semibold tracking-[0.2em] text-forest">WELCOME GIFT CODE</p>
+              <p className="font-display text-[24px] tracking-[0.06em] text-midnight">{family.giftCode}</p>
+            </div>
+            <p className="text-[16px] text-ink-soft">
+              {family.giftCollectedAt ? `Collected on ${formatDate(family.giftCollectedAt)}` : 'Not collected yet'}
+            </p>
+          </CardBody>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <h2 className="font-display text-lg font-semibold text-ink">Members</h2>

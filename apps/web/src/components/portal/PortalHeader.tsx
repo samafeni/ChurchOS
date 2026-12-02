@@ -21,8 +21,11 @@ const SECTIONS = [
 ];
 
 export function PortalHeader() {
-  const { profile, logout } = useAuth();
+  const { profile, person, logout } = useAuth();
   const pathname = usePathname();
+  // Protocol team (workers) and admins also see the Sunday gift check.
+  const canCheckGifts = person?.roles.some((r) => ['WORKER', 'ADMIN', 'SUPER_ADMIN'].includes(r)) ?? false;
+  const sections = canCheckGifts ? [...SECTIONS, { href: '/portal/gift-check', label: 'Gift check' }] : SECTIONS;
 
   return (
     <header className="border-b border-ink/10 bg-white">
@@ -38,7 +41,7 @@ export function PortalHeader() {
         </div>
       </div>
       <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" aria-label="Portal">
-        {SECTIONS.map((section) => {
+        {sections.map((section) => {
           const isActive = pathname === section.href;
           return (
             <Link

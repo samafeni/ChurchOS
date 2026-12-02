@@ -27,7 +27,9 @@ export class PeopleController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('public/member-form')
   async memberForm(@Body() dto: MemberFormDto) {
-    return this.peopleService.completeMemberForm(dto);
+    // Public endpoint: return only what the form needs, never the record.
+    const person = await this.peopleService.completeMemberForm(dto);
+    return { firstName: person.firstName, memberNumber: person.memberNumber };
   }
 
   @Get('me')

@@ -1,10 +1,29 @@
-import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { Gender } from '@prisma/client';
 
 export enum VisitContext {
   FIRST_TIME = 'FIRST_TIME',
   VISITED_BEFORE = 'VISITED_BEFORE',
   WANT_TO_JOIN = 'WANT_TO_JOIN',
+}
+
+// A child added by their parent or guardian on the smart family form.
+export class RegisterChildDto {
+  @IsString()
+  @MaxLength(60)
+  firstName!: string;
+
+  @IsString()
+  @MaxLength(60)
+  lastName!: string;
+
+  @IsDateString()
+  dateOfBirth!: string;
+
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
 }
 
 export class ImNewDto {
@@ -42,4 +61,27 @@ export class ImNewDto {
   @IsOptional()
   @IsString()
   referralCode?: string;
+
+  // Smart family registration (all optional so the short QR form still works).
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  addressLine1?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  postcode?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => RegisterChildDto)
+  children?: RegisterChildDto[];
+
+  // Required by the service whenever children are added.
+  @IsOptional()
+  @IsBoolean()
+  guardianConfirmed?: boolean;
 }

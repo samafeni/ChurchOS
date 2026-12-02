@@ -359,6 +359,11 @@ model Person {
   maritalStatus      String?
   occupation         String?
   address            String?
+  // Smart family registration: kept separately (and normalised for
+  // matching) so households can be linked on surname + postcode + first
+  // line of address without asking visitors to pick from a list.
+  addressLine1       String?
+  postcode           String?
   nationality        String?
   photoUrl           String?
 
@@ -447,6 +452,18 @@ model Family {
   householdName     String
   primaryContactId  String?
   createdAt         DateTime @default(now())
+
+  // Normalised match key for automatic household matching:
+  // lower-case surname | postcode without spaces | first line of address.
+  matchKey String?
+
+  // One welcome-gift code per household, issued when the family first
+  // registers and marked collected by the protocol team.
+  giftCode          String?   @unique
+  giftCollectedAt   DateTime?
+  giftCollectedById String?
+
+  @@index([matchKey])
 
   members  Person[]
   children FamilyChild[]

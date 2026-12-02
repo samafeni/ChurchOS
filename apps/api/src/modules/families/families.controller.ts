@@ -1,4 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { FamilyRegistrationService } from './family-registration.service';
+import { CurrentPerson } from '../../common/decorators/current-person.decorator';
+import { JwtPayload } from '../auth/jwt-payload.interface';
 import { ApiTags } from '@nestjs/swagger';
 import { FamiliesService } from './families.service';
 import { CreateFamilyChildDto, CreateFamilyDto, UpdateFamilyChildDto, UpdateFamilyDto } from './dto/families.dto';
@@ -12,7 +15,24 @@ import { Roles } from '../../common/decorators/roles.decorator';
 @Roles('ADMIN', 'SUPER_ADMIN')
 @Controller('families')
 export class FamiliesController {
-  constructor(private readonly familiesService: FamiliesService) {}
+  constructor(
+    private readonly familiesService: FamiliesService,
+    private readonly registration: FamilyRegistrationService,
+  ) {}
+
+  // Protocol team on Sunday: look up a family's welcome-gift code and mark
+  // the gift as handed over (one per household). Workers can do this too.
+  @Roles('ADMIN', 'SUPER_ADMIN', 'WORKER')
+  @Get('gift/:code')
+  async findByGiftCode(@Param('code') code: string) {
+    return this.registration.findByGiftCode(code);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN', 'WORKER')
+  @Post(':id/gift-collected')
+  async markGiftCollected(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.registration.markGiftCollected(id, person.sub);
+  }
 
   @Get()
   async list(@Query('page') page?: string, @Query('limit') limit?: string) {

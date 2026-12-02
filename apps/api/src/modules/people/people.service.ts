@@ -1,13 +1,24 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PersonStatus, LifecycleStage, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImNewDto } from './dto/im-new.dto';
+import { FamilyRegistrationService } from '../families/family-registration.service';
+import { householdMatchKey } from '../families/family-match';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
+
+export interface PublicRegistrationResult {
+  firstName: string;
+  status: 'REGISTERED' | 'UPDATED' | 'ALREADY_REGISTERED';
+  giftCode?: string;
+  giftAlreadyCollected?: boolean;
+  childrenAdded?: string[];
+  childrenAlreadyRegistered?: string[];
+}
 
 @Injectable()
 export class PeopleService {
@@ -15,6 +26,7 @@ export class PeopleService {
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
     private readonly notifications: NotificationsService,
+    private readonly familyRegistration: FamilyRegistrationService,
   ) {}
 
   private async generateReferralCode(): Promise<string> {
@@ -29,14 +41,42 @@ export class PeopleService {
     throw new Error('Could not generate a unique referral code — this should never happen');
   }
 
-  // The two-entry-form journey (spec §4.2): online visitors and in-church
-  // QR scans hit the same endpoint with a different field mix. Resubmitting
-  // the same email just returns the existing visitor record rather than
-  // erroring or duplicating — the stricter "who is this" dedup admin.create()
-  // needs (§11.3) is a separate concern for Phase 11.
-  async createVisitor(dto: ImNewDto) {
-    const existing = await this.prisma.person.findUnique({ where: { email: dto.email } });
-    if (existing) return existing;
+  // The two-entry-form journey (spec §4.2), now the smart family form.
+  //
+  // Returns only what the person filling in the form needs to see — never
+  // the stored record (an earlier version returned the whole Person row,
+  // which exposed private details to anyone who typed a member's email).
+  async createVisitor(dto: ImNewDto): Promise<PublicRegistrationResult> {
+    const children = dto.children ?? [];
+    if (children.length && !dto.guardianConfirmed) {
+      throw new BadRequestException('Please confirm you are the parent or guardian of the children you are adding.');
+    }
+
+    const existing = await this.prisma.person.findUnique({
+      where: { email: dto.email },
+      include: { family: true },
+    });
+
+    if (existing) {
+      // Returning person. Only act on their household when the address they
+      // gave matches it — an email address alone is not proof of identity.
+      const key =
+        dto.addressLine1 && dto.postcode ? householdMatchKey(existing.lastName, dto.postcode, dto.addressLine1) : null;
+      const verified = !!key && existing.family?.matchKey === key;
+      if (!verified) {
+        return { firstName: dto.firstName, status: 'ALREADY_REGISTERED' };
+      }
+      const { added, existing: already } = await this.familyRegistration.addChildren(existing.family!.id, children);
+      const gift = await this.familyRegistration.ensureGiftCode(existing.family!.id);
+      return {
+        firstName: existing.firstName,
+        status: 'UPDATED',
+        giftCode: gift.giftCode,
+        giftAlreadyCollected: gift.collected,
+        childrenAdded: added,
+        childrenAlreadyRegistered: already,
+      };
+    }
 
     const parishId = await this.parishes.getActiveParishId();
     const referralCode = await this.generateReferralCode();
@@ -47,14 +87,20 @@ export class PeopleService {
       referredByPersonId = referrer?.id;
     }
 
+    const addressLine1 = dto.addressLine1?.trim() || undefined;
+    const postcode = dto.postcode?.trim().toUpperCase() || undefined;
+
     const visitor = await this.prisma.person.create({
       data: {
         parishId,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
+        firstName: dto.firstName.trim(),
+        lastName: dto.lastName.trim(),
         email: dto.email,
         phone: dto.phone,
         gender: dto.gender,
+        addressLine1,
+        postcode,
+        address: addressLine1 && postcode ? `${addressLine1}, ${postcode}` : undefined,
         status: PersonStatus.VISITOR,
         lifecycleStage: LifecycleStage.VISITOR,
         referralCode,
@@ -67,11 +113,21 @@ export class PeopleService {
       },
     });
 
-    // Fire-and-forget: the visitor gets their confirmation straight away and
-    // a slow or failed email never blocks the form (MailService never throws).
-    void this.notifications.sendVisitorWelcome(visitor);
+    const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1, postcode });
+    const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
+    const gift = await this.familyRegistration.ensureGiftCode(familyId);
 
-    return visitor;
+    // Fire-and-forget: a slow or failed email never blocks the form.
+    void this.notifications.sendFamilyWelcome(visitor, gift.giftCode, gift.collected);
+
+    return {
+      firstName: visitor.firstName,
+      status: 'REGISTERED',
+      giftCode: gift.giftCode,
+      giftAlreadyCollected: gift.collected,
+      childrenAdded: added,
+      childrenAlreadyRegistered: already,
+    };
   }
 
   // Member-form completion (spec §4.3) — the step that actually promotes a

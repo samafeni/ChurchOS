@@ -14,8 +14,8 @@ export default function ImNewPage({ searchParams }: { searchParams: { visit?: st
     <main className="bg-ivory">
       <PageHero
         eyebrow={isInChurch ? 'WELCOME' : "I'M NEW HERE"}
-        title={isInChurch ? <>Glad you&apos;re <Accent>here today.</Accent></> : <>We&apos;d love to <Accent>meet you.</Accent></>}
-        lede={isInChurch ? "Just a few details and we'll be in touch." : "Tell us a little about yourself and we'll make your first Sunday easy."}
+        title={isInChurch ? <>Glad you&apos;re <Accent>here today.</Accent></> : <>We&apos;d love to <Accent>meet your family.</Accent></>}
+        lede={isInChurch ? 'Register your family in two minutes and collect your welcome gift today.' : "Register your family in two minutes. We'll make your first Sunday easy, and there's a welcome gift waiting for you."}
         image={{ src: '/images/hero-lake.jpg', alt: 'The church family at a summer picnic in the Lake District', position: 'center 62%' }}
       />
       <FormLayout aside={<VisitAside />}>

@@ -10,6 +10,7 @@ const SECTIONS = [
   { href: '/admin', label: 'Dashboard' },
   { href: '/admin/people', label: 'People' },
   { href: '/admin/families', label: 'Families' },
+  { href: '/admin/gifts', label: 'Gift check' },
   { href: '/admin/teams', label: 'Teams' },
   { href: '/admin/training', label: 'Training' },
   { href: '/admin/events', label: 'Events' },

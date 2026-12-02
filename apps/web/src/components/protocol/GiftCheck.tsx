@@ -1,0 +1,109 @@
+'use client';
+
+import { FormEvent, useState } from 'react';
+import { Gift, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Card, CardBody, Input, Button } from '@/components/ui';
+import { usePortalApi } from '@/hooks/usePortalApi';
+import { ApiError } from '@/services/api-client';
+import { formatDate } from '@/lib/format';
+
+interface GiftLookup {
+  id: string;
+  householdName: string;
+  giftCode: string;
+  giftCollectedAt: string | null;
+  adults: string[];
+  children: string[];
+}
+
+// Protocol team on Sunday: type the family's code, check who they are,
+// hand over the gift and mark it collected (one per household).
+export function GiftCheck() {
+  const { portalFetch } = usePortalApi();
+  const [family, setFamily] = useState<GiftLookup | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function lookUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = String(new FormData(event.currentTarget).get('code') ?? '').trim();
+    if (!code) return;
+    setBusy(true);
+    setMessage(null);
+    setFamily(null);
+    try {
+      setFamily(await portalFetch<GiftLookup>(`/families/gift/${encodeURIComponent(code)}`));
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      setMessage({
+        tone: 'warn',
+        text: status === 404 ? 'No family found with that code. Check the letters and try again.' : status === 403 ? 'Only workers and admins can check gift codes.' : 'Something went wrong. Please try again.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function markCollected() {
+    if (!family) return;
+    setBusy(true);
+    try {
+      const res = await portalFetch<{ giftCollectedAt: string; alreadyCollected: boolean }>(`/families/${family.id}/gift-collected`, { method: 'POST' });
+      setFamily({ ...family, giftCollectedAt: res.giftCollectedAt });
+      setMessage(res.alreadyCollected ? { tone: 'warn', text: 'This gift had already been collected.' } : { tone: 'ok', text: 'Gift marked as collected. Thank you!' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-10">
+      <div>
+        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">PROTOCOL TEAM</p>
+        <h1 className="mt-2 font-display text-[36px] font-semibold uppercase leading-tight text-midnight">Welcome gift check</h1>
+        <p className="mt-2 text-[17px] text-[#3E4456]">Type the code the family shows you, check their names, then hand over the gift. One gift per household.</p>
+      </div>
+
+      <Card>
+        <CardBody>
+          <form onSubmit={lookUp} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <Input name="code" label="Gift code" placeholder="CPC-ABC-123" autoComplete="off" autoCapitalize="characters" className="text-[20px] tracking-[0.08em]" />
+            </div>
+            <Button type="submit" size="lg" disabled={busy}>Look up</Button>
+          </form>
+        </CardBody>
+      </Card>
+
+      {message && (
+        <p className={`flex gap-2 rounded-xl px-4 py-3 text-[17px] ${message.tone === 'ok' ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'}`}>
+          {message.tone === 'ok' ? <CheckCircle2 className="mt-0.5 h-5 w-5" /> : <AlertTriangle className="mt-0.5 h-5 w-5" />}
+          {message.text}
+        </p>
+      )}
+
+      {family && (
+        <Card>
+          <CardBody className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brass/15 text-brass-dark"><Gift className="h-6 w-6" /></span>
+              <div>
+                <p className="font-display text-[24px] font-semibold uppercase leading-tight text-midnight">{family.householdName}</p>
+                <p className="font-display text-[17px] tracking-[0.08em] text-brass-dark">{family.giftCode}</p>
+              </div>
+            </div>
+            <div className="text-[17px] text-midnight">
+              <p><span className="font-semibold">Adults:</span> {family.adults.join(', ') || '—'}</p>
+              <p className="mt-1"><span className="font-semibold">Children:</span> {family.children.join(', ') || 'none added'}</p>
+            </div>
+            {family.giftCollectedAt ? (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-[17px] text-amber-900">Already collected on {formatDate(family.giftCollectedAt)}.</p>
+            ) : (
+              <Button size="lg" onClick={markCollected} disabled={busy}>Mark gift as collected</Button>
+            )}
+          </CardBody>
+        </Card>
+      )}
+    </div>
+  );
+}
