@@ -36,7 +36,7 @@ export default function HomePage() {
   return (
     <main className="bg-ivory text-[#1B2033]">
       {/* Hero — headline over the wall, congregation in worship below */}
-      <section className="relative isolate flex flex-col bg-midnight-ink text-ivory md:h-[900px]">
+      <section className="relative isolate flex flex-col bg-midnight-ink text-ivory md:h-[940px]">
         <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-8 pt-36 text-center md:max-w-6xl md:pb-0 md:pt-36">
           <p className="inline-flex items-center gap-2.5 rounded-full border border-ivory/20 bg-ivory/[0.06] px-3.5 py-1.5 text-[14px] font-semibold tracking-[0.18em] text-ivory/90 backdrop-blur md:text-[14px]">
             <span className="relative flex h-2 w-2">
@@ -61,16 +61,17 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-16 md:h-auto">
+        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[150px] md:h-auto">
           <Image
             src="/images/hero-worship.jpg"
             alt="Members of all ages and backgrounds worshipping together at Botcherby Community Centre"
             fill
             priority
+            quality={90}
             sizes="100vw"
-            className="object-cover object-[62%_center] md:object-[center_12%]"
+            className="object-cover object-[58%_center] md:object-[center_top]"
           />
-          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,#09132E_10%,rgba(9,19,46,.88)_28%,rgba(9,19,46,.35)_42%,rgba(9,19,46,0)_52%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
+          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,.85)_14%,rgba(9,19,46,.35)_30%,rgba(9,19,46,0)_42%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
         </div>
 
         <div className="relative z-10 mx-auto mt-auto w-full max-w-7xl px-5 pb-6 md:px-8 md:pb-8">
