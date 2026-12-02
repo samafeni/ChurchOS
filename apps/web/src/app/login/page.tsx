@@ -13,6 +13,18 @@ const STAFF_ROLES = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMI
 
 type Path = 'choose' | 'new' | 'attending';
 
+// Say what actually went wrong, so a member (or whoever is helping them)
+// knows whether to retype, wait, or report a fault.
+function loginErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'Incorrect email or password.';
+    if (err.status === 429) return 'Too many attempts. Please wait a minute and try again.';
+    if (err.status >= 500) return `Our server had a problem signing you in (error ${err.status}). Please try again shortly.`;
+    return `Sign-in failed (error ${err.status}). Please try again.`;
+  }
+  return 'We could not reach the server. Check your connection and try again.';
+}
+
 function SignIn() {
   const { login, verifyTwoFactor } = useAuth();
   const router = useRouter();
@@ -41,7 +53,7 @@ function SignIn() {
       if (result.requires2FA && result.loginToken) setPendingLoginToken(result.loginToken);
       else goOn(result.roles ?? []);
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? 'Incorrect email or password.' : 'Something went wrong. Please try again.');
+      setError(loginErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
