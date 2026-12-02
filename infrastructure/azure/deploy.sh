@@ -14,6 +14,7 @@ RESOURCE_GROUP="${RESOURCE_GROUP:-rg-churchos-prod}"
 LOCATION="${LOCATION:-uksouth}"
 MAIL_APP_ID="${MAIL_APP_ID:-58f60c61-3105-4df7-a0db-4aa0825d1c88}"
 FRONTEND_URL="${FRONTEND_URL:-}"
+DB_ZONE="${DB_ZONE:-1}"
 PLACEHOLDER_IMAGE="mcr.microsoft.com/k8se/quickstart:latest"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
@@ -74,7 +75,8 @@ cat > "$PARAMS" <<JSON
     "graphClientSecret":   { "value": "$GRAPH_SECRET" },
     "apiImage":            { "value": "$API_IMAGE" },
     "webImage":            { "value": "$WEB_IMAGE" },
-    "frontendUrl":         { "value": "$FRONTEND_URL" }
+    "frontendUrl":         { "value": "$FRONTEND_URL" },
+    "dbZone":              { "value": "$DB_ZONE" }
   }
 }
 JSON

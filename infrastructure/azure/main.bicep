@@ -49,6 +49,10 @@ param pastoralAlertEmail string = 'pastor@rccgcarlisle.org'
 @description('Entra app registration (client) ID of "ChurchOS Mail".')
 param graphClientId string = '58f60c61-3105-4df7-a0db-4aa0825d1c88'
 
+@description('Availability zone for the database. Pinned because letting Azure choose can fail with SkuNotAvailable when a zone has no capacity.')
+@allowed([ '1', '2', '3' ])
+param dbZone string = '1'
+
 param whatsappCommunityLink string = 'https://chat.whatsapp.com/EvqeSAnlJ6mCsoXNFLmHEj'
 
 var suffix = uniqueString(resourceGroup().id)
@@ -125,6 +129,7 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   sku: { name: 'Standard_B1ms', tier: 'Burstable' }
   properties: {
     version: '16'
+    availabilityZone: dbZone
     administratorLogin: 'churchosadmin'
     administratorLoginPassword: dbAdminPassword
     storage: { storageSizeGB: 32, autoGrow: 'Enabled' }
