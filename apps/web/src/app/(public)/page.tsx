@@ -181,6 +181,22 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Clean Carlisle */}
+      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
+        <Link href="/clean-carlisle" className="group relative isolate flex min-h-[460px] flex-col justify-end overflow-hidden rounded-[32px] p-7 text-ivory md:min-h-[560px] md:p-14">
+          <Image src="/images/clean-group.jpg" alt="Clean Carlisle volunteers of all ages gathered before a community clean-up" fill sizes="(min-width: 1280px) 1216px, 100vw" className="-z-20 object-cover object-[center_30%] transition duration-700 group-hover:scale-[1.02]" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(9,19,46,.96)_0%,rgba(9,19,46,.82)_38%,rgba(9,19,46,.25)_68%,rgba(9,19,46,0)_85%)]" />
+          <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">SERVING OUR CITY</p>
+          <p className="mt-3 max-w-2xl font-display text-[34px] font-light leading-[1.08] md:text-[52px]">
+            Clean Carlisle. <span className="italic text-brass-light">Love your streets.</span>
+          </p>
+          <p className="mt-4 max-w-xl text-ivory/80">Join our community clean-ups. Neighbours, families and friends all welcome.</p>
+          <span className="mt-7 inline-flex items-center gap-2 self-start rounded-full bg-brass px-6 py-3.5 text-[15px] font-semibold text-midnight">
+            Volunteer with us <ArrowRight className="h-4 w-4" />
+          </span>
+        </Link>
+      </section>
+
       {/* Next steps */}
       <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-32">
         <p className={`${eyebrow} text-forest`}>YOUR NEXT STEP</p>

@@ -8,6 +8,7 @@ const EXPLORE = [
   { href: '/watch', label: 'Watch' },
   { href: '/events', label: 'Events' },
   { href: '/training', label: 'Training' },
+  { href: '/clean-carlisle', label: 'Clean Carlisle' },
   { href: '/give', label: 'Give' },
 ];
 
