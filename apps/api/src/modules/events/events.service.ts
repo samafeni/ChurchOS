@@ -17,6 +17,7 @@ export class EventsService {
   // by the homepage's "Upcoming Events: next 3 — auto-pulled" section (§6.2)
   // and the public Events page (Phase 9).
   async findUpcomingPublic(limit = 3, type?: EventType) {
+    await this.rollWeeklyEventsForward();
     return this.prisma.event.findMany({
       where: {
         publishState: { not: EventPublishState.DRAFT },
@@ -28,7 +29,29 @@ export class EventsService {
     });
   }
 
+  // Weekly recurring services (Sunday services, Wednesday midweek) are
+  // stored as a single row. Once an occurrence has ended, move it on by
+  // whole weeks to the next one, keeping the same UK wall-clock time across
+  // the GMT/BST changes. Cheap and idempotent, so it runs on public reads.
+  async rollWeeklyEventsForward(now = new Date()) {
+    const past = await this.prisma.event.findMany({
+      where: { isRecurring: true, recurrenceRule: { startsWith: 'FREQ=WEEKLY' }, endsAt: { lt: now }, cancelledAt: null },
+    });
+    for (const event of past) {
+      const week = 7 * 24 * 60 * 60 * 1000;
+      const weeks = Math.ceil((now.getTime() - event.endsAt.getTime()) / week);
+      const duration = event.endsAt.getTime() - event.startsAt.getTime();
+      const naive = new Date(event.startsAt.getTime() + weeks * week);
+      const startsAt = new Date(naive.getTime() + (londonOffsetMs(event.startsAt) - londonOffsetMs(naive)));
+      await this.prisma.event.update({
+        where: { id: event.id },
+        data: { startsAt, endsAt: new Date(startsAt.getTime() + duration) },
+      });
+    }
+  }
+
   async findById(id: string, allowDraft = false) {
+    await this.rollWeeklyEventsForward();
     const event = await this.prisma.event.findUnique({ where: { id } });
     if (!event || (!allowDraft && event.publishState === EventPublishState.DRAFT)) {
       throw new NotFoundException('Event not found');
@@ -171,4 +194,13 @@ export class EventsService {
   async findRsvps(eventId: string) {
     return this.prisma.eventRsvp.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } });
   }
+}
+
+// Offset of UK local time from UTC at the given instant (0 in GMT, 1h in BST).
+function londonOffsetMs(at: Date): number {
+  const part = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', timeZoneName: 'shortOffset' })
+    .formatToParts(at)
+    .find((p) => p.type === 'timeZoneName')?.value;
+  const match = part?.match(/GMT([+-]\d+)?/);
+  return match?.[1] ? Number(match[1]) * 60 * 60 * 1000 : 0;
 }

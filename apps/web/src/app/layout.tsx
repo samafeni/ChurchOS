@@ -23,7 +23,7 @@ const sansFont = Public_Sans({
 
 export const metadata: Metadata = {
   title: 'RCCG Carlisle Prayer Chapel',
-  description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays 11:30am at Botcherby Community Centre.',
+  description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays at Botcherby Community Centre: Solemn Service 10am, Celebration Service 11am.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

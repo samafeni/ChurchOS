@@ -7,11 +7,17 @@ const eyebrow = 'text-xs font-semibold tracking-[0.28em]';
 const h2 = 'mt-4 font-display text-[38px] font-light leading-[1.05] tracking-[-0.015em] text-midnight md:text-[54px]';
 const textLink = 'inline-block border-b border-brass pb-0.5 font-medium no-underline';
 
-const SUNDAY = [
-  { label: "Workers' Meeting", time: '10:30' },
-  { label: 'Sunday School', time: '11:00' },
-  { label: 'Main Service', time: '11:30 – 1:00', main: true },
-  { label: 'Intercessory Prayers', time: '21:00' },
+const SERVICES = [
+  {
+    name: 'Solemn Service',
+    time: '10:00 – 11:00am',
+    body: 'A quiet, reverent hour of worship, hymns and the Word, for anyone who loves calm, reflective worship. Coffee and fellowship follow.',
+  },
+  {
+    name: 'Celebration Service',
+    time: '11:00am – 1:00pm',
+    body: 'Joyful, vibrant praise, prayer and preaching for the whole family. Opens with Sunday School from 11:00 to 11:30.',
+  },
 ];
 
 const WEEK = [
@@ -67,7 +73,7 @@ export default function HomePage() {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-6 md:px-8 md:pb-8">
           <div className="grid overflow-hidden rounded-2xl border border-ivory/15 bg-midnight-ink/40 backdrop-blur-md md:grid-cols-[1fr_1.4fr_1fr]">
             {[
-              ['THIS SUNDAY', 'Main Service · 11:30am'],
+              ['SUNDAYS', 'Solemn 10am · Celebration 11am'],
               ['WHERE', 'Botcherby Community Centre, CA1 2UE'],
               ['MIDWEEK', 'Bible Study · Wed 7pm, online'],
             ].map(([k, v], i) => (
@@ -133,7 +139,7 @@ export default function HomePage() {
               <span className="italic text-brass-light">together.</span>
             </h2>
             <p className="mt-6 max-w-[340px] text-ivory/70">
-              Children&apos;s church runs alongside the Main Service, so the whole family can worship together.
+              Two Sunday services, two styles of worship, one church family. Come to whichever suits you, or stay for both.
             </p>
             <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className={`${textLink} mt-8 text-ivory`}>
               Get directions
@@ -142,10 +148,13 @@ export default function HomePage() {
           <div className="flex min-w-0 flex-[2_1_560px] flex-wrap gap-14">
             <div className="min-w-0 flex-[1_1_300px]">
               <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-ivory/55">SUNDAY</p>
-              {SUNDAY.map((r) => (
-                <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-ivory/15 py-[18px]">
-                  <span className={r.main ? 'font-display text-[26px] text-brass-light' : ''}>{r.label}</span>
-                  <span className={`tabular-nums ${r.main ? 'text-brass-light' : 'text-ivory/65'}`}>{r.time}</span>
+              {SERVICES.map((r) => (
+                <div key={r.name} className="border-b border-ivory/15 py-6">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="font-display text-[26px] text-brass-light">{r.name}</span>
+                    <span className="shrink-0 tabular-nums text-ivory/80">{r.time}</span>
+                  </div>
+                  <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ivory/65">{r.body}</p>
                 </div>
               ))}
             </div>

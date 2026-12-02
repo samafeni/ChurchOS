@@ -25,8 +25,9 @@ async function main() {
       tagline: '...a church for all people',
       address: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
       serviceTimesJson: {
+        solemnService: { start: '10:00', end: '11:00' },
         sundaySchool: { start: '11:00', end: '11:30' },
-        sundayWorship: { start: '11:30', end: '13:00' },
+        celebrationService: { start: '11:00', end: '13:00' },
         wednesdayMidweek: { start: '19:00', end: '20:00', format: 'ONLINE' },
       },
       brandColorsJson: {
@@ -102,7 +103,7 @@ async function main() {
   const now = new Date();
   const nextSunday = new Date(now);
   nextSunday.setDate(now.getDate() + ((7 - now.getDay()) % 7 || 7));
-  nextSunday.setHours(11, 30, 0, 0);
+  nextSunday.setHours(11, 0, 0, 0);
 
   await prisma.event.upsert({
     where: { id: 'recurring-sunday-worship' },
@@ -110,11 +111,32 @@ async function main() {
     create: {
       id: 'recurring-sunday-worship',
       parishId: parish.id,
-      title: 'Sunday Worship',
+      title: 'Celebration Service',
+      description: 'Joyful, vibrant praise, prayer and preaching for the whole family. Sunday School runs from 11:00 to 11:30.',
       type: EventType.SUNDAY,
       format: EventFormat.HYBRID,
       startsAt: nextSunday,
-      endsAt: new Date(nextSunday.getTime() + 90 * 60 * 1000),
+      endsAt: new Date(nextSunday.getTime() + 120 * 60 * 1000),
+      venue: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
+      isRecurring: true,
+      recurrenceRule: 'FREQ=WEEKLY;BYDAY=SU',
+      publishState: EventPublishState.SCHEDULED,
+    },
+  });
+
+  const solemnStart = new Date(nextSunday.getTime() - 60 * 60 * 1000);
+  await prisma.event.upsert({
+    where: { id: 'recurring-sunday-solemn' },
+    update: {},
+    create: {
+      id: 'recurring-sunday-solemn',
+      parishId: parish.id,
+      title: 'Solemn Service',
+      description: 'A quiet, reverent hour of worship, hymns and the Word, followed by coffee and fellowship.',
+      type: EventType.SUNDAY,
+      format: EventFormat.IN_PERSON,
+      startsAt: solemnStart,
+      endsAt: nextSunday,
       venue: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
       isRecurring: true,
       recurrenceRule: 'FREQ=WEEKLY;BYDAY=SU',

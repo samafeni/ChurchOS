@@ -17,8 +17,9 @@ export const churchProfile = {
   socialHandle: '@rccgcarlisle',
   socialPlatforms: ['YouTube', 'Facebook', 'Instagram', 'TikTok'],
   serviceTimes: [
+    { label: 'Solemn Service', time: '10:00am – 11:00am' },
+    { label: 'Celebration Service', time: '11:00am – 1:00pm' },
     { label: 'Sunday School', time: '11:00am – 11:30am' },
-    { label: 'Sunday Worship', time: '11:30am – 1:00pm' },
     { label: 'Wednesday Midweek (Online, Teams)', time: '7:00pm – 8:00pm' },
   ],
   directionsUrl: 'https://www.google.com/maps/search/?api=1&query=Botcherby+Community+Centre+Victoria+Road+Carlisle+CA1+2UE',

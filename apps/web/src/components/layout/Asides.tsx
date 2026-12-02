@@ -29,9 +29,9 @@ export function VisitAside() {
       <AsideList
         title="Your first Sunday"
         items={[
-          ['When', 'Sundays, Main Service 11:30am to 1:00pm. Sunday School from 11:00am.'],
+          ['When', 'Sundays. Solemn Service 10:00 to 11:00am, a quiet, reverent hour. Celebration Service 11:00am to 1:00pm, joyful and vibrant, opening with Sunday School.'],
           ['Where', 'Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE.'],
-          ['Children', "Children's church runs alongside the Main Service."],
+          ['Coffee', 'Coffee and fellowship from 10:45am, between the two services.'],
         ]}
       />
       <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="self-start border-b border-brass pb-0.5 font-medium text-midnight">

@@ -19,7 +19,7 @@ export default async function WatchPage() {
       <PageHero
         eyebrow="WATCH"
         title={<>Worship with us, <Accent>wherever you are.</Accent></>}
-        lede="Join us live on Sundays at 11:30am, or catch up on the sermon archive."
+        lede="Join us on Sundays, or catch up on the sermon archive."
       >
         <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
           Subscribe on YouTube
@@ -45,7 +45,7 @@ export default async function WatchPage() {
               <EmptyState
                 icon={<PlayCircle className="h-8 w-8 text-brass-dark" />}
                 title="We're not live right now"
-                description="Join us Sundays at 11:30am — or watch the latest sermon below in the meantime."
+                description="Join us on Sunday: Solemn Service at 10am, Celebration Service at 11am."
               />
             )}
           </div>
