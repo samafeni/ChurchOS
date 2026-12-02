@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# One-time: lets GitHub Actions deploy to Azure WITHOUT any stored password.
+# GitHub proves its identity to Entra ID with a short-lived token (OIDC
+# federation), and only for the main branch of samafeni/ChurchOS.
+#
+# Run in Azure Cloud Shell (Bash) after deploy.sh:
+#   bash infrastructure/azure/setup-github.sh
+set -euo pipefail
+
+SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
+RESOURCE_GROUP="${RESOURCE_GROUP:-rg-churchos-prod}"
+GITHUB_REPO="${GITHUB_REPO:-samafeni/ChurchOS}"
+APP_NAME="ChurchOS GitHub Deploy"
+
+az account set --subscription "$SUBSCRIPTION_ID"
+TENANT_ID="$(az account show --query tenantId -o tsv)"
+RG_ID="$(az group show -n "$RESOURCE_GROUP" --query id -o tsv)"
+REGISTRY="$(az acr list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv)"
+REGISTRY_ID="$(az acr show -n "$REGISTRY" --query id -o tsv)"
+
+APP_ID="$(az ad app list --display-name "$APP_NAME" --query "[0].appId" -o tsv)"
+if [[ -z "$APP_ID" ]]; then
+  echo "==> Creating app registration '$APP_NAME'"
+  APP_ID="$(az ad app create --display-name "$APP_NAME" --query appId -o tsv)"
+fi
+SP_ID="$(az ad sp show --id "$APP_ID" --query id -o tsv 2>/dev/null || az ad sp create --id "$APP_ID" --query id -o tsv)"
+
+if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='github-main']" -o tsv | grep -q .; then
+  echo "==> Trusting GitHub Actions on $GITHUB_REPO (main branch only)"
+  az ad app federated-credential create --id "$APP_ID" --parameters "{
+    \"name\": \"github-main\",
+    \"issuer\": \"https://token.actions.githubusercontent.com\",
+    \"subject\": \"repo:${GITHUB_REPO}:ref:refs/heads/main\",
+    \"audiences\": [\"api://AzureADTokenExchange\"]
+  }" --output none
+fi
+
+echo "==> Granting least-privilege access (push images + update ChurchOS apps only)"
+az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \
+  --role AcrPush --scope "$REGISTRY_ID" --output none 2>/dev/null || true
+az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \
+  --role "Contributor" --scope "$RG_ID" --output none 2>/dev/null || true
+
+API_URL="$(az containerapp show -g "$RESOURCE_GROUP" -n ca-churchos-api --query properties.configuration.ingress.fqdn -o tsv)"
+
+cat <<EOF
+
+==> Done. Add these as GitHub repository VARIABLES (Settings → Secrets and
+    variables → Actions → Variables tab). None of them are secrets.
+
+  AZURE_CLIENT_ID        $APP_ID
+  AZURE_TENANT_ID        $TENANT_ID
+  AZURE_SUBSCRIPTION_ID  $SUBSCRIPTION_ID
+  AZURE_RESOURCE_GROUP   $RESOURCE_GROUP
+  AZURE_REGISTRY         $REGISTRY
+  PUBLIC_API_URL         https://$API_URL/api
+EOF

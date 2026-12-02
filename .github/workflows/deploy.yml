@@ -1,0 +1,111 @@
+# Test, build and deploy ChurchOS to Azure Container Apps.
+#
+# - Every push / pull request: type-check + unit tests.
+# - Push to main (or manual run): build images, run database migrations,
+#   then roll out the API and website. Nothing deploys if tests fail or a
+#   migration fails.
+#
+# Azure access uses OIDC federation (see infrastructure/azure/setup-github.sh):
+# no Azure passwords or keys are stored in GitHub.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate --workspace=apps/api
+      - name: Type-check API
+        run: npx tsc --noEmit -p apps/api/tsconfig.build.json
+      - name: Type-check website
+        run: npx tsc --noEmit -p apps/web/tsconfig.json
+      - name: Unit tests
+        run: npm test --workspace=apps/api
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      REGISTRY: ${{ vars.AZURE_REGISTRY }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push images
+        run: |
+          az acr login --name "$REGISTRY"
+          LOGIN_SERVER="$REGISTRY.azurecr.io"
+          docker build -f apps/api/Dockerfile -t "$LOGIN_SERVER/churchos-api:$TAG" .
+          docker build -f apps/web/Dockerfile \
+            --build-arg NEXT_PUBLIC_API_URL="${{ vars.PUBLIC_API_URL }}" \
+            --build-arg NEXT_PUBLIC_BUNNY_LIBRARY_ID=707055 \
+            -t "$LOGIN_SERVER/churchos-web:$TAG" .
+          docker push "$LOGIN_SERVER/churchos-api:$TAG"
+          docker push "$LOGIN_SERVER/churchos-web:$TAG"
+          echo "API_IMAGE=$LOGIN_SERVER/churchos-api:$TAG" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$LOGIN_SERVER/churchos-web:$TAG" >> "$GITHUB_ENV"
+
+      - name: Run database migrations
+        run: |
+          az extension add --name containerapp --upgrade --yes --only-show-errors
+          az containerapp job update -g "$RG" -n job-churchos-migrate --image "$API_IMAGE" --output none
+          EXEC=$(az containerapp job start -g "$RG" -n job-churchos-migrate --query name -o tsv)
+          echo "Migration run: $EXEC"
+          for _ in $(seq 1 60); do
+            STATUS=$(az containerapp job execution show -g "$RG" -n job-churchos-migrate \
+              --job-execution-name "$EXEC" --query properties.status -o tsv)
+            echo "  status: $STATUS"
+            [ "$STATUS" = "Succeeded" ] && exit 0
+            [ "$STATUS" = "Failed" ] && { echo "Migration failed — nothing was deployed."; exit 1; }
+            sleep 10
+          done
+          echo "Migration timed out — nothing was deployed."; exit 1
+
+      - name: Deploy API
+        run: |
+          az containerapp update -g "$RG" -n ca-churchos-api --image "$API_IMAGE" --output none
+          az containerapp ingress update -g "$RG" -n ca-churchos-api --target-port 3003 --output none
+
+      - name: Deploy website
+        run: |
+          az containerapp update -g "$RG" -n ca-churchos-web --image "$WEB_IMAGE" --output none
+          az containerapp ingress update -g "$RG" -n ca-churchos-web --target-port 3002 --output none
+
+      - name: Smoke test
+        run: |
+          API_FQDN=$(az containerapp show -g "$RG" -n ca-churchos-api --query properties.configuration.ingress.fqdn -o tsv)
+          for _ in $(seq 1 18); do
+            if curl -fsS "https://$API_FQDN/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "API health check failed after deploy"; exit 1
