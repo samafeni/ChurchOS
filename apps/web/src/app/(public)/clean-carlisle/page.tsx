@@ -28,7 +28,7 @@ export default function CleanCarlislePage() {
         lede="Our church family heads out in hi-vis to clear litter from the streets, lanes and bus stops around us. It's our way of serving the city we love, and everyone is welcome to join in."
         image={{ src: '/images/clean-street.jpg', alt: 'Clean Carlisle volunteers walking down a residential street with litter bags', position: 'center 55%' }}
       >
-        <a href="#volunteer" className="inline-block rounded-full bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
+        <a href="#volunteer" className="btn-glow bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
           Volunteer with us
         </a>
       </PageHero>

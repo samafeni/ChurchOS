@@ -21,7 +21,7 @@ export default async function WatchPage() {
         title={<>Worship with us, <Accent>wherever you are.</Accent></>}
         lede="Join us on Sundays, or catch up on the sermon archive."
       >
-        <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+        <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
           Subscribe on YouTube
         </a>
       </PageHero>

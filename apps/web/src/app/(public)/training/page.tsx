@@ -30,7 +30,7 @@ export default function TrainingPage() {
           <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">START HERE</p>
           <p className="mt-4 font-display text-[34px] font-light md:text-[46px]">Foundation Class</p>
           <p className="mt-4 max-w-xl text-ivory/75">The starting point for every new member: the essentials of faith, and how we do life together as a church family.</p>
-          <Link href="/im-new" className="mt-8 inline-flex items-center gap-2 rounded-full bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
+          <Link href="/im-new" className="mt-8 btn-glow bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
             Start Foundation Class <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -57,8 +57,8 @@ export default function TrainingPage() {
         <div className="mt-14 flex flex-col items-start justify-between gap-5 rounded-3xl border border-ivory-line bg-white p-8 sm:flex-row sm:items-center">
           <p className="text-midnight">Already a member? Sign in to see your courses and progress.</p>
           <div className="flex gap-3">
-            <Link href="/login" className="rounded-full bg-midnight px-6 py-3 text-sm font-semibold text-ivory">Sign in</Link>
-            <Link href="/im-new" className="rounded-full border border-midnight/20 px-6 py-3 text-sm font-semibold text-midnight">New here? Join first</Link>
+            <Link href="/login" className="btn-square bg-midnight px-6 py-3 text-sm font-semibold text-ivory">Sign in</Link>
+            <Link href="/im-new" className="btn-square border border-midnight/20 px-6 py-3 text-sm font-semibold text-midnight">New here? Join first</Link>
           </div>
         </div>
       </section>

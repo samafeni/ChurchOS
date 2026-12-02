@@ -1,3 +1,38 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---- 2026 redesign: signature details ------------------------------- */
+@layer components {
+  /* Primary call to action: softly squared, with a warm brass glow. */
+  .btn-glow {
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition duration-300;
+    box-shadow: 0 0 0 1px rgba(232, 199, 122, 0.35), 0 10px 32px -6px rgba(200, 146, 42, 0.55);
+  }
+  .btn-glow:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 1px rgba(232, 199, 122, 0.6), 0 14px 44px -4px rgba(200, 146, 42, 0.7);
+  }
+  .btn-glow:focus-visible {
+    outline: 2px solid #e8c77a;
+    outline-offset: 3px;
+  }
+  /* Same shape on dark or green backgrounds where the button is ivory or navy. */
+  .btn-square {
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition duration-300;
+  }
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track {
+  animation: ticker 45s linear infinite;
+}
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}

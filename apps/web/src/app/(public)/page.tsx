@@ -25,6 +25,13 @@ const WEEK = [
   { label: 'Bible Study', time: '19:00', note: 'Wednesday, Microsoft Teams' },
 ];
 
+const STATS = [
+  ['2023', 'Planted in Carlisle'],
+  ['2', 'Sunday services'],
+  ['190+', 'Nations in the RCCG family'],
+  ['1', 'Church family'],
+];
+
 const STEPS = [
   { n: '01', title: "I'm new here", body: 'Tell us a little about you and we will make your first Sunday easy.', cta: 'Plan your visit', href: '/im-new' },
   { n: '02', title: 'Ask for prayer', body: 'Whatever you are facing, we are here to stand with you in prayer.', cta: 'Send a request', href: '/prayer-request' },
@@ -36,9 +43,15 @@ export default function HomePage() {
     <main className="bg-ivory text-[#1B2033]">
       {/* Hero — full-bleed church family photo; header floats over it */}
       <section className="relative flex flex-col bg-midnight-ink text-ivory md:min-h-[860px]">
-        <div className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-5 pb-8 pt-28 md:px-8 md:pb-16 md:pt-48">
+        <div className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-5 pb-8 pt-36 md:px-8 md:pb-16 md:pt-56">
           <div className="max-w-[620px]">
-            <p className={`${eyebrow} text-[11px] text-brass-light md:text-xs`}>EST. 2023 · CARLISLE, CUMBRIA</p>
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-ivory/20 bg-ivory/[0.06] px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-ivory/90 backdrop-blur md:text-xs">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-brass-light opacity-70 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-brass-light" />
+              </span>
+              SUNDAYS 10AM &amp; 11AM · CARLISLE
+            </p>
             <h1 className="mt-4 font-display text-[46px] font-light leading-[1.02] tracking-[-0.025em] md:mt-6 md:text-[92px] md:leading-[0.98]">
               A church for <span className="italic text-brass-light">all</span> people.
             </h1>
@@ -46,7 +59,7 @@ export default function HomePage() {
               A Spirit-filled family in the heart of Carlisle. Come as you are; you will be welcomed, prayed for, and never alone.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-7 md:mt-10">
-              <Link href="/im-new" className="rounded-full bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
+              <Link href="/im-new" className="btn-glow bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
                 Plan your visit
               </Link>
               <Link href="/watch" className="border-b border-ivory/50 pb-0.5 text-[15px] font-medium text-ivory">
@@ -86,8 +99,24 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* At a glance */}
+      <section className="mx-auto max-w-7xl px-5 pt-14 md:px-8 md:pt-20">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-ivory-line bg-white md:grid-cols-4">
+          {STATS.map(([n, label], i) => (
+            <div
+              key={label}
+              className={`px-6 py-7 md:px-8 md:py-9 ${i % 2 ? 'border-l border-ivory-line' : ''} ${i > 1 ? 'border-t border-ivory-line md:border-t-0' : ''} ${i === 2 ? 'md:border-l' : ''}`}
+            >
+              <dt className="sr-only">{label}</dt>
+              <dd className="font-display text-[40px] font-light leading-none text-midnight md:text-[52px]">{n}</dd>
+              <dd className="mt-3 text-[13px] font-medium tracking-[0.04em] text-[#5A5F6E]">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       {/* Welcome + worship photo */}
-      <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-12 px-5 py-20 md:gap-[72px] md:px-8 md:py-32">
+      <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-12 px-5 pb-20 pt-16 md:gap-[72px] md:px-8 md:pb-32 md:pt-24">
         <div className="min-w-0 flex-[1_1_440px]">
           <p className={`${eyebrow} text-forest`}>WELCOME HOME</p>
           <p className="mt-6 font-display text-[27px] font-light leading-[1.32] tracking-[-0.01em] text-midnight md:text-[40px] md:leading-[1.25]">
@@ -200,7 +229,7 @@ export default function HomePage() {
             Clean Carlisle. <span className="italic text-brass-light">Love your streets.</span>
           </p>
           <p className="mt-4 max-w-xl text-ivory/80">Join our community clean-ups. Neighbours, families and friends all welcome.</p>
-          <span className="mt-7 inline-flex items-center gap-2 self-start rounded-full bg-brass px-6 py-3.5 text-[15px] font-semibold text-midnight">
+          <span className="mt-7 inline-flex items-center gap-2 self-start btn-glow bg-brass px-6 py-3.5 text-[15px] font-semibold text-midnight">
             Volunteer with us <ArrowRight className="h-4 w-4" />
           </span>
         </Link>
@@ -243,10 +272,10 @@ export default function HomePage() {
             Every gift brings us closer to a permanent home and greater impact for God&apos;s Kingdom. Giving is handled securely by Stewardship, and UK taxpayers can add 25% with Gift Aid.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-4">
-            <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-ivory px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-white">
+            <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-white">
               Tithes &amp; offerings <ArrowUpRight className="h-4 w-4" />
             </a>
-            <a href={churchProfile.buildingFundUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-ivory/40 px-7 py-4 text-[15px] font-semibold text-ivory hover:bg-ivory/10">
+            <a href={churchProfile.buildingFundUrl} target="_blank" rel="noopener noreferrer" className="btn-square border border-ivory/40 px-7 py-4 text-[15px] font-semibold text-ivory hover:bg-ivory/10">
               Building Fund <ArrowUpRight className="h-4 w-4" />
             </a>
             <Link href="/gift-aid" className="ml-1 border-b border-ivory/40 pb-0.5 text-[15px] font-medium text-ivory">

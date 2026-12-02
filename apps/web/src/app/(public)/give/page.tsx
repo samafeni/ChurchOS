@@ -51,7 +51,7 @@ export default function GivePage() {
               <p className="mt-4 font-display text-[30px] font-light leading-tight md:text-[36px]">{w.title}</p>
               <p className="mt-4 max-w-md text-ivory/75">{w.body}</p>
             </div>
-            <span className="mt-10 inline-flex items-center gap-3 self-start rounded-full bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+            <span className="mt-10 btn-square gap-3 self-start bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
               {w.cta}
               <ArrowUpRight className="h-4 w-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </span>

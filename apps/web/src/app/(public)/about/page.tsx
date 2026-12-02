@@ -115,7 +115,7 @@ export default function AboutPage() {
           <p className="font-display text-[28px] font-light text-midnight md:text-[36px]">
             Come and see. <span className="italic text-brass-dark">You belong here.</span>
           </p>
-          <Link href="/im-new" className="rounded-full bg-midnight px-7 py-4 text-[15px] font-semibold text-ivory">
+          <Link href="/im-new" className="btn-square bg-midnight px-7 py-4 text-[15px] font-semibold text-ivory">
             Plan your visit
           </Link>
         </div>
