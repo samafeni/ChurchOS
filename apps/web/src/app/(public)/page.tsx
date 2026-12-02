@@ -18,10 +18,10 @@ const STATS = [
 
 // Time pills in the style of the church's printed flyers.
 const SCHEDULE = [
-  { day: 'Sunday', time: '10:00 – 11:00am', tone: 'bg-midnight-deep', name: 'Solemn Service', body: 'A quiet, reverent hour of worship, hymns and the Word. Coffee and fellowship follow.' },
-  { day: 'Sunday', time: '11:00am – 1:00pm', tone: 'bg-brass text-midnight', name: 'Celebration Service', body: 'Joyful, vibrant praise and preaching. Opens with Sunday School, 11:00 – 11:30.' },
+  { day: 'Sunday', time: '10:00 – 11:00am', tone: 'bg-midnight-deep', name: 'Solemn Service', body: 'A quiet, reverent gathering for worship and the Word. Coffee and fellowship follow.' },
+  { day: 'Sunday', time: '11:00am – 1:00pm', tone: 'bg-brass text-midnight', name: 'Celebration Service', body: 'Vibrant praise, prayer and preaching for the whole family. Opens with Sunday School, 11:00 – 11:30.' },
   { day: 'Mon – Fri', time: '6:00 – 6:30am', tone: 'bg-forest', name: 'Tongues & Declaration Call', body: 'Start the day in prayer together.' },
-  { day: 'Wednesday', time: '7:00 – 8:00pm', tone: 'bg-forest', name: 'Bible Study', body: 'Online on Microsoft Teams. All are welcome.' },
+  { day: 'Wednesday', time: '7:00 – 8:00pm', tone: 'bg-forest', name: 'Midweek Service', body: 'Online via Microsoft Teams. All are welcome to join.' },
 ];
 
 const STEPS = [
@@ -110,10 +110,13 @@ export default function HomePage() {
         <div>
           <p className={`${eyebrow} text-forest`}>WELCOME HOME</p>
           <h2 className={h2}>
-            Every age, every nation, <span className={`${accent} text-brass-dark`}>every story</span>
+            A home for every heart, <span className={`${accent} text-brass-dark`}>a place to belong</span>
           </h2>
-          <p className="mt-5 max-w-[500px] text-[17px] leading-relaxed text-[#3E4456]">
-            We are a family gathered around Jesus, devoted to prayer and rooted in Carlisle. Wherever you were born and whatever brought you here, there is a seat for you on Sunday.
+          <p className="mt-5 max-w-[520px] text-[17px] leading-relaxed text-[#3E4456]">
+            We are a vibrant, multicultural Christian community in the heart of Carlisle, committed to worship, prayer, and making a lasting difference in our city. Whether you are taking your first steps of faith or have walked with God for decades, you are welcome here.
+          </p>
+          <p className="mt-4 max-w-[520px] text-[17px] leading-relaxed text-[#3E4456]">
+            As part of the Redeemed Christian Church of God, one of the world&apos;s largest church families, we carry a simple, powerful conviction: <strong className="font-semibold text-midnight">every person matters to God.</strong>
           </p>
         </div>
         <figure className="relative aspect-[16/11] overflow-hidden rounded-2xl">
@@ -130,8 +133,9 @@ export default function HomePage() {
           <div className="px-6 pb-8 md:py-10 md:pr-12">
             <p className={`${eyebrow} text-forest`}>OUR PASTORS</p>
             <h2 className={h2}>Pastor Samuel &amp; Pastor Christabel Afeni</h2>
+            <p className="mt-4 font-accent text-[24px] italic leading-snug text-brass-dark">&ldquo;Come as you are. Leave transformed.&rdquo;</p>
             <div className="my-6 h-0.5 w-12 bg-brass" />
-            <p className="max-w-md text-[17px] leading-relaxed text-[#3E4456]">Founding pastors of RCCG Carlisle Prayer Chapel since June 2023, serving together in ministry for two decades.</p>
+            <p className="max-w-md text-[17px] leading-relaxed text-[#3E4456]">Our lead pastors have been in full-time ministry since 2009, serving across Africa and Europe. They pioneered this church from the ground up, with obedience, prayer and a willingness to go where God called.</p>
             <Link href="/about" className={`${textLink} mt-6 text-midnight`}>
               Read our story
             </Link>

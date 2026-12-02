@@ -23,31 +23,72 @@ export default function AboutPage() {
         eyebrow="OUR STORY"
         title={
           <>
-            A house of prayer <Accent>for all people.</Accent>
+            God chose Carlisle. <Accent>And a team answered the call.</Accent>
           </>
         }
-        lede="RCCG Carlisle Prayer Chapel was founded on 18th June 2023, a mustard seed planted in the heart of Cumbria."
+        lede="Different languages, different stories, one family, gathered in the heart of Cumbria since June 2023."
         image={{ src: '/images/worship.jpg', alt: 'Members worshipping together at Botcherby Community Centre', position: '60% center' }}
       />
 
-      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 md:px-8 md:py-14 lg:grid-cols-2 lg:gap-20">
-        <figure className="overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-50px_rgba(14,30,69,.45)] ring-1 ring-ivory-line">
-          <div className="relative aspect-[5/4]">
-            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-cover object-bottom" />
-          </div>
-        </figure>
-        <div>
-          <SectionTitle eyebrow="OUR PASTORS" title={<>Pastor Samuel &amp; <br />Pastor Christabel Afeni</>} />
-          <div className="my-8 h-px w-14 bg-brass" />
-          <p className="text-[17px] leading-relaxed text-[#3E4456]">
-            Two decades in ministry together, and the founding pastors of RCCG Carlisle Prayer Chapel. They are blessed with three children: Sampraise, Sampeace and Samprecious.
+      {/* Story — from the church's own About page */}
+      <section className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
+        <SectionTitle eyebrow="HOW IT BEGAN" title={<>Planted in <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">June 2023</span></>} />
+        <div className="flex flex-col gap-5 text-[17px] leading-relaxed text-[#3E4456]">
+          <p>
+            In June 2023, a team led by Pastor and Pastor Mrs Akinde of RCCG Kingdom Life Assembly, Doncaster came to Carlisle to plant a new church. RCCG Carlisle Prayer Chapel held its first service at Greystone Community Centre, and something began.
+          </p>
+          <p>
+            Today, we gather every Sunday at Botcherby Community Centre, Victoria Road, CA1 2UE. People come from across Carlisle and beyond. Different languages, different stories, one family.
+          </p>
+          <p className="font-display text-[24px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[28px]">
+            We exist to worship God, make disciples, and serve this city. We are still young. We are still growing. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">And we are just getting started.</span>
           </p>
         </div>
       </section>
 
-      {/* Vision & mission — wording as on the church's own banner. */}
+      {/* Lead pastors */}
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid items-center gap-8 overflow-hidden rounded-2xl border border-ivory-line bg-white lg:grid-cols-[1fr_1.1fr]">
+          <div className="relative aspect-[5/4] lg:aspect-auto lg:h-full lg:min-h-[420px]">
+            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-contain object-bottom" />
+          </div>
+          <div className="px-6 pb-8 lg:py-12 lg:pr-12">
+            <SectionTitle eyebrow="YOUR LEAD PASTORS" title={<>Pastor Samuel &amp; Pastor Christabel Afeni</>} />
+            <div className="my-6 h-0.5 w-12 bg-brass" />
+            <div className="flex flex-col gap-4 text-[17px] leading-relaxed text-[#3E4456]">
+              <p>
+                Pastor Samuel and Pastor Mrs Christabel Afeni have been in full-time ministry since 2009. They have served across Africa and Europe: in city churches, in rural missions, in rooms with thousands, in rooms with hundreds, and in rooms with a handful.
+              </p>
+              <p>They pioneered this church from the ground up, with obedience, prayer, and a willingness to go where God called.</p>
+              <p>They are also parents to three children who carry the vision in their very names: Sampraise, Sampeace and Samprecious.</p>
+            </div>
+            <p className="mt-6 font-accent text-[22px] italic text-brass-dark">&ldquo;Come as you are. Leave transformed.&rdquo;</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-midnight text-ivory">
+        <div className="mx-auto grid max-w-7xl items-end gap-10 px-5 py-14 md:grid-cols-2 md:gap-16 md:px-8 md:py-16">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.24em] text-brass-light">PART OF SOMETHING BIGGER</p>
+            <p className="mt-4 font-display text-[32px] font-semibold uppercase leading-[1.05] tracking-[0.01em] md:text-[42px]">
+              One family in <span className="font-accent font-normal normal-case italic tracking-normal text-brass-light">over 190 nations</span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[17px] leading-relaxed text-ivory/80">
+              RCCG Carlisle Prayer Chapel is part of the Redeemed Christian Church of God, a global movement under the leadership of the General Overseer, Pastor E.A. Adeboye. This is what drives everything we do.
+            </p>
+            <Link href="/what-we-believe" className="mt-6 inline-block border-b border-ivory/40 pb-0.5 font-semibold text-ivory">
+              What we believe
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Vision & mission — wording as on the church's own banner. */}
+      <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl bg-forest p-8 text-ivory md:p-12">
             <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">OUR VISION</p>
             <ol className="mt-8 flex flex-col">
@@ -79,27 +120,8 @@ export default function AboutPage() {
         </figure>
       </section>
 
-      <section className="bg-midnight text-ivory">
-        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-14 md:grid-cols-2 md:px-8 md:py-14 md:gap-20">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">OUR LOCAL VISION</p>
-            <p className="mt-6 font-display text-[28px] font-medium leading-[1.3] md:text-[38px]">
-              To fulfil the RCCG vision here in Carlisle: a house of prayer for all nations, raising leaders for <span className="font-accent italic font-normal normal-case tracking-normal text-brass-light">ministry and the marketplace.</span>
-            </p>
-          </div>
-          <div className="flex flex-col justify-end">
-            <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">THE RCCG NETWORK</p>
-            <p className="mt-6 text-[17px] leading-relaxed text-ivory/75">
-              The Redeemed Christian Church of God is a global family present in 196+ countries, under the leadership of the General Overseer, Pastor E.A. Adeboye.
-            </p>
-            <Link href="/what-we-believe" className="mt-8 self-start border-b border-ivory/40 pb-0.5 font-medium text-ivory">
-              What we believe
-            </Link>
-          </div>
-        </div>
-      </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
+      <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
         <div className="grid gap-4 md:grid-cols-3">
           {[
             ['/images/baptism.jpg', 'A newly baptised member with friends from the church', 'center 30%'],
@@ -113,7 +135,7 @@ export default function AboutPage() {
         </div>
         <div className="mt-12 flex flex-wrap items-center justify-between gap-6">
           <p className="font-display text-[28px] font-semibold text-midnight md:text-[36px] uppercase tracking-[0.01em]">
-            Come and see. <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">You belong here.</span>
+            Come and be <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">part of the story.</span>
           </p>
           <Link href="/im-new" className="btn-square bg-midnight px-7 py-4 text-[15px] font-semibold text-ivory">
             Plan your visit

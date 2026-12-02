@@ -1,64 +1,93 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
+import { BrandIcon } from '@/components/layout/SocialIcons';
+import { churchProfile } from '@/lib/church-profile';
 
 export const metadata = { title: 'Training — RCCG Carlisle Prayer Chapel' };
 
-// Public marketing page only — course content and progress never appear
-// here (spec §7.1: "never on portal until signed up + assigned").
-const TRACKS = [
-  ['Workers in Training', 'Want to volunteer on a ministry team? Foundation Class comes first.'],
-  ['Ministers in Training', 'By invitation only. Speak to the pastor if you feel this is your calling.'],
-];
-const SCHOOLS = [
-  ['School of Prayer', 'Deepen your prayer life and grow in spiritual discipline.'],
-  ['Rapha Nations Healing', 'Understanding divine healing and walking in it.'],
+// Programmes as described on the church's own website. Course content and
+// progress live in the member portal, never on this public page (§7.1).
+const PROGRAMMES = [
+  {
+    tag: 'Foundation',
+    title: 'New Believers Class',
+    who: 'For anyone who has recently given their life to Christ or wants to understand what it means to follow Jesus.',
+    body: 'We walk through the foundations of Christian faith: salvation, prayer, Bible reading, church, and identity in Christ. A safe, unhurried space with no assumed background.',
+  },
+  {
+    tag: 'Ministry',
+    title: "Workers' Training",
+    who: 'For every member who serves in any department of the church.',
+    body: 'Covers kingdom culture, servant leadership, protocol, and the heart behind church service. Run periodically and required for those stepping into new roles.',
+  },
+  {
+    tag: 'Leadership',
+    title: 'Leadership Development',
+    who: 'For emerging leaders and department heads being prepared for greater responsibility.',
+    body: 'A structured programme covering vision, people management, accountability, and spiritual authority. Run in seasons, tied to the church calendar.',
+  },
+  {
+    tag: 'Intercession',
+    title: 'Prayer School',
+    who: 'Developing a strong, consistent prayer life, individually and together.',
+    body: 'Sessions on intercession, spiritual warfare, praying the Word, and keeping a personal altar. Open to all members.',
+  },
 ];
 
 export default function TrainingPage() {
   return (
     <main className="bg-ivory">
       <PageHero
-        eyebrow="TRAINING"
-        title={<>Grow in faith, <Accent>step by step.</Accent></>}
-        lede="Wherever you are in your walk with God, there's a next step here for you."
+        eyebrow="DISCIPLESHIP"
+        title={<>Grow deeper. <Accent>Serve with purpose.</Accent></>}
+        lede="Training and discipleship programmes for every stage of your journey at RCCG Carlisle Prayer Chapel."
       />
 
-      <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
-        <div className="relative isolate overflow-hidden rounded-2xl bg-midnight px-7 py-12 text-ivory md:px-14 md:py-16">
-          <div aria-hidden className="absolute -right-20 -top-20 -z-10 h-72 w-72 rounded-full border border-brass/30" />
-          <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">START HERE</p>
-          <p className="mt-4 font-display text-[34px] font-semibold md:text-[46px] uppercase tracking-[0.01em]">Foundation Class</p>
-          <p className="mt-4 max-w-xl text-ivory/75">The starting point for every new member: the essentials of faith, and how we do life together as a church family.</p>
-          <Link href="/im-new" className="mt-8 btn-glow bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
-            Start Foundation Class <ArrowRight className="h-4 w-4" />
-          </Link>
+      <section className="mx-auto grid max-w-7xl gap-8 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
+        <SectionTitle eyebrow="WHY WE TRAIN" title={<>A church that <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">builds people</span></>} />
+        <div className="flex flex-col gap-4 text-[17px] leading-relaxed text-[#3E4456]">
+          <p>Attending Sunday service is the beginning, not the whole. We believe that every person who walks through our doors carries a gift, a calling, and a capacity that God wants to develop.</p>
+          <p>Our training programmes are not academic exercises. They are practical, grounded in Scripture, and designed to produce disciples who know who they are and what they are here to do.</p>
         </div>
+      </section>
 
-        <div className="mt-5 grid gap-5 md:grid-cols-2">
-          {TRACKS.map(([t, b]) => (
-            <div key={t} className="rounded-2xl border border-ivory-line bg-white p-8">
-              <p className="font-display text-2xl font-semibold text-midnight uppercase tracking-[0.01em]">{t}</p>
-              <p className="mt-3 text-[#3E4456]">{b}</p>
-            </div>
+      <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
+        <p className="text-xs font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {PROGRAMMES.map((p, i) => (
+            <article key={p.title} className={`flex flex-col rounded-2xl p-7 md:p-9 ${i === 0 ? 'bg-midnight text-ivory' : 'border border-ivory-line bg-white'}`}>
+              <span className={`self-start rounded-md px-2.5 py-1 font-display text-[13px] font-semibold uppercase tracking-[0.14em] ${i === 0 ? 'bg-brass text-midnight' : 'bg-forest text-ivory'}`}>{p.tag}</span>
+              <h3 className={`mt-4 font-display text-[28px] font-semibold uppercase leading-tight tracking-[0.01em] ${i === 0 ? '' : 'text-midnight'}`}>{p.title}</h3>
+              <p className={`mt-2 font-semibold ${i === 0 ? 'text-brass-light' : 'text-forest'}`}>{p.who}</p>
+              <p className={`mt-3 leading-relaxed ${i === 0 ? 'text-ivory/80' : 'text-[#3E4456]'}`}>{p.body}</p>
+            </article>
           ))}
         </div>
+      </section>
 
-        <SectionTitle eyebrow="SPECIALIST SCHOOLS" title={<>Open to everyone, <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">no prerequisites.</span></>} className="mb-8 mt-20" />
-        <div className="grid gap-5 md:grid-cols-2">
-          {SCHOOLS.map(([t, b]) => (
-            <div key={t} className="rounded-2xl border border-ivory-line bg-white p-8">
-              <p className="font-display text-2xl font-semibold text-midnight uppercase tracking-[0.01em]">{t}</p>
-              <p className="mt-3 text-[#3E4456]">{b}</p>
+      <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl bg-forest p-7 text-ivory md:p-10">
+            <p className="text-xs font-semibold tracking-[0.24em] text-brass-light">DEEPER STUDY</p>
+            <h3 className="mt-3 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em]">RCCG Open Bible College</h3>
+            <p className="mt-3 text-ivory/80">As part of the Redeemed Christian Church of God, our members have access to the RCCG Open Bible College, a formal theological education programme for deeper study of Scripture, ministry and Christian leadership.</p>
+            <Link href="/contact" className="btn-square mt-6 bg-ivory px-6 py-3.5 text-[15px] text-midnight">
+              Ask about Open Bible College <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="rounded-2xl border border-ivory-line bg-white p-7 md:p-10">
+            <p className="text-xs font-semibold tracking-[0.24em] text-forest">READY TO GROW?</p>
+            <h3 className="mt-3 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">Talk to us about next steps</h3>
+            <p className="mt-3 text-[#3E4456]">Whether you are brand new to faith or looking to step into leadership, we will point you in the right direction.</p>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[15px] text-midnight">
+                <BrandIcon brand="whatsapp" className="h-4 w-4" /> Message us on WhatsApp
+              </a>
+              <Link href="/login" className="border-b border-brass pb-0.5 font-semibold text-midnight">
+                Members: sign in
+              </Link>
             </div>
-          ))}
-        </div>
-
-        <div className="mt-14 flex flex-col items-start justify-between gap-5 rounded-2xl border border-ivory-line bg-white p-8 sm:flex-row sm:items-center">
-          <p className="text-midnight">Already a member? Sign in to see your courses and progress.</p>
-          <div className="flex gap-3">
-            <Link href="/login" className="btn-square bg-midnight px-6 py-3 text-sm font-semibold text-ivory">Sign in</Link>
-            <Link href="/im-new" className="btn-square border border-midnight/20 px-6 py-3 text-sm font-semibold text-midnight">New here? Join first</Link>
           </div>
         </div>
       </section>
