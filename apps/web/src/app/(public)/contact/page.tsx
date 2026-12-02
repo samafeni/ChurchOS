@@ -14,6 +14,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="CONTACT"
         title={<>We&apos;re here <Accent>for you.</Accent></>}
+        image={{ src: '/images/clean-trio.jpg', alt: 'Smiling volunteers outside Botcherby Community Centre', position: 'center 35%' }}
         lede="Whatever it's about, your message reaches the pastor directly."
       />
 

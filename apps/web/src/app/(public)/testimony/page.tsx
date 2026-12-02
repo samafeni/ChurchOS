@@ -15,6 +15,7 @@ export default async function TestimonyPage() {
       <PageHero
         eyebrow="TESTIMONY"
         title={<>Stories of <Accent>God&apos;s faithfulness.</Accent></>}
+        image={{ src: '/images/baptism.jpg', alt: 'A newly baptised member with friends from the church', position: 'center 25%' }}
         lede="Answered prayer and changed lives, shared by our church family."
       />
 

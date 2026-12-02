@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, CalendarDays, Church, Globe2 } from 'lucide-react';
 import { churchProfile } from '@/lib/church-profile';
+import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-xs font-semibold tracking-[0.24em]';
@@ -126,11 +127,9 @@ export default function HomePage() {
 
       {/* Pastors */}
       <section className={`${section} pb-14 md:pb-20`}>
-        <div className="grid items-center gap-8 overflow-hidden rounded-2xl border border-ivory-line bg-white md:grid-cols-[1.1fr_1fr]">
-          <div className="relative aspect-[5/4] md:aspect-auto md:h-full md:min-h-[380px]">
-            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 768px) 640px, 100vw" className="object-contain object-bottom" />
-          </div>
-          <div className="px-6 pb-8 md:py-10 md:pr-12">
+        <div className="grid items-end overflow-hidden rounded-2xl border border-ivory-line bg-white md:grid-cols-[1fr_1fr]">
+          <PastorsPortrait className="h-full" />
+          <div className="self-center px-6 py-8 md:px-12 md:py-10">
             <p className={`${eyebrow} text-forest`}>OUR PASTORS</p>
             <h2 className={h2}>Pastor Samuel &amp; Pastor Christabel Afeni</h2>
             <p className="mt-4 font-accent text-[24px] italic leading-snug text-brass-dark">&ldquo;Come as you are. Leave transformed.&rdquo;</p>

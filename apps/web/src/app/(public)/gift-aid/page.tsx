@@ -10,6 +10,7 @@ export default function GiftAidPage() {
       <PageHero
         eyebrow="GIFT AID"
         title={<>Make your gift <Accent>go further.</Accent></>}
+        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
         lede="If you're a UK taxpayer, this lets us claim an extra 25p for every £1 you've given, at no cost to you."
       />
       <FormLayout

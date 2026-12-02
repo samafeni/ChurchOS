@@ -20,6 +20,7 @@ export default async function WatchPage() {
       <PageHero
         eyebrow="WATCH"
         title={<>Worship with us, <Accent>wherever you are.</Accent></>}
+        image={{ src: '/images/hero-worship.jpg', alt: 'A Sunday service at Botcherby Community Centre', position: 'center 40%' }}
         lede="Join us on Sundays, or catch up on the sermon archive."
       >
         <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
@@ -27,7 +28,7 @@ export default async function WatchPage() {
           Subscribe on YouTube
         </a>
       </PageHero>
-      <div className="mx-auto flex max-w-7xl flex-col gap-14 px-5 py-14 md:px-8 md:py-20">
+      <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 py-12 md:px-8 md:py-20">
 
       <section>
         <SectionTitle eyebrow="LIVE" title="Sunday service" className="mb-6" />

@@ -34,6 +34,7 @@ export default function GivePage() {
             Together, we build <Accent>for tomorrow.</Accent>
           </>
         }
+        image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
         lede="Giving is handled securely by Stewardship, a UK Christian charity. Choose where your gift goes; it takes about two minutes."
       />
 

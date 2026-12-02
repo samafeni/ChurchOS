@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
+import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 
 export const metadata = { title: 'About — RCCG Carlisle Prayer Chapel' };
 
@@ -48,11 +49,9 @@ export default function AboutPage() {
 
       {/* Lead pastors */}
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
-        <div className="grid items-center gap-8 overflow-hidden rounded-2xl border border-ivory-line bg-white lg:grid-cols-[1fr_1.1fr]">
-          <div className="relative aspect-[5/4] lg:aspect-auto lg:h-full lg:min-h-[420px]">
-            <Image src="/images/pastors-couple-white.jpg" alt="Pastor Samuel Afeni and Pastor Christabel Afeni" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-contain object-bottom" />
-          </div>
-          <div className="px-6 pb-8 lg:py-12 lg:pr-12">
+        <div className="grid items-end overflow-hidden rounded-2xl border border-ivory-line bg-white lg:grid-cols-[1fr_1.1fr]">
+          <PastorsPortrait className="h-full" />
+          <div className="self-center px-6 py-8 lg:px-12 lg:py-12">
             <SectionTitle eyebrow="YOUR LEAD PASTORS" title={<>Pastor Samuel &amp; Pastor Christabel Afeni</>} />
             <div className="my-6 h-0.5 w-12 bg-brass" />
             <div className="flex flex-col gap-4 text-[17px] leading-relaxed text-[#3E4456]">

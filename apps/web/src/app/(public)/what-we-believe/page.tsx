@@ -59,7 +59,8 @@ const BELIEFS = [
 export default function WhatWeBelievePage() {
   return (
     <main className="bg-ivory">
-      <PageHero eyebrow="WHAT WE BELIEVE" title={<>Ten convictions <Accent>that shape us.</Accent></>} lede="The truths at the heart of our worship, our prayer and our life together." />
+      <PageHero eyebrow="WHAT WE BELIEVE" title={<>Ten convictions <Accent>that shape us.</Accent></>} image={{ src: '/images/sunday-service.jpg', alt: 'Members listening during a Sunday service', position: 'center 35%' }}
+        lede="The truths at the heart of our worship, our prayer and our life together." />
       <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
         <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line md:grid-cols-2">
           {BELIEFS.map((belief, index) => (
