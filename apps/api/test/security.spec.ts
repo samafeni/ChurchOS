@@ -41,6 +41,7 @@ describe('Password reset links are single-use', () => {
     const prisma: any = {
       person: {
         findUnique: jest.fn(async () => ({ ...person })),
+        findFirst: jest.fn(async () => ({ ...person })),
         update: jest.fn(async ({ data }: any) => Object.assign(person, data)),
       },
       refreshToken: { updateMany: jest.fn(async () => ({ count: 0 })) },
@@ -68,7 +69,7 @@ describe('Password reset links are single-use', () => {
 
   it('does not reveal whether an account exists', async () => {
     const { service, prisma, notifications } = setup();
-    prisma.person.findUnique.mockResolvedValueOnce(null);
+    prisma.person.findFirst.mockResolvedValueOnce(null);
     await expect(service.forgotPassword('nobody@example.org')).resolves.toBeUndefined();
     expect(notifications.sendPasswordResetEmail).not.toHaveBeenCalled();
   });
