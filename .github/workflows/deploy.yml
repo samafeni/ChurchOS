@@ -6,7 +6,8 @@
 #   migration fails.
 #
 # Azure access uses OIDC federation (see infrastructure/azure/setup-github.sh):
-# no Azure passwords or keys are stored in GitHub.
+# no Azure passwords or keys are stored in GitHub. The IDs below identify
+# resources; they are not secrets. Repository variables override them.
 name: Test and deploy
 
 on:
@@ -42,24 +43,29 @@ jobs:
 
   deploy:
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    # No `environment:` here on purpose: it would change the OIDC subject and
+    # no longer match the federated credential (main branch only).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    environment: production
     permissions:
       contents: read
       id-token: write
     env:
-      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-      REGISTRY: ${{ vars.AZURE_REGISTRY }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID || '1301957d-3512-461e-a3c3-e596c5bd262b' }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID || 'a8e71040-43d4-42d9-a2e1-56e43f975c15' }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || '13172b5c-74f4-4ce7-9083-8a1f6651196a' }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-churchos-prod' }}
+      REGISTRY: ${{ vars.AZURE_REGISTRY || 'crchurchosrfhp424e4u2wc' }}
+      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || 'https://ca-churchos-api.yellowrock-9c9f9080.uksouth.azurecontainerapps.io/api' }}
       TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
 
       - name: Build and push images
         run: |
@@ -67,7 +73,7 @@ jobs:
           LOGIN_SERVER="$REGISTRY.azurecr.io"
           docker build -f apps/api/Dockerfile -t "$LOGIN_SERVER/churchos-api:$TAG" .
           docker build -f apps/web/Dockerfile \
-            --build-arg NEXT_PUBLIC_API_URL="${{ vars.PUBLIC_API_URL }}" \
+            --build-arg NEXT_PUBLIC_API_URL="$PUBLIC_API_URL" \
             --build-arg NEXT_PUBLIC_BUNNY_LIBRARY_ID=707055 \
             -t "$LOGIN_SERVER/churchos-web:$TAG" .
           docker push "$LOGIN_SERVER/churchos-api:$TAG"
