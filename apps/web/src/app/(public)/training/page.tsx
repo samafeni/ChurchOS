@@ -7,6 +7,10 @@ import { GlowCard } from '@/components/ui/GlowCard';
 
 export const metadata = { title: 'Training — RCCG Carlisle Prayer Chapel' };
 
+// The training platform lives in the member portal. Signed-out visitors
+// are sent to sign in first and then brought straight back here.
+const TRAINING_PLATFORM = '/portal/training';
+
 // Programmes as described on the church's own website. Course content and
 // progress live in the member portal, never on this public page (§7.1).
 const PROGRAMMES = [
@@ -55,14 +59,27 @@ export default function TrainingPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
-        <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
+          <p className="text-[17px] text-[#3E4456]">
+            New to RCCG Carlisle?{' '}
+            <Link href="/im-new" className="border-b border-brass pb-0.5 font-semibold text-midnight">Join us first</Link>, then sign in to start a course.
+          </p>
+        </div>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           {PROGRAMMES.map((p, i) => (
-            <GlowCard key={p.title} tone={(['gold', 'green', 'navy', 'green'] as const)[i]} bodyClassName="p-7 md:p-9">
+            <GlowCard key={p.title} href={TRAINING_PLATFORM} tone={(['gold', 'green', 'navy', 'green'] as const)[i]} bodyClassName="p-7 md:p-9">
               <span className="self-start rounded-md bg-forest px-2.5 py-1 font-display text-[15px] font-semibold uppercase tracking-[0.14em] text-ivory">{p.tag}</span>
               <h3 className="mt-4 font-display text-[28px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">{p.title}</h3>
               <p className="mt-2 font-semibold text-forest">{p.who}</p>
               <p className="mt-3 leading-relaxed text-[#3E4456]">{p.body}</p>
+              <span className="flex-1" />
+              <span className="mt-6 flex items-center justify-between border-t border-ivory-line pt-5 font-semibold text-forest">
+                Open in the training platform
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ivory transition group-hover:bg-forest group-hover:text-ivory">
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </span>
             </GlowCard>
           ))}
         </div>
@@ -86,8 +103,8 @@ export default function TrainingPage() {
               <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[17px] text-midnight">
                 <BrandIcon brand="whatsapp" className="h-4 w-4" /> Message us on WhatsApp
               </a>
-              <Link href="/login" className="border-b border-brass pb-0.5 font-semibold text-midnight">
-                Members: sign in
+              <Link href={TRAINING_PLATFORM} className="border-b border-brass pb-0.5 font-semibold text-midnight">
+                Go to the training platform
               </Link>
             </div>
           </div>
