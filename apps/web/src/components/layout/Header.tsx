@@ -1,11 +1,11 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { AnnouncementTicker } from './AnnouncementTicker';
+import { Logo } from './Logo';
 
 export interface NavLink {
   href: string;
@@ -33,11 +33,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
       <AnnouncementTicker />
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8 md:py-5">
         <Link href={homeHref} className="flex items-center gap-3 text-ivory no-underline">
-          <Image src="/images/rccg-logo.png" alt="The Redeemed Christian Church of God" width={48} height={48} className="h-10 w-10 md:h-12 md:w-12" priority />
-          <span className="flex flex-col leading-tight">
-            <span className="text-[11px] font-semibold tracking-[0.22em] text-brass-light">RCCG CARLISLE</span>
-            <span className="font-display text-[19px] font-semibold md:text-[21px]">Prayer Chapel</span>
-          </span>
+          <Logo />
         </Link>
 
         <nav className="hidden items-center gap-7 text-sm font-medium md:flex" aria-label="Main">

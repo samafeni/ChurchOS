@@ -59,6 +59,7 @@ const config: Config = {
         display: ['var(--font-display)'],
         sans: ['var(--font-sans)'],
         accent: ['var(--font-accent)'],
+        brand: ['var(--font-brand)', 'Georgia', 'serif'],
       },
     },
   },

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Barlow, Barlow_Condensed, Fraunces } from 'next/font/google';
+import { Barlow, Barlow_Condensed, Cinzel, Fraunces } from 'next/font/google';
 import './globals.css';
 
 // Type system (2026 redesign), taken from the church's own printed flyers:
@@ -27,6 +27,15 @@ const accentFont = Fraunces({
   display: 'swap',
 });
 
+// The church's wordmark face ("CARLISLE / PRAYER CHAPEL"), as on
+// rccgcarlisle.org. Used only for the logo lockup.
+const brandFont = Cinzel({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-brand',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: 'RCCG Carlisle Prayer Chapel',
   description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays at Botcherby Community Centre: Solemn Service 10am, Celebration Service 11am.',
@@ -34,7 +43,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${sansFont.variable} ${accentFont.variable}`}>
+    <html lang="en" className={`${displayFont.variable} ${sansFont.variable} ${accentFont.variable} ${brandFont.variable}`}>
       <body className="bg-paper font-sans text-ink">{children}</body>
     </html>
   );

@@ -1,5 +1,5 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import { Logo } from './Logo';
 import { churchProfile } from '@/lib/church-profile';
 import { SocialRow, BrandIcon } from './SocialIcons';
 
@@ -38,13 +38,7 @@ export function Footer() {
 
       <div className="mx-auto flex max-w-7xl flex-wrap gap-10 px-5 pb-8 pt-12 md:gap-14 md:px-8 md:pt-12">
         <div className="min-w-0 flex-[2_1_380px]">
-          <div className="flex items-center gap-3">
-            <Image src="/images/rccg-logo.png" alt="" width={44} height={44} />
-            <span className="flex flex-col leading-tight">
-              <span className="text-[11px] font-semibold tracking-[0.22em] text-brass-light">RCCG CARLISLE</span>
-              <span className="font-display text-xl text-ivory uppercase tracking-[0.01em]">Prayer Chapel</span>
-            </span>
-          </div>
+          <Logo size="sm" />
           <p className="mt-4 max-w-sm text-[15px]">A Spirit-filled church for all people, in the heart of Carlisle.</p>
           <SocialRow className="mt-5" />
         </div>
