@@ -4,6 +4,18 @@ import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 
 export const metadata = { title: 'About — RCCG Carlisle Prayer Chapel' };
 
+const VISION = [
+  'To make heaven.',
+  'To take as many people as possible with us.',
+  'To have a member of RCCG in every family of all nations.',
+];
+
+const MISSION = [
+  'To accomplish No. 1 above, holiness will be our lifestyle.',
+  'We will plant churches on every street, in every city, town and community in all nations of the world.',
+  'We will pursue these objectives until all nations of the world are reached for Jesus Christ.',
+];
+
 export default function AboutPage() {
   return (
     <main className="bg-ivory">
@@ -31,6 +43,40 @@ export default function AboutPage() {
             Two decades in ministry together, and the founding pastors of RCCG Carlisle Prayer Chapel. They are blessed with three children: Sampraise, Sampeace and Samprecious.
           </p>
         </div>
+      </section>
+
+      {/* Vision & mission — wording as on the church's own banner. */}
+      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-3xl bg-forest p-8 text-ivory md:p-12">
+            <p className="text-xs font-semibold tracking-[0.28em] text-brass-light">OUR VISION</p>
+            <ol className="mt-8 flex flex-col">
+              {VISION.map((v, i) => (
+                <li key={v} className="flex gap-5 border-t border-ivory/15 py-5 first:border-t-0 first:pt-0">
+                  <span className="font-display text-sm text-brass-light">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="font-display text-[22px] font-light leading-snug md:text-[26px]">{v}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="rounded-3xl border border-ivory-line bg-white p-8 md:p-12">
+            <p className="text-xs font-semibold tracking-[0.28em] text-forest">OUR MISSION</p>
+            <ol className="mt-8 flex flex-col">
+              {MISSION.map((m, i) => (
+                <li key={m} className="flex gap-5 border-t border-ivory-line py-5 first:border-t-0 first:pt-0">
+                  <span className="font-display text-sm text-brass-dark">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="text-[17px] leading-relaxed text-midnight">{m}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        <figure className="mt-12 text-center">
+          <blockquote className="font-display text-[26px] font-light italic leading-snug text-midnight md:text-[34px]">
+            &ldquo;Jesus Christ the same yesterday, and today, and forever.&rdquo;
+          </blockquote>
+          <figcaption className="mt-3 text-xs font-semibold tracking-[0.24em] text-brass-dark">HEBREWS 13:8</figcaption>
+        </figure>
       </section>
 
       <section className="bg-midnight text-ivory">
