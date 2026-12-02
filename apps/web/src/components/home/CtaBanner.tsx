@@ -5,7 +5,7 @@ export function CtaBanner() {
   return (
     <section className="bg-navy">
       <Container className="flex flex-col items-center gap-4 py-14 text-center">
-        <h2 className="font-display text-2xl font-semibold text-white sm:text-3xl">
+        <h2 className="font-display text-2xl font-semibold text-white sm:text-3xl uppercase tracking-[0.01em]">
           New here? We&apos;d love to meet you.
         </h2>
         {/* Bespoke, not `accent` — the outlined gold-on-white variant reads

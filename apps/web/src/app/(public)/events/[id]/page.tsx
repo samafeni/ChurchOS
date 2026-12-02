@@ -38,7 +38,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
         <Badge tone="gold">
           <Countdown startsAt={event.startsAt} />
         </Badge>
-        <h1 className="mt-3 font-display text-[40px] font-light leading-tight text-midnight md:text-[52px]">{event.title}</h1>
+        <h1 className="mt-3 font-display text-[40px] font-semibold leading-tight text-midnight md:text-[52px] uppercase tracking-[0.01em]">{event.title}</h1>
 
         <div className="mt-3 flex flex-col gap-1 text-ink-soft">
           <p className="flex items-center gap-1.5">
@@ -64,7 +64,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
         )}
 
         <div className="mt-8">
-          <h2 className="mb-3 font-display text-2xl font-light text-midnight">
+          <h2 className="mb-3 font-display text-2xl font-semibold text-midnight uppercase tracking-[0.01em]">
             {isOnline && event.requiresPreCapture ? 'Get the join link' : 'RSVP'}
           </h2>
           {isOnline && event.requiresPreCapture ? <OnlineCaptureForm eventId={event.id} /> : <RsvpForm eventId={event.id} />}

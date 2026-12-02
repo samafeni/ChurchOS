@@ -61,19 +61,19 @@ export default function WhatWeBelievePage() {
     <main className="bg-ivory">
       <PageHero eyebrow="WHAT WE BELIEVE" title={<>Ten convictions <Accent>that shape us.</Accent></>} lede="The truths at the heart of our worship, our prayer and our life together." />
       <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
-        <div className="grid gap-px overflow-hidden rounded-3xl border border-ivory-line bg-ivory-line md:grid-cols-2">
+        <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line md:grid-cols-2">
           {BELIEFS.map((belief, index) => (
             <div key={belief.title} className="bg-white p-7 md:p-10">
               <p className="flex items-baseline justify-between gap-4">
                 <span className="font-display text-sm text-brass-dark">{String(index + 1).padStart(2, '0')}</span>
                 <span className="text-xs font-semibold tracking-[0.14em] text-forest">{belief.scripture.toUpperCase()}</span>
               </p>
-              <p className="mt-4 font-display text-[26px] font-light text-midnight">{belief.title}</p>
-              <p className="mt-3 text-[#5A5F6E]">{belief.statement}</p>
+              <p className="mt-4 font-display text-[26px] font-semibold text-midnight uppercase tracking-[0.01em]">{belief.title}</p>
+              <p className="mt-3 text-[#3E4456]">{belief.statement}</p>
             </div>
           ))}
         </div>
-        <p className="mt-12 text-[17px] text-[#5A5F6E]">
+        <p className="mt-12 text-[17px] text-[#3E4456]">
           Want to talk about any of this?{' '}
           <Link href="/contact" className="border-b border-brass pb-0.5 font-medium text-midnight">Get in touch</Link>
         </p>

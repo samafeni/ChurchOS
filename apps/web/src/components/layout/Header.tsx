@@ -36,7 +36,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
           <Image src="/images/rccg-logo.png" alt="The Redeemed Christian Church of God" width={48} height={48} className="h-10 w-10 md:h-12 md:w-12" priority />
           <span className="flex flex-col leading-tight">
             <span className="text-[11px] font-semibold tracking-[0.22em] text-brass-light">RCCG CARLISLE</span>
-            <span className="font-display text-[19px] font-normal md:text-[21px]">Prayer Chapel</span>
+            <span className="font-display text-[19px] font-semibold md:text-[21px]">Prayer Chapel</span>
           </span>
         </Link>
 

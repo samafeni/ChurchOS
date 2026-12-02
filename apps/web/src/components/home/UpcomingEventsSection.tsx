@@ -19,7 +19,7 @@ export async function UpcomingEventsSection() {
 
   return (
     <Container className="py-12">
-      <h2 className="mb-4 font-display text-2xl font-semibold text-ink">Upcoming Events</h2>
+      <h2 className="mb-4 font-display text-2xl font-semibold text-ink uppercase tracking-[0.01em]">Upcoming Events</h2>
       {events.length === 0 ? (
         <EmptyState
           icon={<Calendar className="h-8 w-8 text-ink-faint" />}

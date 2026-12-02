@@ -1,23 +1,29 @@
 import type { Metadata } from 'next';
-import { Fraunces, Public_Sans } from 'next/font/google';
+import { Barlow, Barlow_Condensed, Fraunces } from 'next/font/google';
 import './globals.css';
 
-// Display face for hero text, sermon/event titles — warm and a little
-// editorial, distinct from the sans used everywhere else. Body face is
-// picked for legibility across the congregation's age range, not for
-// personality — see docs/architecture for why (Phase 7 design system notes).
-const displayFont = Fraunces({
+// Type system (2026 redesign), taken from the church's own printed flyers:
+// a bold condensed sans for headings, a sturdy sans for reading, and an
+// elegant italic serif kept for short accents only ("for all people").
+const displayFont = Barlow_Condensed({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  style: ['normal', 'italic'],
+  weight: ['500', '600', '700'],
   variable: '--font-display',
   display: 'swap',
 });
 
-const sansFont = Public_Sans({
+const sansFont = Barlow({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
+  display: 'swap',
+});
+
+const accentFont = Fraunces({
+  subsets: ['latin'],
+  weight: ['400'],
+  style: ['italic'],
+  variable: '--font-accent',
   display: 'swap',
 });
 
@@ -28,7 +34,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${sansFont.variable}`}>
+    <html lang="en" className={`${displayFont.variable} ${sansFont.variable} ${accentFont.variable}`}>
       <body className="bg-paper font-sans text-ink">{children}</body>
     </html>
   );

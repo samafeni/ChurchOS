@@ -44,11 +44,11 @@ export default function GivePage() {
             href={w.href}
             target="_blank"
             rel="noopener noreferrer"
-            className={`group flex min-h-[300px] flex-col justify-between rounded-3xl p-8 transition hover:-translate-y-0.5 md:p-11 ${w.tone}`}
+            className={`group flex min-h-[240px] flex-col justify-between rounded-2xl p-8 transition hover:-translate-y-0.5 md:p-11 ${w.tone}`}
           >
             <div>
               <p className="text-xs font-semibold tracking-[0.22em] text-brass-light">{w.eyebrow}</p>
-              <p className="mt-4 font-display text-[30px] font-light leading-tight md:text-[36px]">{w.title}</p>
+              <p className="mt-4 font-display text-[30px] font-semibold leading-tight md:text-[36px] uppercase tracking-[0.01em]">{w.title}</p>
               <p className="mt-4 max-w-md text-ivory/75">{w.body}</p>
             </div>
             <span className="mt-10 btn-square gap-3 self-start bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
@@ -59,20 +59,20 @@ export default function GivePage() {
         ))}
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
-        <div className="grid gap-px overflow-hidden rounded-3xl border border-ivory-line bg-ivory-line md:grid-cols-2">
+      <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
+        <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line md:grid-cols-2">
           <div className="bg-white p-8 md:p-10">
             <p className="text-xs font-semibold tracking-[0.22em] text-forest">GIFT AID</p>
-            <p className="mt-3 font-display text-2xl text-midnight">Add 25% at no cost to you</p>
-            <p className="mt-3 text-[#5A5F6E]">If you pay UK tax, a one-off declaration lets us claim an extra 25p for every £1 you give.</p>
+            <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Add 25% at no cost to you</p>
+            <p className="mt-3 text-[#3E4456]">If you pay UK tax, a one-off declaration lets us claim an extra 25p for every £1 you give.</p>
             <Link href="/gift-aid" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
               Make a Gift Aid declaration
             </Link>
           </div>
           <div className="bg-white p-8 md:p-10">
             <p className="text-xs font-semibold tracking-[0.22em] text-forest">ALL LINKS</p>
-            <p className="mt-3 font-display text-2xl text-midnight">Everything in one place</p>
-            <p className="mt-3 text-[#5A5F6E]">Giving, our WhatsApp community, Zoom meetings and the new members form.</p>
+            <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Everything in one place</p>
+            <p className="mt-3 text-[#3E4456]">Giving, our WhatsApp community, Zoom meetings and the new members form.</p>
             <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
               Open our Linktree
             </a>

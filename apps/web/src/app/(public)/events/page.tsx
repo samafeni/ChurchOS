@@ -44,7 +44,7 @@ export default async function EventsPage() {
                   <Badge tone="gold">
                     <Countdown startsAt={event.startsAt} />
                   </Badge>
-                  <p className="font-display text-2xl font-light text-midnight">{event.title}</p>
+                  <p className="font-display text-2xl font-semibold text-midnight uppercase tracking-[0.01em]">{event.title}</p>
                   <p className="text-sm text-ink-soft">{formatEventTime(event.startsAt)}</p>
                   <p className="flex items-center gap-1.5 text-sm text-ink-soft">
                     {event.format === 'ONLINE' ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}

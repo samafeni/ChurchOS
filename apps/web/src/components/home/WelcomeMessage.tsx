@@ -7,7 +7,7 @@ import { Avatar, Container, Card, CardBody } from '@/components/ui';
 export function WelcomeMessage() {
   return (
     <Container className="py-12">
-      <h2 className="mb-4 font-display text-2xl font-semibold text-ink">A Word From Our Pastor</h2>
+      <h2 className="mb-4 font-display text-2xl font-semibold text-ink uppercase tracking-[0.01em]">A Word From Our Pastor</h2>
       <Card>
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <Avatar firstName="Samuel" lastName="Afeni" size="lg" />

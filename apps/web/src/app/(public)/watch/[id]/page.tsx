@@ -31,7 +31,7 @@ export default async function SermonDetailPage({ params }: { params: { id: strin
           />
         </div>
 
-        <h1 className="mt-6 font-display text-[34px] font-light leading-tight text-midnight">{sermon.title}</h1>
+        <h1 className="mt-6 font-display text-[34px] font-semibold leading-tight text-midnight uppercase tracking-[0.01em]">{sermon.title}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
           {sermon.series && <Badge tone="navy">{sermon.series.name}</Badge>}
           {sermon.speaker && <Badge tone="neutral">{sermon.speaker.name}</Badge>}

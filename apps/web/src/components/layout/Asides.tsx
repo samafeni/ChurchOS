@@ -10,8 +10,8 @@ export function AsideList({ title, items }: { title: string; items: [string, str
           <li key={h} className="flex gap-5 border-t border-ivory-line py-6 first:border-t-0 first:pt-0">
             <span className="font-display text-sm text-brass-dark">{String(i + 1).padStart(2, '0')}</span>
             <div>
-              <p className="font-display text-xl text-midnight">{h}</p>
-              <p className="mt-1.5 text-[#5A5F6E]">{b}</p>
+              <p className="font-display text-xl text-midnight uppercase tracking-[0.01em]">{h}</p>
+              <p className="mt-1.5 text-[#3E4456]">{b}</p>
             </div>
           </li>
         ))}
@@ -23,7 +23,7 @@ export function AsideList({ title, items }: { title: string; items: [string, str
 export function VisitAside() {
   return (
     <div className="flex flex-col gap-8">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
         <Image src="/images/sunday-service.jpg" alt="Members at a Sunday service" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover object-[center_35%]" />
       </div>
       <AsideList

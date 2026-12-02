@@ -13,7 +13,7 @@ export async function WatchSection() {
 
   return (
     <Container className="py-12">
-      <h2 className="mb-4 font-display text-2xl font-semibold text-ink">Watch</h2>
+      <h2 className="mb-4 font-display text-2xl font-semibold text-ink uppercase tracking-[0.01em]">Watch</h2>
       <Card>
         <CardBody>
           {status.isLive && status.youtubeVideoId ? (

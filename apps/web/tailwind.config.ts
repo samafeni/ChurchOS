@@ -58,6 +58,7 @@ const config: Config = {
       fontFamily: {
         display: ['var(--font-display)'],
         sans: ['var(--font-sans)'],
+        accent: ['var(--font-accent)'],
       },
     },
   },

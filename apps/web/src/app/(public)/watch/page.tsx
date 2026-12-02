@@ -1,6 +1,7 @@
 import { EmptyState } from '@/components/ui';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
+import { BrandIcon } from '@/components/layout/SocialIcons';
 import { serverFetch } from '@/lib/server-api';
 import { SermonArchive, type ArchiveSermon } from '@/components/watch/SermonArchive';
 import { PlayCircle } from 'lucide-react';
@@ -22,6 +23,7 @@ export default async function WatchPage() {
         lede="Join us on Sundays, or catch up on the sermon archive."
       >
         <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+          <BrandIcon brand="youtube" className="h-5 w-5 text-[#FF0000]" />
           Subscribe on YouTube
         </a>
       </PageHero>
@@ -32,7 +34,7 @@ export default async function WatchPage() {
         <div>
           <div>
             {status.isLive && status.youtubeVideoId ? (
-              <div className="aspect-video overflow-hidden rounded-3xl">
+              <div className="aspect-video overflow-hidden rounded-2xl">
                 <iframe
                   className="h-full w-full"
                   src={`https://www.youtube.com/embed/${status.youtubeVideoId}?autoplay=1`}

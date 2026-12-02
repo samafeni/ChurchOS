@@ -3,6 +3,7 @@ import { PageHero, Accent, SectionTitle, FormLayout } from '@/components/layout/
 import { AsideList } from '@/components/layout/Asides';
 import { VolunteerForm } from '@/components/forms/VolunteerForm';
 import { churchProfile } from '@/lib/church-profile';
+import { BrandIcon } from '@/components/layout/SocialIcons';
 
 export const metadata = {
   title: 'Clean Carlisle — RCCG Carlisle Prayer Chapel',
@@ -35,8 +36,8 @@ export default function CleanCarlislePage() {
 
       <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
         <div className="grid items-end gap-8 md:grid-cols-2">
-          <SectionTitle eyebrow="WHY WE DO IT" title={<>Faith you can <span className="italic text-brass-dark">see on the street.</span></>} />
-          <p className="text-[17px] leading-relaxed text-[#5A5F6E]">
+          <SectionTitle eyebrow="WHY WE DO IT" title={<>Faith you can <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">see on the street.</span></>} />
+          <p className="text-[17px] leading-relaxed text-[#3E4456]">
             A cleaner street is a small, practical act of love for our neighbours. Clean-ups are a chance to meet people, care for Carlisle and show that
             church is more than Sunday morning.
           </p>
@@ -44,7 +45,7 @@ export default function CleanCarlislePage() {
 
         <div className="mt-12 grid gap-4 md:grid-cols-3 md:grid-rows-2 md:[grid-template-rows:288px_288px]">
           {PHOTOS.map((p) => (
-            <div key={p.src} className={`relative overflow-hidden rounded-3xl ${p.className}`}>
+            <div key={p.src} className={`relative overflow-hidden rounded-2xl ${p.className}`}>
               <Image src={p.src} alt={p.alt} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" style={{ objectPosition: p.pos }} />
             </div>
           ))}
@@ -60,7 +61,7 @@ export default function CleanCarlislePage() {
           ].map(([t, b]) => (
             <div key={t}>
               <div className="h-px w-12 bg-brass" />
-              <p className="mt-6 font-display text-[26px] font-light">{t}</p>
+              <p className="mt-6 font-display text-[26px] font-semibold uppercase tracking-[0.01em]">{t}</p>
               <p className="mt-3 text-ivory/75">{b}</p>
             </div>
           ))}
@@ -71,8 +72,8 @@ export default function CleanCarlislePage() {
         <FormLayout
           aside={
             <div className="flex flex-col gap-8">
-              <SectionTitle eyebrow="VOLUNTEER" title={<>Join the <span className="italic text-brass-dark">next clean-up.</span></>} />
-              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl">
+              <SectionTitle eyebrow="VOLUNTEER" title={<>Join the <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">next clean-up.</span></>} />
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
                 <Image src="/images/clean-trio.jpg" alt="Three smiling volunteers ready for a clean-up outside Botcherby Community Centre" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover" />
               </div>
               <AsideList
@@ -83,7 +84,8 @@ export default function CleanCarlislePage() {
                   ['Turn up and help', 'We meet, hand out the kit and head out together.'],
                 ]}
               />
-              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="self-start border-b border-brass pb-0.5 font-medium text-midnight">
+              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 self-start border-b border-brass pb-0.5 font-medium text-midnight">
+                <BrandIcon brand="whatsapp" className="h-4 w-4 text-[#25D366]" />
                 Or join our WhatsApp community for updates
               </a>
             </div>

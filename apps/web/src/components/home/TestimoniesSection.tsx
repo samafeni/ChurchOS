@@ -10,7 +10,7 @@ export async function TestimoniesSection() {
 
   return (
     <Container className="py-12">
-      <h2 className="mb-4 font-display text-2xl font-semibold text-ink">Testimonies</h2>
+      <h2 className="mb-4 font-display text-2xl font-semibold text-ink uppercase tracking-[0.01em]">Testimonies</h2>
       {testimonies.length === 0 ? (
         <EmptyState
           icon={<Heart className="h-8 w-8 text-ink-faint" />}
