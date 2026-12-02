@@ -25,7 +25,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-ink/10 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-ivory-line bg-ivory/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
       aria-label="Primary"
     >
       {items.map((item) => {
@@ -36,7 +36,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
             href={item.href}
             className={cn(
               'flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium',
-              isActive ? 'text-navy' : 'text-ink-faint',
+              isActive ? 'text-midnight' : 'text-[#7A7E8C]',
             )}
             aria-current={isActive ? 'page' : undefined}
           >

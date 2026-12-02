@@ -11,7 +11,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: '#FAF8F4',
+        paper: '#FAF6EC',
+        // 2026 redesign palette — ivory base with deep navy, forest green and
+        // brass accents. brass-dark is the only gold that passes contrast as
+        // text on ivory; brass-light is for text on navy.
+        ivory: { DEFAULT: '#FAF6EC', line: '#E6DDC7' },
+        midnight: { DEFAULT: '#0E1E45', deep: '#0A1636', ink: '#09132E' },
+        forest: '#0B4D2C',
+        brass: { DEFAULT: '#C8922A', light: '#E8C77A', dark: '#8A6416' },
         ink: {
           DEFAULT: '#181B2E',
           soft: '#4B4F68',

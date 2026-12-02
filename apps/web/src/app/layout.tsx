@@ -8,7 +8,7 @@ import './globals.css';
 // personality — see docs/architecture for why (Phase 7 design system notes).
 const displayFont = Fraunces({
   subsets: ['latin'],
-  weight: ['500', '600'],
+  weight: ['300', '400', '500', '600'],
   style: ['normal', 'italic'],
   variable: '--font-display',
   display: 'swap',
@@ -23,7 +23,7 @@ const sansFont = Public_Sans({
 
 export const metadata: Metadata = {
   title: 'RCCG Carlisle Prayer Chapel',
-  description: '...a church for all people',
+  description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays 11:30am at Botcherby Community Centre.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
