@@ -24,8 +24,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     throw new ApiError(res.status, `API request failed: ${res.status} ${res.statusText}`);
   }
 
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  // Some endpoints (password reset, forgot password) answer with no body.
+  // Parsing an empty body as JSON throws, which made a successful request
+  // look like a failure.
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 // Attaches the short-lived access token — used for every portal call. The
