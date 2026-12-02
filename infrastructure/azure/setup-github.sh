@@ -25,15 +25,28 @@ if [[ -z "$APP_ID" ]]; then
 fi
 SP_ID="$(az ad sp show --id "$APP_ID" --query id -o tsv 2>/dev/null || az ad sp create --id "$APP_ID" --query id -o tsv)"
 
-if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='github-main']" -o tsv | grep -q .; then
-  echo "==> Trusting GitHub Actions on $GITHUB_REPO (main branch only)"
-  az ad app federated-credential create --id "$APP_ID" --parameters "{
-    \"name\": \"github-main\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:${GITHUB_REPO}:ref:refs/heads/main\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }" --output none
-fi
+# GitHub presents one of two subject formats depending on the repo's OIDC
+# settings: the classic "repo:owner/name" and the newer immutable form that
+# pins the owner and repo IDs. Trust both, for the main branch only.
+# (IDs are fixed for samafeni/ChurchOS; they never change even if renamed.)
+OWNER_ID="${GITHUB_OWNER_ID:-29017235}"
+REPO_NUM_ID="${GITHUB_REPO_ID:-1304279953}"
+OWNER="${GITHUB_REPO%%/*}"; NAME="${GITHUB_REPO##*/}"
+
+add_trust() {
+  local name="$1" subject="$2"
+  if ! az ad app federated-credential list --id "$APP_ID" --query "[?name=='$name']" -o tsv | grep -q .; then
+    echo "==> Trusting GitHub Actions: $subject"
+    az ad app federated-credential create --id "$APP_ID" --parameters "{
+      \"name\": \"$name\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$subject\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]
+    }" --output none
+  fi
+}
+add_trust github-main "repo:${GITHUB_REPO}:ref:refs/heads/main"
+add_trust github-main-immutable "repo:${OWNER}@${OWNER_ID}/${NAME}@${REPO_NUM_ID}:ref:refs/heads/main"
 
 echo "==> Granting least-privilege access (push images + update ChurchOS apps only)"
 az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \
