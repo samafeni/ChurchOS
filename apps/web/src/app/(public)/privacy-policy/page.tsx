@@ -16,7 +16,7 @@ export default function PrivacyPolicyPage() {
 
         <Card className="mt-6 border-2 border-gold">
           <CardBody>
-            <p className="text-sm font-medium text-ink">
+            <p className="text-[15px] font-medium text-ink">
               Draft — pending legal review. This page accurately describes how ChurchOS is built to handle data,
               but has not yet been reviewed by a solicitor or data protection professional. Do not treat it as
               final until it has been.

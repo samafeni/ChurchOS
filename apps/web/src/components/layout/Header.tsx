@@ -36,7 +36,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
           <Logo />
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm font-medium md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 text-[16px] font-medium lg:flex" aria-label="Main">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -54,7 +54,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
           {action}
         </nav>
 
-        <div className="flex items-center gap-2.5 md:hidden">
+        <div className="flex items-center gap-2.5 lg:hidden">
           {action}
           <button
             type="button"
@@ -71,9 +71,9 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
       </div>
 
       {open && (
-        <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-midnight-ink/95 p-2 shadow-2xl backdrop-blur md:hidden">
+        <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-midnight-ink/95 p-2 shadow-2xl backdrop-blur lg:hidden">
           {[...links, { href: '/login', label: 'Sign in' }].map((link) => (
-            <Link key={link.href} href={link.href} className="block rounded-xl px-4 py-3.5 text-base text-ivory hover:bg-ivory/10">
+            <Link key={link.href} href={link.href} className="block rounded-xl px-4 py-3.5 text-[18px] text-ivory hover:bg-ivory/10">
               {link.label}
             </Link>
           ))}

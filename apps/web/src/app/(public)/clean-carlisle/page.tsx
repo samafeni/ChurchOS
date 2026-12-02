@@ -29,7 +29,7 @@ export default function CleanCarlislePage() {
         lede="Our church family heads out in hi-vis to clear litter from the streets, lanes and bus stops around us. It's our way of serving the city we love, and everyone is welcome to join in."
         image={{ src: '/images/clean-street.jpg', alt: 'Clean Carlisle volunteers walking down a residential street with litter bags', position: 'center 55%' }}
       >
-        <a href="#volunteer" className="btn-glow bg-brass px-7 py-4 text-[15px] font-semibold text-midnight hover:bg-brass-light">
+        <a href="#volunteer" className="btn-glow bg-brass px-7 py-4 text-[17px] font-semibold text-midnight hover:bg-brass-light">
           Volunteer with us
         </a>
       </PageHero>
@@ -37,7 +37,7 @@ export default function CleanCarlislePage() {
       <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
         <div className="grid items-end gap-8 md:grid-cols-2">
           <SectionTitle eyebrow="WHY WE DO IT" title={<>Faith you can <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">see on the street.</span></>} />
-          <p className="text-[17px] leading-relaxed text-[#3E4456]">
+          <p className="text-[19px] leading-relaxed text-[#3E4456]">
             A cleaner street is a small, practical act of love for our neighbours. Clean-ups are a chance to meet people, care for Carlisle and show that
             church is more than Sunday morning.
           </p>

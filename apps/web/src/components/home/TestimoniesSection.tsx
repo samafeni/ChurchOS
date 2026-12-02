@@ -23,7 +23,7 @@ export async function TestimoniesSection() {
             <Card key={testimony.id}>
               <CardBody>
                 <p className="text-ink-soft">&ldquo;{testimony.content}&rdquo;</p>
-                <p className="mt-3 text-sm font-medium text-ink">— {testimony.displayName}</p>
+                <p className="mt-3 text-[15px] font-medium text-ink">— {testimony.displayName}</p>
               </CardBody>
             </Card>
           ))}

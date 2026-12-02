@@ -32,7 +32,7 @@ function Row({ hidden = false }: { hidden?: boolean }) {
 
 export function AnnouncementTicker() {
   return (
-    <div className="ticker relative overflow-hidden border-b border-ivory/10 bg-midnight-ink/80 text-[12.5px] tracking-[0.04em] text-brass-light backdrop-blur" aria-label="Announcements">
+    <div className="ticker relative overflow-hidden border-b border-ivory/10 bg-midnight-ink/80 text-[14px] tracking-[0.04em] text-brass-light backdrop-blur" aria-label="Announcements">
       <div className="ticker-track flex w-max py-2.5">
         <Row />
         <Row hidden />

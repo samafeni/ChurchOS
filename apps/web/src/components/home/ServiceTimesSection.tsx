@@ -11,11 +11,11 @@ export function ServiceTimesSection() {
           <div className="flex flex-col gap-2">
             {churchProfile.serviceTimes.map((service) => (
               <div key={service.label} className="flex items-baseline gap-3">
-                <span className="font-display text-lg font-semibold text-ink">{service.label}</span>
+                <span className="font-display text-[21px] font-semibold text-ink">{service.label}</span>
                 <span className="text-ink-soft">{service.time}</span>
               </div>
             ))}
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
+            <p className="mt-1 flex items-center gap-1.5 text-[15px] text-ink-soft">
               <MapPin className="h-4 w-4" aria-hidden />
               {churchProfile.address}
             </p>

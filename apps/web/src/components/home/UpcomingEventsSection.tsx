@@ -33,8 +33,8 @@ export async function UpcomingEventsSection() {
               <Card className="h-full transition-shadow hover:shadow-md">
                 <CardBody className="flex flex-col gap-2">
                   <Badge tone="navy">{formatEventTime(event.startsAt)}</Badge>
-                  <p className="font-display text-lg font-semibold text-ink">{event.title}</p>
-                  <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                  <p className="font-display text-[21px] font-semibold text-ink">{event.title}</p>
+                  <p className="flex items-center gap-1.5 text-[15px] text-ink-soft">
                     {event.format === 'ONLINE' ? (
                       <Video className="h-4 w-4" aria-hidden />
                     ) : (

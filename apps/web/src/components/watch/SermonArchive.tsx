@@ -58,15 +58,15 @@ export function SermonArchive({ sermons }: { sermons: ArchiveSermon[] }) {
           {filtered.map((sermon) => (
             <Card key={sermon.id} className="flex flex-col">
               <CardBody className="flex flex-1 flex-col gap-2">
-                <p className="font-display text-lg font-semibold text-ink">{sermon.title}</p>
-                {sermon.series && <p className="text-sm text-ink-soft">{sermon.series.name}</p>}
-                {sermon.speaker && <p className="text-sm text-ink-soft">{sermon.speaker.name}</p>}
+                <p className="font-display text-[21px] font-semibold text-ink">{sermon.title}</p>
+                {sermon.series && <p className="text-[15px] text-ink-soft">{sermon.series.name}</p>}
+                {sermon.speaker && <p className="text-[15px] text-ink-soft">{sermon.speaker.name}</p>}
                 <div className="mt-auto flex items-center gap-3 pt-2">
-                  <Link href={`/watch/${sermon.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-navy hover:underline">
+                  <Link href={`/watch/${sermon.id}`} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-navy hover:underline">
                     <PlayCircle className="h-4 w-4" /> Watch
                   </Link>
                   {sermon.allowDownload && (
-                    <span className="inline-flex items-center gap-1.5 text-sm text-ink-soft">
+                    <span className="inline-flex items-center gap-1.5 text-[15px] text-ink-soft">
                       <Download className="h-4 w-4" /> Download
                     </span>
                   )}

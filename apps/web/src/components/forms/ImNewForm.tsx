@@ -103,7 +103,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
             </>
           )}
 
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
 
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Submitting…' : "I'm New"}

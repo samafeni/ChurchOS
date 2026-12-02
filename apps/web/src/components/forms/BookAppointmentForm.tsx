@@ -67,7 +67,7 @@ export function BookAppointmentForm() {
           <Input name="guestName" label="Your name" required />
           <Input name="guestEmail" type="email" label="Email" required />
           <Input name="guestPhone" type="tel" label="Phone (optional)" />
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" intent="secondary" disabled={isSubmitting}>
             {isSubmitting ? 'Requesting…' : 'Book Appointment'}
           </Button>

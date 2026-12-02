@@ -22,9 +22,9 @@ export function PageHero({ eyebrow, title, lede, image, children }: PageHeroProp
         </>
       )}
       <div className="mx-auto max-w-7xl px-5 pb-14 pt-12 md:px-8 md:pb-14 md:pt-20">
-        <p className="text-[11px] font-semibold tracking-[0.28em] text-brass-light md:text-xs">{eyebrow}</p>
+        <p className="text-[14px] font-semibold tracking-[0.28em] text-brass-light md:text-[14px]">{eyebrow}</p>
         <h1 className="mt-4 max-w-3xl font-display text-[40px] font-semibold leading-[1.04] md:text-[64px] uppercase tracking-[0.01em]">{title}</h1>
-        {lede && <p className="mt-5 max-w-xl text-base leading-relaxed text-ivory/80 md:text-lg">{lede}</p>}
+        {lede && <p className="mt-5 max-w-xl text-[18px] leading-relaxed text-ivory/80 md:text-[21px]">{lede}</p>}
         {children && <div className="mt-8">{children}</div>}
       </div>
     </section>
@@ -49,7 +49,7 @@ export function FormLayout({ aside, children }: { aside: ReactNode; children: Re
 export function SectionTitle({ eyebrow, title, className = '' }: { eyebrow: string; title: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <p className="text-xs font-semibold tracking-[0.28em] text-forest">{eyebrow}</p>
+      <p className="text-[14px] font-semibold tracking-[0.28em] text-forest">{eyebrow}</p>
       <h2 className="mt-3 font-display text-[32px] font-semibold leading-[1.08] text-midnight md:text-[44px] uppercase tracking-[0.01em]">{title}</h2>
     </div>
   );

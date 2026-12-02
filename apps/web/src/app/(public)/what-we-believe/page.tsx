@@ -66,15 +66,15 @@ export default function WhatWeBelievePage() {
           {BELIEFS.map((belief, index) => (
             <div key={belief.title} className="bg-white p-7 md:p-10">
               <p className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-sm text-brass-dark">{String(index + 1).padStart(2, '0')}</span>
-                <span className="text-xs font-semibold tracking-[0.14em] text-forest">{belief.scripture.toUpperCase()}</span>
+                <span className="font-display text-[15px] text-brass-dark">{String(index + 1).padStart(2, '0')}</span>
+                <span className="text-[14px] font-semibold tracking-[0.14em] text-forest">{belief.scripture.toUpperCase()}</span>
               </p>
               <p className="mt-4 font-display text-[26px] font-semibold text-midnight uppercase tracking-[0.01em]">{belief.title}</p>
               <p className="mt-3 text-[#3E4456]">{belief.statement}</p>
             </div>
           ))}
         </div>
-        <p className="mt-12 text-[17px] text-[#3E4456]">
+        <p className="mt-12 text-[19px] text-[#3E4456]">
           Want to talk about any of this?{' '}
           <Link href="/contact" className="border-b border-brass pb-0.5 font-medium text-midnight">Get in touch</Link>
         </p>

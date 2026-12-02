@@ -10,76 +10,78 @@ const EXPLORE = [
   { href: '/events', label: 'Events' },
   { href: '/training', label: 'Training' },
   { href: '/clean-carlisle', label: 'Clean Carlisle' },
+  { href: '/prayer-request', label: 'Prayer' },
   { href: '/give', label: 'Give' },
 ];
 
+const label = 'text-[14px] font-semibold tracking-[0.22em] text-brass-light';
+
 export function Footer() {
   return (
-    <footer className="bg-midnight-deep pb-20 text-ivory/70 md:pb-0">
+    <footer className="bg-midnight-deep pb-20 text-[17px] text-ivory/75 md:pb-0">
+      {/* Closing invitation — one slim strip */}
       <div className="relative isolate overflow-hidden border-b border-ivory/10">
-        <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 h-[300px] w-[640px] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(200,146,42,.22),rgba(11,77,44,.12)_55%,transparent)] blur-2xl" />
-        <div className="mx-auto max-w-3xl px-5 py-14 text-center md:py-16">
-          <p className="text-[11px] font-semibold tracking-[0.28em] text-brass-light md:text-xs">NEW HERE?</p>
-          <p className="mt-5 font-display text-[40px] font-semibold leading-[1.05] text-ivory md:text-[64px] uppercase tracking-[0.01em]">
-            Your seat is waiting. <span className="font-accent italic font-normal normal-case tracking-normal text-brass-light">See you on Sunday.</span>
-          </p>
-          <p className="mt-5 text-ivory/65">Solemn Service 10am · Celebration Service 11am · Botcherby Community Centre</p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-7">
-            <Link href="/im-new" className="btn-glow bg-brass px-8 py-4 text-[15px] text-midnight hover:bg-brass-light">
+        <div aria-hidden className="absolute -left-20 top-1/2 -z-10 h-[220px] w-[520px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(200,146,42,.2),transparent)] blur-2xl" />
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 md:flex-row md:items-center md:justify-between md:px-8 md:py-10">
+          <div>
+            <p className="font-display text-[32px] font-semibold uppercase leading-none tracking-[0.01em] text-ivory md:text-[40px]">
+              Your seat is waiting. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-light">See you on Sunday.</span>
+            </p>
+            <p className="mt-2 text-ivory/70">Solemn Service 10am · Celebration Service 11am · Botcherby Community Centre</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-5">
+            <Link href="/im-new" className="btn-glow bg-brass px-7 py-3.5 text-[17px] text-midnight hover:bg-brass-light">
               Plan your visit
             </Link>
             <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-b border-ivory/40 pb-0.5 font-medium text-ivory">
-              <BrandIcon brand="whatsapp" className="h-4 w-4 text-[#25D366]" />
-              Join our WhatsApp community
+              <BrandIcon brand="whatsapp" className="h-[18px] w-[18px] text-[#25D366]" />
+              WhatsApp community
             </a>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-7xl flex-wrap gap-10 px-5 pb-8 pt-12 md:gap-14 md:px-8 md:pt-12">
-        <div className="min-w-0 flex-[2_1_380px]">
+      {/* Footer columns */}
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-10 md:grid-cols-[1.3fr_1fr_1.3fr] md:gap-12 md:px-8">
+        <div>
           <Logo size="sm" />
-          <p className="mt-4 max-w-sm text-[15px]">A Spirit-filled church for all people, in the heart of Carlisle.</p>
+          <p className="mt-4 max-w-xs">A Spirit-filled church for all people, in the heart of Carlisle.</p>
           <SocialRow className="mt-5" />
         </div>
 
-        <div className="flex min-w-0 flex-[1_1_160px] flex-col gap-2.5 text-[15px]">
-          <p className="mb-2 text-[11px] font-semibold tracking-[0.22em] text-brass-light">VISIT</p>
+        <div className="flex flex-col gap-2">
+          <p className={`${label} mb-2`}>VISIT</p>
           <span>Botcherby Community Centre</span>
-          <span>Victoria Road, Carlisle</span>
-          <span>CA1 2UE</span>
-          <a href={`mailto:${churchProfile.email}`} className="mt-2 text-ivory/70 underline hover:text-ivory">
+          <span>Victoria Road, Carlisle CA1 2UE</span>
+          <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="text-ivory underline-offset-4 hover:underline">
+            Get directions
+          </a>
+          <a href={`mailto:${churchProfile.email}`} className="mt-1 text-ivory/75 underline underline-offset-4 hover:text-ivory">
             {churchProfile.email}
           </a>
         </div>
 
-        <nav aria-label="Footer" className="flex min-w-0 flex-[1_1_160px] flex-col gap-2.5 text-[15px]">
-          <p className="mb-2 text-[11px] font-semibold tracking-[0.22em] text-brass-light">EXPLORE</p>
-          {EXPLORE.map((l) => (
-            <Link key={l.href} href={l.href} className="text-ivory/70 hover:text-ivory">
-              {l.label}
-            </Link>
-          ))}
+        <nav aria-label="Footer">
+          <p className={`${label} mb-4`}>EXPLORE</p>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-2">
+            {EXPLORE.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="hover:text-ivory">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ivory">
+                All links
+              </a>
+            </li>
+          </ul>
         </nav>
-
-        <div className="flex min-w-0 flex-[1_1_160px] flex-col gap-2.5 text-[15px]">
-          <p className="mb-2 text-[11px] font-semibold tracking-[0.22em] text-brass-light">FOLLOW</p>
-          {(['youtube', 'facebook', 'instagram', 'tiktok'] as const).map((b, i) => (
-            <a key={b} href={churchProfile.socials[i].href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 text-ivory/70 hover:text-ivory">
-              <BrandIcon brand={b} className="h-4 w-4" />
-              {churchProfile.socials[i].label}
-            </a>
-          ))}
-          <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="text-ivory/70 hover:text-ivory">
-            All links
-          </a>
-        </div>
       </div>
 
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-ivory/10 px-5 py-6 text-[13px] text-ivory/55 md:px-8 md:pb-10">
-        <span className="flex items-center gap-3">
-          A parish of The Redeemed Christian Church of God · Registered charity {churchProfile.charityNumber}
-        </span>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-ivory/10 px-5 py-5 text-[15px] text-ivory/60 md:px-8">
+        <span>A parish of The Redeemed Christian Church of God · Registered charity {churchProfile.charityNumber}</span>
         <span>
           <Link href="/privacy-policy" className="underline hover:text-ivory">Privacy</Link> ·{' '}
           <Link href="/terms-of-use" className="underline hover:text-ivory">Terms</Link>

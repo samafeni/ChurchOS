@@ -43,11 +43,11 @@ export default function GivePage() {
         {WAYS.map((w, i) => (
           <GlowCard key={w.eyebrow} href={w.href} external tone={i === 0 ? 'navy' : 'green'} fill={i === 0 ? '#0E1E45' : '#0B4D2C'} bodyClassName="min-h-[240px] justify-between p-8 text-ivory md:p-11">
             <div>
-              <p className="text-xs font-semibold tracking-[0.22em] text-brass-light">{w.eyebrow}</p>
+              <p className="text-[14px] font-semibold tracking-[0.22em] text-brass-light">{w.eyebrow}</p>
               <p className="mt-4 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] md:text-[36px]">{w.title}</p>
               <p className="mt-4 max-w-md text-ivory/75">{w.body}</p>
             </div>
-            <span className="btn-square mt-8 gap-3 self-start bg-ivory px-6 py-3.5 text-[15px] text-midnight">
+            <span className="btn-square mt-8 gap-3 self-start bg-ivory px-6 py-3.5 text-[17px] text-midnight">
               {w.cta}
               <ArrowUpRight className="h-4 w-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </span>
@@ -58,7 +58,7 @@ export default function GivePage() {
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
         <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line md:grid-cols-2">
           <div className="bg-white p-8 md:p-10">
-            <p className="text-xs font-semibold tracking-[0.22em] text-forest">GIFT AID</p>
+            <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">GIFT AID</p>
             <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Add 25% at no cost to you</p>
             <p className="mt-3 text-[#3E4456]">If you pay UK tax, a one-off declaration lets us claim an extra 25p for every £1 you give.</p>
             <Link href="/gift-aid" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
@@ -66,7 +66,7 @@ export default function GivePage() {
             </Link>
           </div>
           <div className="bg-white p-8 md:p-10">
-            <p className="text-xs font-semibold tracking-[0.22em] text-forest">ALL LINKS</p>
+            <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">ALL LINKS</p>
             <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Everything in one place</p>
             <p className="mt-3 text-[#3E4456]">Giving, our WhatsApp community, Zoom meetings and the new members form.</p>
             <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">

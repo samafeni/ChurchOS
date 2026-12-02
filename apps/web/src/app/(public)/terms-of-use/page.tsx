@@ -11,7 +11,7 @@ export default function TermsOfUsePage() {
 
         <Card className="mt-6 border-2 border-gold">
           <CardBody>
-            <p className="text-sm font-medium text-ink">
+            <p className="text-[15px] font-medium text-ink">
               Draft — pending legal review, same as the Privacy Policy. Do not treat this as final until a
               solicitor has reviewed it.
             </p>

@@ -56,7 +56,7 @@ export function OnlineCaptureForm({ eventId }: { eventId: string }) {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input name="name" label="Your name" required />
           <Input name="email" type="email" label="Email" required />
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Please wait…' : 'Get the join link'}
           </Button>

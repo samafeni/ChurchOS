@@ -14,7 +14,7 @@ export function CtaBanner() {
             mismatched variant. */}
         <Link
           href="/im-new"
-          className="inline-flex h-12 items-center justify-center rounded-md bg-white px-6 text-base font-medium text-navy-700 transition-colors hover:bg-gold-50"
+          className="inline-flex h-12 items-center justify-center rounded-md bg-white px-6 text-[18px] font-medium text-navy-700 transition-colors hover:bg-gold-50"
         >
           I&apos;m New
         </Link>

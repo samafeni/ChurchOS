@@ -12,7 +12,7 @@ export function WelcomeMessage() {
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <Avatar firstName="Samuel" lastName="Afeni" size="lg" />
           <div className="rounded-md border border-dashed border-ink/15 px-4 py-3 text-ink-soft">
-            <p className="text-sm">
+            <p className="text-[15px]">
               Pastor Samuel and Christabel Afeni&apos;s welcome message goes here — added from the admin Church
               Profile settings, not hardcoded in the page.
             </p>

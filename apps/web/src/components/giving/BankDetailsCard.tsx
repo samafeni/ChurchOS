@@ -17,7 +17,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between border-b border-ink/10 py-2 last:border-0">
       <div>
-        <p className="text-xs uppercase tracking-wide text-ink-faint">{label}</p>
+        <p className="text-[14px] uppercase tracking-wide text-ink-faint">{label}</p>
         <p className="font-medium text-ink">{value}</p>
       </div>
       <button onClick={copy} type="button" className="text-ink-soft hover:text-navy" aria-label={`Copy ${label}`}>

@@ -65,12 +65,12 @@ export function TestimonyForm() {
             <Input name="videoUrl" label="Video link (YouTube, Bunny.net, etc.)" required />
           )}
 
-          <label className="flex items-center gap-2 text-sm text-ink">
+          <label className="flex items-center gap-2 text-[15px] text-ink">
             <input type="checkbox" name="isAnonymous" className="h-4 w-4 rounded border-ink/30" />
             Share anonymously as &ldquo;A member of RCCG Carlisle&rdquo;
           </label>
 
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
 
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Submitting…' : 'Share Testimony'}

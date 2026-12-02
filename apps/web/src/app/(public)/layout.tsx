@@ -22,8 +22,8 @@ const MOBILE_NAV_ITEMS = [
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pb-16 md:pb-0">
-      <Header links={HEADER_LINKS} action={<Link href="/give" className="btn-square bg-ivory px-5 py-2.5 text-sm text-midnight hover:bg-white">Give</Link>} />
+    <div className="pb-16 text-[18px] leading-relaxed md:pb-0">
+      <Header links={HEADER_LINKS} action={<Link href="/give" className="btn-square bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white sm:px-5 sm:py-2.5">Give</Link>} />
       {children}
       <Footer />
       <BottomNav items={MOBILE_NAV_ITEMS} />

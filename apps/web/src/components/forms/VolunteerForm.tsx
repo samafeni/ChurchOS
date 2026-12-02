@@ -94,11 +94,11 @@ export function VolunteerForm() {
             ]}
           />
           <Textarea label="Anything we should know? (optional)" name="message" rows={3} />
-          <label className="flex items-start gap-3 text-sm text-[#5A5F6E]">
+          <label className="flex items-start gap-3 text-[15px] text-[#5A5F6E]">
             <input type="checkbox" required className="mt-1 h-4 w-4 accent-[#0B4D2C]" />
             I&apos;m 18 or over, or I&apos;ll come with a parent or guardian who is volunteering too.
           </label>
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" size="lg" disabled={isSubmitting}>
             {isSubmitting ? 'Sending…' : 'Sign me up'}
           </Button>

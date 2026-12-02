@@ -66,16 +66,16 @@ export function PrayerRequestForm() {
           <Select name="category" label="Category" required options={CATEGORIES} />
           <Textarea name="request" label="Your prayer request" required rows={5} />
 
-          <label className="flex items-center gap-2 text-sm text-ink">
+          <label className="flex items-center gap-2 text-[15px] text-ink">
             <input type="checkbox" name="isUrgent" className="h-4 w-4 rounded border-ink/30" />
             This is urgent
           </label>
-          <label className="flex items-center gap-2 text-sm text-ink">
+          <label className="flex items-center gap-2 text-[15px] text-ink">
             <input type="checkbox" name="shareAnonymously" className="h-4 w-4 rounded border-ink/30" />
             I'm comfortable sharing this anonymously with our prayer team
           </label>
 
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
 
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Submitting…' : 'Submit Request'}

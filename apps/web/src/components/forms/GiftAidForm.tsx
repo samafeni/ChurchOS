@@ -53,7 +53,7 @@ export function GiftAidForm() {
           <Input name="email" type="email" label="Email" required />
           <Input name="homeAddress" label="Home address" required />
           <Input name="postcode" label="Postcode" required />
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Submitting…' : 'Confirm Gift Aid Declaration'}
           </Button>

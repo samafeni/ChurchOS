@@ -18,8 +18,8 @@ export const buttonVariants = cva(
         ghost: 'text-midnight hover:bg-midnight/5',
       },
       size: {
-        sm: 'h-9 px-4 text-sm',
-        md: 'h-11 px-6 text-sm',
+        sm: 'h-9 px-4 text-[15px]',
+        md: 'h-11 px-6 text-[15px]',
         lg: 'h-14 px-8 text-[15px]',
       },
     },

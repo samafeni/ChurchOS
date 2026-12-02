@@ -33,7 +33,7 @@ export function StatCard({ label, value, icon, tone = 'neutral', className }: St
       )}
       <div>
         <p className="font-display text-2xl font-semibold text-ink">{value}</p>
-        <p className="text-sm text-ink-soft">{label}</p>
+        <p className="text-[15px] text-ink-soft">{label}</p>
       </div>
     </Card>
   );

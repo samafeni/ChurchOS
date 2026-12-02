@@ -23,7 +23,7 @@ export default async function WatchPage() {
         image={{ src: '/images/hero-worship.jpg', alt: 'A Sunday service at Botcherby Community Centre', position: 'center 40%' }}
         lede="Join us on Sundays, or catch up on the sermon archive."
       >
-        <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+        <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[17px] font-semibold text-midnight">
           <BrandIcon brand="youtube" className="h-5 w-5 text-[#FF0000]" />
           Subscribe on YouTube
         </a>

@@ -35,7 +35,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
             key={item.href}
             href={item.href}
             className={cn(
-              'flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium',
+              'flex flex-1 flex-col items-center gap-1 py-2.5 text-[13px] font-medium',
               isActive ? 'text-midnight' : 'text-[#7A7E8C]',
             )}
             aria-current={isActive ? 'page' : undefined}

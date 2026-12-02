@@ -33,7 +33,7 @@ export function GiveFlow({ specialProjects }: { specialProjects: SpecialProjectS
       <Select label="What would you like to give to?" value={category} onChange={(e) => setCategory(e.target.value)} options={CATEGORIES} />
 
       {category === 'TITHE' && (
-        <p className="rounded-md border border-dashed border-ink/15 px-4 py-3 text-sm text-ink-soft">
+        <p className="rounded-md border border-dashed border-ink/15 px-4 py-3 text-[15px] text-ink-soft">
           Members: your Tithe Card is available from your portal once you&apos;re signed in.
         </p>
       )}
@@ -41,7 +41,7 @@ export function GiveFlow({ specialProjects }: { specialProjects: SpecialProjectS
       {category === 'SPECIAL_PROJECT' && (
         <div className="grid gap-4 sm:grid-cols-2">
           {specialProjects.length === 0 ? (
-            <p className="text-sm text-ink-soft">No special projects are open right now.</p>
+            <p className="text-[15px] text-ink-soft">No special projects are open right now.</p>
           ) : (
             specialProjects.map((project) => {
               const target = Number(project.targetAmount);
@@ -51,11 +51,11 @@ export function GiveFlow({ specialProjects }: { specialProjects: SpecialProjectS
                 <Card key={project.id}>
                   <CardBody>
                     <p className="font-display font-semibold text-ink">{project.name}</p>
-                    {project.description && <p className="mt-1 text-sm text-ink-soft">{project.description}</p>}
+                    {project.description && <p className="mt-1 text-[15px] text-ink-soft">{project.description}</p>}
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-navy-50">
                       <div className="h-full bg-gold-600" style={{ width: `${percent}%` }} />
                     </div>
-                    <p className="mt-1 text-xs text-ink-faint">
+                    <p className="mt-1 text-[14px] text-ink-faint">
                       £{current.toLocaleString()} of £{target.toLocaleString()} · ends{' '}
                       {new Date(project.endDate).toLocaleDateString('en-GB')}
                     </p>
@@ -80,7 +80,7 @@ export function GiveFlow({ specialProjects }: { specialProjects: SpecialProjectS
 
       {isUkTaxpayer === 'yes' && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-ink-soft">
+          <p className="text-[15px] text-ink-soft">
             Complete a Gift Aid declaration first — it means we can claim an extra 25p for every £1 you give, at no
             cost to you.
           </p>
@@ -100,14 +100,14 @@ export function GiveFlow({ specialProjects }: { specialProjects: SpecialProjectS
               Give via Stewardship →
             </a>
           ) : (
-            <p className="rounded-md border border-dashed border-ink/15 px-4 py-3 text-sm text-ink-soft">
+            <p className="rounded-md border border-dashed border-ink/15 px-4 py-3 text-[15px] text-ink-soft">
               Add the church&apos;s Stewardship giving page link in Settings — not linked yet.
             </p>
           )}
 
           {isUkTaxpayer === 'yes' && (
             <>
-              <p className="text-sm text-ink-soft">Or give directly by bank transfer:</p>
+              <p className="text-[15px] text-ink-soft">Or give directly by bank transfer:</p>
               <BankDetailsCard />
             </>
           )}

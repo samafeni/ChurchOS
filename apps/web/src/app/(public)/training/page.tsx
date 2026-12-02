@@ -48,18 +48,18 @@ export default function TrainingPage() {
 
       <section className="mx-auto grid max-w-7xl gap-8 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
         <SectionTitle eyebrow="WHY WE TRAIN" title={<>A church that <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">builds people</span></>} />
-        <div className="flex flex-col gap-4 text-[17px] leading-relaxed text-[#3E4456]">
+        <div className="flex flex-col gap-4 text-[19px] leading-relaxed text-[#3E4456]">
           <p>Attending Sunday service is the beginning, not the whole. We believe that every person who walks through our doors carries a gift, a calling, and a capacity that God wants to develop.</p>
           <p>Our training programmes are not academic exercises. They are practical, grounded in Scripture, and designed to produce disciples who know who they are and what they are here to do.</p>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
-        <p className="text-xs font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
+        <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           {PROGRAMMES.map((p, i) => (
             <GlowCard key={p.title} tone={(['gold', 'green', 'navy', 'green'] as const)[i]} bodyClassName="p-7 md:p-9">
-              <span className="self-start rounded-md bg-forest px-2.5 py-1 font-display text-[13px] font-semibold uppercase tracking-[0.14em] text-ivory">{p.tag}</span>
+              <span className="self-start rounded-md bg-forest px-2.5 py-1 font-display text-[15px] font-semibold uppercase tracking-[0.14em] text-ivory">{p.tag}</span>
               <h3 className="mt-4 font-display text-[28px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">{p.title}</h3>
               <p className="mt-2 font-semibold text-forest">{p.who}</p>
               <p className="mt-3 leading-relaxed text-[#3E4456]">{p.body}</p>
@@ -71,19 +71,19 @@ export default function TrainingPage() {
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl bg-forest p-7 text-ivory md:p-10">
-            <p className="text-xs font-semibold tracking-[0.24em] text-brass-light">DEEPER STUDY</p>
+            <p className="text-[14px] font-semibold tracking-[0.24em] text-brass-light">DEEPER STUDY</p>
             <h3 className="mt-3 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em]">RCCG Open Bible College</h3>
             <p className="mt-3 text-ivory/80">As part of the Redeemed Christian Church of God, our members have access to the RCCG Open Bible College, a formal theological education programme for deeper study of Scripture, ministry and Christian leadership.</p>
-            <Link href="/contact" className="btn-square mt-6 bg-ivory px-6 py-3.5 text-[15px] text-midnight">
+            <Link href="/contact" className="btn-square mt-6 bg-ivory px-6 py-3.5 text-[17px] text-midnight">
               Ask about Open Bible College <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="rounded-2xl border border-ivory-line bg-white p-7 md:p-10">
-            <p className="text-xs font-semibold tracking-[0.24em] text-forest">READY TO GROW?</p>
+            <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">READY TO GROW?</p>
             <h3 className="mt-3 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">Talk to us about next steps</h3>
             <p className="mt-3 text-[#3E4456]">Whether you are brand new to faith or looking to step into leadership, we will point you in the right direction.</p>
             <div className="mt-6 flex flex-wrap items-center gap-4">
-              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[15px] text-midnight">
+              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[17px] text-midnight">
                 <BrandIcon brand="whatsapp" className="h-4 w-4" /> Message us on WhatsApp
               </a>
               <Link href="/login" className="border-b border-brass pb-0.5 font-semibold text-midnight">

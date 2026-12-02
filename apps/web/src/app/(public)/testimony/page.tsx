@@ -24,7 +24,7 @@ export default async function TestimonyPage() {
           {testimonies.map((t) => (
             <figure key={t.id} className="flex flex-col justify-between rounded-2xl border border-ivory-line bg-white p-8">
               <blockquote className="font-display text-xl font-medium leading-relaxed text-midnight">&ldquo;{t.content}&rdquo;</blockquote>
-              <figcaption className="mt-6 text-sm font-semibold tracking-wide text-brass-dark">{t.displayName}</figcaption>
+              <figcaption className="mt-6 text-[15px] font-semibold tracking-wide text-brass-dark">{t.displayName}</figcaption>
             </figure>
           ))}
         </section>

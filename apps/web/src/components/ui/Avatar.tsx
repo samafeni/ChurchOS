@@ -10,9 +10,9 @@ export interface AvatarProps {
 }
 
 const SIZE_CLASSES = {
-  sm: 'h-8 w-8 text-xs',
-  md: 'h-11 w-11 text-sm',
-  lg: 'h-16 w-16 text-lg',
+  sm: 'h-8 w-8 text-[14px]',
+  md: 'h-11 w-11 text-[15px]',
+  lg: 'h-16 w-16 text-[21px]',
 } as const;
 
 // Members without a photo (most of the congregation, early on) still need a

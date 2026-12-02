@@ -4,11 +4,11 @@ import { churchProfile } from '@/lib/church-profile';
 export function AsideList({ title, items }: { title: string; items: [string, string][] }) {
   return (
     <div>
-      <p className="text-xs font-semibold tracking-[0.28em] text-forest">{title.toUpperCase()}</p>
+      <p className="text-[14px] font-semibold tracking-[0.28em] text-forest">{title.toUpperCase()}</p>
       <ol className="mt-8 flex flex-col">
         {items.map(([h, b], i) => (
           <li key={h} className="flex gap-5 border-t border-ivory-line py-6 first:border-t-0 first:pt-0">
-            <span className="font-display text-sm text-brass-dark">{String(i + 1).padStart(2, '0')}</span>
+            <span className="font-display text-[15px] text-brass-dark">{String(i + 1).padStart(2, '0')}</span>
             <div>
               <p className="font-display text-xl text-midnight uppercase tracking-[0.01em]">{h}</p>
               <p className="mt-1.5 text-[#3E4456]">{b}</p>

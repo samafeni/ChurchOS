@@ -54,7 +54,7 @@ export function RsvpForm({ eventId }: { eventId: string }) {
           <Input name="guestName" label="Your name" required />
           <Input name="guestEmail" type="email" label="Email" required />
           <Input name="guestCount" type="number" min={0} defaultValue={0} label="Number of additional guests" />
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" intent="primary" disabled={isSubmitting}>
             {isSubmitting ? 'Submitting…' : 'RSVP'}
           </Button>

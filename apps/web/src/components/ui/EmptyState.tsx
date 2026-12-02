@@ -14,8 +14,8 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-ivory-line bg-white px-6 py-10 text-center">
       {icon}
-      <p className="font-display text-lg font-medium text-ink">{title}</p>
-      {description && <p className="max-w-sm text-sm text-ink-soft">{description}</p>}
+      <p className="font-display text-[21px] font-medium text-ink">{title}</p>
+      {description && <p className="max-w-sm text-[15px] text-ink-soft">{description}</p>}
       {action}
     </div>
   );
