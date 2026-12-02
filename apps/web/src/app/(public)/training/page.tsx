@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { BrandIcon } from '@/components/layout/SocialIcons';
 import { churchProfile } from '@/lib/church-profile';
+import { GlowCard } from '@/components/ui/GlowCard';
 
 export const metadata = { title: 'Training — RCCG Carlisle Prayer Chapel' };
 
@@ -55,14 +56,14 @@ export default function TrainingPage() {
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
         <p className="text-xs font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
           {PROGRAMMES.map((p, i) => (
-            <article key={p.title} className={`flex flex-col rounded-2xl p-7 md:p-9 ${i === 0 ? 'bg-midnight text-ivory' : 'border border-ivory-line bg-white'}`}>
-              <span className={`self-start rounded-md px-2.5 py-1 font-display text-[13px] font-semibold uppercase tracking-[0.14em] ${i === 0 ? 'bg-brass text-midnight' : 'bg-forest text-ivory'}`}>{p.tag}</span>
-              <h3 className={`mt-4 font-display text-[28px] font-semibold uppercase leading-tight tracking-[0.01em] ${i === 0 ? '' : 'text-midnight'}`}>{p.title}</h3>
-              <p className={`mt-2 font-semibold ${i === 0 ? 'text-brass-light' : 'text-forest'}`}>{p.who}</p>
-              <p className={`mt-3 leading-relaxed ${i === 0 ? 'text-ivory/80' : 'text-[#3E4456]'}`}>{p.body}</p>
-            </article>
+            <GlowCard key={p.title} tone={(['gold', 'green', 'navy', 'green'] as const)[i]} bodyClassName="p-7 md:p-9">
+              <span className="self-start rounded-md bg-forest px-2.5 py-1 font-display text-[13px] font-semibold uppercase tracking-[0.14em] text-ivory">{p.tag}</span>
+              <h3 className="mt-4 font-display text-[28px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">{p.title}</h3>
+              <p className="mt-2 font-semibold text-forest">{p.who}</p>
+              <p className="mt-3 leading-relaxed text-[#3E4456]">{p.body}</p>
+            </GlowCard>
           ))}
         </div>
       </section>

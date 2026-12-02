@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { PageHero, Accent } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
+import { GlowCard } from '@/components/ui/GlowCard';
 
 export const metadata = { title: 'Give — RCCG Carlisle Prayer Chapel' };
 
@@ -38,25 +39,19 @@ export default function GivePage() {
         lede="Giving is handled securely by Stewardship, a UK Christian charity. Choose where your gift goes; it takes about two minutes."
       />
 
-      <section className="mx-auto grid max-w-7xl gap-5 px-5 py-14 md:grid-cols-2 md:px-8 md:py-20">
-        {WAYS.map((w) => (
-          <a
-            key={w.eyebrow}
-            href={w.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`group flex min-h-[240px] flex-col justify-between rounded-2xl p-8 transition hover:-translate-y-0.5 md:p-11 ${w.tone}`}
-          >
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-14 md:grid-cols-2 md:px-8 md:py-20">
+        {WAYS.map((w, i) => (
+          <GlowCard key={w.eyebrow} href={w.href} external tone={i === 0 ? 'navy' : 'green'} fill={i === 0 ? '#0E1E45' : '#0B4D2C'} bodyClassName="min-h-[240px] justify-between p-8 text-ivory md:p-11">
             <div>
               <p className="text-xs font-semibold tracking-[0.22em] text-brass-light">{w.eyebrow}</p>
-              <p className="mt-4 font-display text-[30px] font-semibold leading-tight md:text-[36px] uppercase tracking-[0.01em]">{w.title}</p>
+              <p className="mt-4 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] md:text-[36px]">{w.title}</p>
               <p className="mt-4 max-w-md text-ivory/75">{w.body}</p>
             </div>
-            <span className="mt-10 btn-square gap-3 self-start bg-ivory px-6 py-3.5 text-[15px] font-semibold text-midnight">
+            <span className="btn-square mt-8 gap-3 self-start bg-ivory px-6 py-3.5 text-[15px] text-midnight">
               {w.cta}
               <ArrowUpRight className="h-4 w-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </span>
-          </a>
+          </GlowCard>
         ))}
       </section>
 

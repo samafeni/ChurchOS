@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, CalendarDays, Church, Globe2 } from 'lucide-react';
 import { churchProfile } from '@/lib/church-profile';
 import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
+import { GlowCard } from '@/components/ui/GlowCard';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-xs font-semibold tracking-[0.24em]';
@@ -212,9 +213,9 @@ export default function HomePage() {
       {/* Next steps */}
       <section className={`${section} pb-14 md:pb-20`}>
         <p className={`${eyebrow} text-forest`}>YOUR NEXT STEP</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-3 md:gap-4">
-          {STEPS.map((s) => (
-            <Link key={s.n} href={s.href} className="group flex flex-col rounded-2xl border border-ivory-line bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-36px_rgba(14,30,69,.5)] md:p-7">
+        <div className="mt-6 grid gap-5 md:grid-cols-3 md:gap-6">
+          {STEPS.map((s, i) => (
+            <GlowCard key={s.n} href={s.href} tone={(['gold', 'green', 'navy'] as const)[i]} bodyClassName="p-6 md:p-7">
               <span className="font-display text-sm font-semibold text-brass-dark">{s.n}</span>
               <span className="mt-2 font-display text-[26px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">{s.title}</span>
               <span className="mt-2 flex-1 text-[#3E4456]">{s.body}</span>
@@ -224,7 +225,7 @@ export default function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </span>
-            </Link>
+            </GlowCard>
           ))}
         </div>
       </section>
