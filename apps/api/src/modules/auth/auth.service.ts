@@ -71,7 +71,8 @@ export class AuthService {
     password: string,
     context: { ipAddress?: string; userAgent?: string },
   ): Promise<{ requires2FA: true; loginToken: string } | ({ requires2FA: false } & IssuedTokens & { person: Person })> {
-    const person = await this.prisma.person.findUnique({ where: { email } });
+    // Emails are matched regardless of capitals (Esther.Onuoha@ = esther.onuoha@).
+    const person = await this.prisma.person.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
     if (!person || !person.passwordHash) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -188,7 +189,8 @@ export class AuthService {
   }
 
   async forgotPassword(email: string): Promise<void> {
-    const person = await this.prisma.person.findUnique({ where: { email } });
+    // Emails are matched regardless of capitals (Esther.Onuoha@ = esther.onuoha@).
+    const person = await this.prisma.person.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
     // Always resolve without revealing whether the account exists.
     if (!person) return;
 
