@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge } from '@/components/ui';
 
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { AccessRoles } from '@/components/admin/AccessRoles';
 import { formatDate } from '@/lib/format';
 
 interface AdminPerson {
@@ -182,6 +183,8 @@ export default function AdminPersonDetailPage() {
           </form>
         </CardBody>
       </Card>
+
+      <AccessRoles personId={id} />
 
       <Card>
         <CardHeader>

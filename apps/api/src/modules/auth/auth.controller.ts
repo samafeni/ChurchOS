@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -128,6 +129,15 @@ export class AuthController {
     const token = req.cookies?.[REFRESH_COOKIE];
     if (token) await this.authService.logout(token);
     res.clearCookie(REFRESH_COOKIE);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Post('register')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async register(@Body() dto: RegisterDto) {
+    await this.authService.register(dto);
+    return { ok: true };
   }
 
   @Public()

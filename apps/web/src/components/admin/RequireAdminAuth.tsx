@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 
-const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN'];
+const ADMIN_ROLES = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'];
 
 // HOD's "simplified dashboard" (§3.1) is scoped to their own team and
 // already lives in the Member Portal (/portal/teams/:id) — it is not this

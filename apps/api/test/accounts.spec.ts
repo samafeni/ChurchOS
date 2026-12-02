@@ -1,0 +1,61 @@
+import 'reflect-metadata';
+jest.mock('otplib', () => ({ generateSecret: jest.fn(), generateURI: jest.fn(), verify: jest.fn() }));
+import { BadRequestException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { effectiveRoles, isChurchEmail } from '../src/common/auth/staff-roles';
+import { AuthService } from '../src/modules/auth/auth.service';
+import { PeopleService } from '../src/modules/people/people.service';
+
+describe('admin rights only on church email accounts', () => {
+  it('recognises @rccgcarlisle.org addresses, case-insensitively', () => {
+    expect(isChurchEmail('Pastor@RCCGCarlisle.org')).toBe(true);
+    expect(isChurchEmail('someone@gmail.com')).toBe(false);
+    expect(isChurchEmail('fake@rccgcarlisle.org.evil.com')).toBe(false);
+  });
+
+  it('drops staff roles from personal emails but keeps member and worker', () => {
+    expect(effectiveRoles('a@gmail.com', ['SUPER_ADMIN', 'ADMIN', 'WORKER', 'MEMBER'])).toEqual(['WORKER', 'MEMBER']);
+    expect(effectiveRoles('a@rccgcarlisle.org', ['ADMIN', 'MEMBER'])).toEqual(['ADMIN', 'MEMBER']);
+  });
+
+  it('refuses to grant admin to a personal email', async () => {
+    const prisma = { person: { findUniqueOrThrow: jest.fn(async () => ({ id: 'p2', email: 'x@gmail.com', parishId: 'par' })) } };
+    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any);
+    await expect(svc.setRoles('p2', ['ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('stops a Super Admin removing their own Super Admin role', async () => {
+    const prisma = { person: { findUniqueOrThrow: jest.fn(async () => ({ id: 'p1', email: 'pastor@rccgcarlisle.org', parishId: 'par' })) } };
+    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any);
+    await expect(svc.setRoles('p1', ['ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('Create an account', () => {
+  const config = { get: (k: string) => (k === 'jwt.accessSecret' ? 'test' : undefined) } as any;
+
+  it('creates a new person without a password and emails a set-password link', async () => {
+    const prisma = {
+      person: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }) => ({ id: 'new', passwordHash: null, ...data })) },
+      parish: { findFirst: jest.fn(async () => ({ id: 'par' })) },
+    };
+    const notifications = { sendAccountSetupEmail: jest.fn() };
+    const svc = new AuthService(prisma as any, new JwtService(), config, notifications as any);
+    await svc.register({ firstName: 'Ada', lastName: 'Obi', email: 'Ada@Example.com' });
+    expect(prisma.person.create.mock.calls[0][0].data.email).toBe('ada@example.com');
+    expect(prisma.person.create.mock.calls[0][0].data).not.toHaveProperty('passwordHash');
+    expect(notifications.sendAccountSetupEmail).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }), expect.any(String), false);
+  });
+
+  it('does not create a duplicate for someone who registered their family already', async () => {
+    const prisma = {
+      person: { findFirst: jest.fn(async () => ({ id: 'old', email: 'ada@example.com', passwordHash: null })), create: jest.fn() },
+      parish: { findFirst: jest.fn() },
+    };
+    const notifications = { sendAccountSetupEmail: jest.fn() };
+    const svc = new AuthService(prisma as any, new JwtService(), config, notifications as any);
+    await svc.register({ firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com' });
+    expect(prisma.person.create).not.toHaveBeenCalled();
+    expect(notifications.sendAccountSetupEmail).toHaveBeenCalledWith(expect.objectContaining({ id: 'old' }), expect.any(String), false);
+  });
+});

@@ -9,6 +9,7 @@ import { Person } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
+import { effectiveRoles } from '../../common/auth/staff-roles';
 
 const BCRYPT_COST = 12;
 const LOCKOUT_THRESHOLD = 5;
@@ -59,9 +60,10 @@ export class AuthService {
     return { accessToken, refreshToken: refreshTokenRaw };
   }
 
-  private async rolesFor(personId: string): Promise<string[]> {
-    const roles = await this.prisma.personRole.findMany({ where: { personId } });
-    return roles.map((r) => r.role);
+  // Staff roles only count on church (@rccgcarlisle.org) accounts.
+  private async rolesFor(person: Pick<Person, 'id' | 'email'>): Promise<string[]> {
+    const roles = await this.prisma.personRole.findMany({ where: { personId: person.id } });
+    return effectiveRoles(person.email, roles.map((r) => r.role));
   }
 
   async login(
@@ -114,7 +116,7 @@ export class AuthService {
       return { requires2FA: true, loginToken };
     }
 
-    const roles = await this.rolesFor(person.id);
+    const roles = await this.rolesFor(person);
     const tokens = await this.issueTokens(person, roles);
     return { requires2FA: false, ...tokens, person };
   }
@@ -131,7 +133,7 @@ export class AuthService {
     await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
 
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: stored.personId } });
-    const roles = await this.rolesFor(person.id);
+    const roles = await this.rolesFor(person);
     return this.issueTokens(person, roles);
   }
 
@@ -147,6 +149,42 @@ export class AuthService {
   // token carries this, so it stops working as soon as the password changes.
   private passwordFingerprint(passwordHash: string | null): string {
     return createHash('sha256').update(passwordHash ?? 'no-password-set').digest('hex').slice(0, 32);
+  }
+
+  // "Create an account". Always answers the same way so nobody can tell
+  // whether an email is registered. Ownership of the email is proved by the
+  // set-password link it receives; no password is accepted here.
+  async register(dto: { firstName: string; lastName: string; email: string }): Promise<void> {
+    const email = dto.email.trim().toLowerCase();
+    let person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+    if (!person) {
+      const parish = await this.prisma.parish.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' } });
+      if (!parish) return;
+      person = await this.prisma.person.create({
+        data: {
+          parishId: parish.id,
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
+          email,
+          referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
+          intakeNotes: { source: 'create-account' },
+        },
+      });
+    }
+    const token = await this.signPasswordToken(person);
+    await this.notifications.sendAccountSetupEmail(person, token, !!person.passwordHash);
+  }
+
+  private async signPasswordToken(person: Person): Promise<string> {
+    const payload: PasswordResetPayload = {
+      sub: person.id,
+      purpose: 'password-reset',
+      pwf: this.passwordFingerprint(person.passwordHash),
+    };
+    return this.jwt.signAsync(payload, {
+      secret: this.config.get<string>('jwt.accessSecret'),
+      expiresIn: PASSWORD_RESET_TTL,
+    });
   }
 
   async forgotPassword(email: string): Promise<void> {
@@ -244,7 +282,7 @@ export class AuthService {
       throw new BadRequestException('Incorrect code');
     }
 
-    const roles = await this.rolesFor(person.id);
+    const roles = await this.rolesFor(person);
     return this.issueTokens(person, roles);
   }
 }

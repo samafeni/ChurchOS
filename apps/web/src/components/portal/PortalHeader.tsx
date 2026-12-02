@@ -25,6 +25,7 @@ export function PortalHeader() {
   const pathname = usePathname();
   // Protocol team (workers) and admins also see the Sunday gift check.
   const canCheckGifts = person?.roles.some((r) => ['WORKER', 'ADMIN', 'SUPER_ADMIN'].includes(r)) ?? false;
+  const isStaff = person?.roles.some((r) => ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'].includes(r)) ?? false;
   const sections = canCheckGifts ? [...SECTIONS, { href: '/portal/gift-check', label: 'Gift check' }] : SECTIONS;
 
   return (
@@ -34,6 +35,11 @@ export function PortalHeader() {
           RCCG Carlisle
         </Link>
         <div className="flex items-center gap-3">
+          {isStaff && (
+            <Link href="/admin" className="rounded-[10px] bg-midnight px-4 py-2 text-[15px] font-semibold text-ivory hover:bg-midnight-deep">
+              Admin dashboard
+            </Link>
+          )}
           {profile && <Avatar firstName={profile.firstName} lastName={profile.lastName} photoUrl={profile.photoUrl} size="sm" />}
           <Button intent="ghost" size="sm" onClick={logout}>
             Log out

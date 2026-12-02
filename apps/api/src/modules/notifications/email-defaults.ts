@@ -38,6 +38,21 @@ See you soon,
 Pastor Samuel & Christabel Afeni`,
 };
 
+export const ACCOUNT_SETUP_EMAIL: DefaultEmail = {
+  key: 'auth.account-setup.email',
+  subject: 'Set up your RCCG Carlisle account',
+  body: `Hi {{firstName}},
+
+Welcome! To finish creating your RCCG Carlisle account, choose your password using this link. It works once and expires in 30 minutes:
+{{setupLink}}
+
+Once you're in, you can manage your details, give, request prayer and join training from your member portal.
+
+If you didn't ask for this, you can ignore this email.
+
+RCCG Carlisle Prayer Chapel`,
+};
+
 export const FAMILY_WELCOME_EMAIL: DefaultEmail = {
   key: 'family.welcome.email',
   subject: 'Welcome to RCCG Carlisle, your family gift code is inside',
@@ -86,6 +101,7 @@ export const DEFAULT_EMAILS: DefaultEmail[] = [
   PASSWORD_RESET_EMAIL,
   VISITOR_WELCOME_EMAIL,
   FAMILY_WELCOME_EMAIL,
+  ACCOUNT_SETUP_EMAIL,
   PRAYER_ACKNOWLEDGE_EMAIL,
   URGENT_PRAYER_ALERT_EMAIL,
 ];

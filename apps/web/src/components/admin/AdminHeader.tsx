@@ -27,8 +27,15 @@ const SECTIONS = [
 ];
 
 export function AdminHeader() {
-  const { logout } = useAuth();
+  const { logout, person } = useAuth();
   const pathname = usePathname();
+  const ROLE_LABELS: Record<string, string> = {
+    SUPER_ADMIN: 'Super Admin',
+    MINISTER_IN_CHARGE: 'Minister in charge',
+    ADMIN: 'Administrator',
+    FINANCE_ADMIN: 'Finance admin',
+  };
+  const roleLabel = person?.roles.map((r) => ROLE_LABELS[r]).find(Boolean) ?? 'Administrator';
 
   return (
     <header className="border-b border-ink/10 bg-white">
@@ -36,9 +43,16 @@ export function AdminHeader() {
         <Link href="/admin" className="font-display text-lg font-semibold text-navy">
           RCCG Carlisle — Admin
         </Link>
-        <Button intent="ghost" size="sm" onClick={logout}>
-          Log out
-        </Button>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-right leading-tight sm:block">
+            <span className="block text-[15px] font-medium text-midnight">{person?.email}</span>
+            <span className="mt-0.5 inline-block rounded-md bg-brass/15 px-2 py-0.5 text-[13px] font-semibold uppercase tracking-[0.08em] text-brass-dark">{roleLabel}</span>
+          </span>
+          <Link href="/portal" className="text-[15px] font-medium text-ink-soft hover:text-navy">My portal</Link>
+          <Button intent="ghost" size="sm" onClick={logout}>
+            Log out
+          </Button>
+        </div>
       </div>
       <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" aria-label="Admin">
         {SECTIONS.map((section) => {

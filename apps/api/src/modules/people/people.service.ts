@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import { PersonStatus, LifecycleStage, Prisma } from '@prisma/client';
+import { PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { FamilyRegistrationService } from '../families/family-registration.service';
 import { householdMatchKey } from '../families/family-match';
+import { STAFF_ROLES, isChurchEmail, staffDomain } from '../../common/auth/staff-roles';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
@@ -128,6 +129,34 @@ export class PeopleService {
       childrenAdded: added,
       childrenAlreadyRegistered: already,
     };
+  }
+
+  async getRoles(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { email: true } });
+    const rows = await this.prisma.personRole.findMany({ where: { personId } });
+    return { roles: rows.map((r) => r.role), churchAccount: isChurchEmail(person.email), staffDomain: staffDomain() };
+  }
+
+  async setRoles(personId: string, roles: RoleName[], actorPersonId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    const wantsStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
+    if (wantsStaff && !isChurchEmail(person.email)) {
+      throw new BadRequestException(`Admin roles can only be given to @${staffDomain()} accounts.`);
+    }
+    if (personId === actorPersonId && !roles.includes(RoleName.SUPER_ADMIN)) {
+      throw new BadRequestException('You cannot remove your own Super Admin role.');
+    }
+    const before = (await this.prisma.personRole.findMany({ where: { personId } })).map((r) => r.role);
+    await this.prisma.$transaction([
+      this.prisma.personRole.deleteMany({ where: { personId, role: { notIn: roles } } }),
+      ...roles
+        .filter((r) => !before.includes(r))
+        .map((role) => this.prisma.personRole.create({ data: { personId, role } })),
+    ]);
+    await this.prisma.auditLog.create({
+      data: { parishId: person.parishId, actorPersonId, action: 'person.roles-changed', entityType: 'Person', entityId: personId, beforeJson: before, afterJson: roles },
+    });
+    return this.getRoles(personId);
   }
 
   // Member-form completion (spec §4.3) — the step that actually promotes a

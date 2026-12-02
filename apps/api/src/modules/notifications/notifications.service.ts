@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import {
+  ACCOUNT_SETUP_EMAIL,
   DefaultEmail,
   FAMILY_WELCOME_EMAIL,
   PASSWORD_RESET_EMAIL,
@@ -57,6 +58,14 @@ export class NotificationsService {
   async sendPasswordResetEmail(person: Recipient, token: string): Promise<void> {
     const resetLink = `${this.frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
     await this.sendTemplate(PASSWORD_RESET_EMAIL, person, { resetLink });
+  }
+
+  // "Create an account": a set-password link. Someone who already has a
+  // password gets the normal reset email instead (same link, right wording).
+  async sendAccountSetupEmail(person: Recipient, token: string, hasPassword: boolean): Promise<void> {
+    if (hasPassword) return this.sendPasswordResetEmail(person, token);
+    const setupLink = `${this.frontendUrl}/reset-password?token=${encodeURIComponent(token)}&setup=1`;
+    await this.sendTemplate(ACCOUNT_SETUP_EMAIL, person, { setupLink });
   }
 
   async sendVisitorWelcome(person: Recipient): Promise<void> {

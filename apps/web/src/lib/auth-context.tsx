@@ -27,6 +27,7 @@ export interface SessionProfile {
 interface LoginResult {
   requires2FA: boolean;
   loginToken?: string;
+  roles?: RoleName[];
 }
 
 interface AuthContextValue {
@@ -35,7 +36,7 @@ interface AuthContextValue {
   accessToken: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
-  verifyTwoFactor: (loginToken: string, code: string) => Promise<void>;
+  verifyTwoFactor: (loginToken: string, code: string) => Promise<RoleName[]>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPerson(me);
     setProfile(myProfile);
     setAccessToken(token);
+    return me;
   }, []);
 
   useEffect(() => {
@@ -98,7 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { requires2FA: true, loginToken: result.loginToken };
     }
     if (result.accessToken) {
-      await loadSession(result.accessToken);
+      const me = await loadSession(result.accessToken);
+      return { requires2FA: false, roles: me.roles };
     }
     return { requires2FA: false };
   }, [loadSession]);
@@ -108,7 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ loginToken, code }),
     });
-    await loadSession(result.accessToken);
+    const me = await loadSession(result.accessToken);
+    return me.roles;
   }, [loadSession]);
 
   const refreshProfile = useCallback(async () => {

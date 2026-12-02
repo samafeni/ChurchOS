@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
+import { AuthShell } from '@/components/auth/AuthShell';
 import { Button, Input, Card, CardBody, EmptyState } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { MailCheck } from 'lucide-react';
@@ -25,11 +26,9 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy-50 px-4">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="mb-6 block text-center font-display text-xl font-semibold text-navy">
-          RCCG Carlisle
-        </Link>
+    <AuthShell>
+      <div className="flex flex-col gap-4">
+        <h1 className="font-display text-[32px] font-semibold uppercase leading-tight text-midnight">Forgot your password?</h1>
         <Card>
           <CardBody>
             {submitted ? (
@@ -40,16 +39,17 @@ export default function ForgotPasswordPage() {
               />
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <p className="text-sm text-ink-soft">We&apos;ll email you a link to reset your password.</p>
+                <p className="text-[16px] text-[#3E4456]">We&apos;ll email you a link to reset your password.</p>
                 <Input name="email" type="email" label="Email" required />
-                <Button type="submit" intent="primary" disabled={isSubmitting}>
-                  {isSubmitting ? 'Sending…' : 'Send Reset Link'}
+                <Button type="submit" intent="primary" size="lg" disabled={isSubmitting}>
+                  {isSubmitting ? 'Sending…' : 'Send reset link'}
                 </Button>
               </form>
             )}
           </CardBody>
         </Card>
+        <Link href="/login?signin=1" className="text-center text-[16px] text-[#3E4456] hover:text-midnight">Back to sign in</Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }

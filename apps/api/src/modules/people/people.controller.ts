@@ -1,5 +1,5 @@
 import { Throttle } from '@nestjs/throttler';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PeopleService } from './people.service';
 import { ImNewDto } from './dto/im-new.dto';
@@ -10,6 +10,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
+import { SetRolesDto } from './dto/set-roles.dto';
 
 @ApiTags('People')
 @Controller('people')
@@ -66,6 +67,20 @@ export class PeopleController {
   @Post()
   async create(@Body() dto: CreatePersonAdminDto) {
     return this.peopleService.createByAdmin(dto);
+  }
+
+  // Access rights. Admins can see them; only a Super Admin can change them,
+  // and staff (admin) roles can only go to @rccgcarlisle.org accounts.
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Get(':id/roles')
+  async getRoles(@Param('id') id: string) {
+    return this.peopleService.getRoles(id);
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Put(':id/roles')
+  async setRoles(@Param('id') id: string, @Body() dto: SetRolesDto, @CurrentPerson() actor: JwtPayload) {
+    return this.peopleService.setRoles(id, dto.roles, actor.sub);
   }
 
   @Roles('ADMIN', 'SUPER_ADMIN')
