@@ -73,7 +73,8 @@ jobs:
           LOGIN_SERVER="$REGISTRY.azurecr.io"
           docker build -f apps/api/Dockerfile -t "$LOGIN_SERVER/churchos-api:$TAG" .
           docker build -f apps/web/Dockerfile \
-            --build-arg NEXT_PUBLIC_API_URL="$PUBLIC_API_URL" \
+            --build-arg NEXT_PUBLIC_API_URL=/api \
+            --build-arg API_PROXY_TARGET="$PUBLIC_API_URL" \
             --build-arg NEXT_PUBLIC_BUNNY_LIBRARY_ID=707055 \
             -t "$LOGIN_SERVER/churchos-web:$TAG" .
           docker push "$LOGIN_SERVER/churchos-api:$TAG"

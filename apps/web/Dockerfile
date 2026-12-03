@@ -10,6 +10,10 @@ COPY . .
 # supplied later via env_file at container runtime like server-only vars.
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_BUNNY_LIBRARY_ID
+# Full address of the API container. Used for the /api proxy (baked into
+# the build) and for server-side page rendering.
+ARG API_PROXY_TARGET
+ENV API_INTERNAL_URL=${API_PROXY_TARGET}
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_BUNNY_LIBRARY_ID=${NEXT_PUBLIC_BUNNY_LIBRARY_ID}
 RUN npm run build --workspace=apps/web
@@ -17,6 +21,8 @@ RUN npm run build --workspace=apps/web
 FROM node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ARG API_PROXY_TARGET
+ENV API_INTERNAL_URL=${API_PROXY_TARGET}
 COPY --from=build /repo/apps/web/.next ./.next
 COPY --from=build /repo/apps/web/public ./public
 COPY --from=build /repo/apps/web/package.json ./package.json

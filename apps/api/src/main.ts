@@ -8,14 +8,30 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
+function isPrivateAddress(addr: string): boolean {
+  const ip = addr.replace(/^::ffff:/, '');
+  return (
+    ip === '::1' ||
+    /^(10|127)\./.test(ip) ||
+    /^192\.168\./.test(ip) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
+    /^169\.254\./.test(ip) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip) ||
+    /^f[cd][0-9a-f]{2}:/i.test(ip)
+  );
+}
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const isProduction = config.get<string>('nodeEnv') === 'production';
 
-  // Behind one proxy hop (Azure Container Apps ingress / Nginx): use the
-  // client's real IP from X-Forwarded-For for rate limiting and login history.
-  app.set('trust proxy', 1);
+  // Browser requests arrive as: visitor -> website's Azure ingress -> the
+  // website's /api proxy -> API's Azure ingress -> here. Trust the two hops
+  // nearest us (API ingress, website proxy) plus any private-network hop,
+  // so req.ip is the visitor's own address for rate limiting and login
+  // history instead of the website's address shared by everyone.
+  app.set('trust proxy', (addr: string, hop: number) => hop < 2 || isPrivateAddress(addr));
   app.use(helmet());
   app.enableShutdownHooks();
 
