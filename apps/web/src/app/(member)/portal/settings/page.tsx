@@ -9,6 +9,15 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 const NOTIFICATION_TYPES = ['TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
 
+const TYPE_LABEL: Record<(typeof NOTIFICATION_TYPES)[number], string> = {
+  TRAINING: 'Training',
+  PRAYER: 'Prayer',
+  GIVING: 'Giving',
+  EVENT: 'Events',
+  ANNOUNCEMENT: 'Announcements',
+  BIRTHDAY_ANNIVERSARY: 'Birthday & wedding anniversary',
+};
+
 type Preferences = Partial<Record<(typeof NOTIFICATION_TYPES)[number], (typeof CHANNELS)[number][]>>;
 
 export default function SettingsPage() {
@@ -133,7 +142,7 @@ export default function SettingsPage() {
               <tbody>
                 {NOTIFICATION_TYPES.map((type) => (
                   <tr key={type} className="border-t border-ink/10">
-                    <td className="py-2 text-ink">{type.replace(/_/g, ' ')}</td>
+                    <td className="py-2 text-ink">{TYPE_LABEL[type]}</td>
                     {CHANNELS.map((channel) => (
                       <td key={channel} className="py-2 text-center">
                         <input

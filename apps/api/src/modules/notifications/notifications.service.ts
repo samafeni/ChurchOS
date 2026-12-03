@@ -18,6 +18,11 @@ interface Recipient {
   firstName?: string | null;
 }
 
+export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
+  ANNOUNCEMENT: ['EMAIL', 'PORTAL'],
+  BIRTHDAY_ANNIVERSARY: ['EMAIL', 'PORTAL'],
+};
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -120,7 +125,10 @@ export class NotificationsService {
 
   async getPreferences(personId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
-    return person.notificationPreferences ?? {};
+    // New members start with announcements and birthday / wedding
+    // anniversary greetings switched on (email and portal) until they
+    // choose otherwise.
+    return person.notificationPreferences ?? DEFAULT_NOTIFICATION_PREFERENCES;
   }
 
   async updatePreferences(personId: string, preferences: Record<string, string[]>) {

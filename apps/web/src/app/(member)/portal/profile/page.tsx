@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Container, Card, CardBody, Input, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
+import { MyHousehold } from '@/components/portal/MyHousehold';
 
 interface FullProfile {
   firstName: string;
@@ -95,6 +96,8 @@ export default function ProfilePage() {
             </form>
           </CardBody>
         </Card>
+
+        <MyHousehold surname={profile.lastName} />
       </div>
     </Container>
   );

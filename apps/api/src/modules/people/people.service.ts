@@ -10,6 +10,7 @@ import { householdMatchKey } from '../families/family-match';
 import { STAFF_ROLES, isChurchEmail, staffDomain } from '../../common/auth/staff-roles';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+import { SaveMyHouseholdDto } from './dto/my-household.dto';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
 
 export interface PublicRegistrationResult {
@@ -204,6 +205,101 @@ export class PeopleService {
   async findMe(personId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
     return this.omitSensitive(person);
+  }
+
+  // "My household" on the member profile. Shows the household the member
+  // belongs to (first names and roles only) and what they still need to
+  // complete for the family tree and birthday/anniversary greetings.
+  async getMyHousehold(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({
+      where: { id: personId },
+      include: {
+        family: {
+          include: {
+            members: { select: { id: true, firstName: true, lastName: true, familyRole: true }, orderBy: { createdAt: 'asc' } },
+            children: { select: { firstName: true, lastName: true, dateOfBirth: true }, orderBy: { dateOfBirth: 'asc' } },
+          },
+        },
+      },
+    });
+    const family = person.family;
+    return {
+      addressLine1: person.addressLine1,
+      postcode: person.postcode,
+      hasDateOfBirth: !!person.dateOfBirth,
+      dateOfBirth: person.dateOfBirth,
+      maritalStatus: person.maritalStatus,
+      weddingAnniversary: person.weddingAnniversary,
+      household: family
+        ? {
+            householdName: family.householdName,
+            giftCode: family.giftCode,
+            giftCollected: !!family.giftCollectedAt,
+            members: family.members.map((m) => ({
+              firstName: m.firstName,
+              lastName: m.lastName,
+              role: m.familyRole,
+              isYou: m.id === person.id,
+            })),
+            children: family.children,
+          }
+        : null,
+    };
+  }
+
+  async saveMyHousehold(personId: string, dto: SaveMyHouseholdDto) {
+    const children = dto.children ?? [];
+    if (children.length && !dto.guardianConfirmed) {
+      throw new BadRequestException('Please confirm you are the parent or guardian of the children you are adding.');
+    }
+    const person = await this.prisma.person.findUniqueOrThrow({
+      where: { id: personId },
+      include: { family: { include: { _count: { select: { members: true, children: true } } } } },
+    });
+
+    const addressLine1 = dto.addressLine1.trim();
+    const postcode = dto.postcode.trim().toUpperCase();
+    const key = householdMatchKey(person.lastName, postcode, addressLine1);
+
+    await this.prisma.person.update({
+      where: { id: personId },
+      data: {
+        addressLine1,
+        postcode,
+        address: person.address || `${addressLine1}, ${postcode}`,
+        ...(dto.dateOfBirth && !person.dateOfBirth ? { dateOfBirth: new Date(dto.dateOfBirth) } : {}),
+        ...(dto.maritalStatus ? { maritalStatus: dto.maritalStatus } : {}),
+        ...(dto.weddingAnniversary !== undefined ? { weddingAnniversary: dto.weddingAnniversary ? new Date(dto.weddingAnniversary) : null } : {}),
+      },
+    });
+
+    // A household of one with no children and no address yet (e.g. made
+    // from "create account") is re-placed so it can join the matching
+    // family. Established households keep their members; they only gain
+    // the address key if they had none.
+    let familyId = person.familyId;
+    const fam = person.family;
+    if (fam && !fam.matchKey) {
+      const lonely = fam._count.members <= 1 && fam._count.children === 0;
+      const match = await this.prisma.family.findFirst({ where: { parishId: person.parishId, matchKey: key, NOT: { id: fam.id } } });
+      if (lonely && match) {
+        await this.prisma.person.update({ where: { id: personId }, data: { familyId: match.id, familyRole: null } });
+        await this.prisma.family.delete({ where: { id: fam.id } }); // now empty
+        familyId = match.id;
+      } else {
+        await this.prisma.family.update({ where: { id: fam.id }, data: { matchKey: key } });
+      }
+    }
+    if (!familyId) {
+      familyId = await this.familyRegistration.placeInHousehold(
+        { id: person.id, parishId: person.parishId, lastName: person.lastName, familyId: null },
+        { addressLine1, postcode },
+      );
+    }
+
+    const { added, existing } = await this.familyRegistration.addChildren(familyId, children);
+    await this.familyRegistration.ensureGiftCode(familyId);
+    return { childrenAdded: added, childrenAlreadyRegistered: existing, ...(await this.getMyHousehold(personId)) };
   }
 
   // Free-edit fields only (§10.3) — firstName/lastName/email/dateOfBirth

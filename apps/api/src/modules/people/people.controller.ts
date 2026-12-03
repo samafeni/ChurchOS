@@ -11,6 +11,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { SetRolesDto } from './dto/set-roles.dto';
+import { SaveMyHouseholdDto } from './dto/my-household.dto';
 
 @ApiTags('People')
 @Controller('people')
@@ -41,6 +42,16 @@ export class PeopleController {
   @Patch('me')
   async updateMe(@Body() dto: UpdateMyProfileDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.updateMe(person.sub, dto);
+  }
+
+  @Get('me/household')
+  async myHousehold(@CurrentPerson() person: JwtPayload) {
+    return this.peopleService.getMyHousehold(person.sub);
+  }
+
+  @Put('me/household')
+  async saveMyHousehold(@Body() dto: SaveMyHouseholdDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.saveMyHousehold(person.sub, dto);
   }
 
   @Roles('ADMIN', 'SUPER_ADMIN')
