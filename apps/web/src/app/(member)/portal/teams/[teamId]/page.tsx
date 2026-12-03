@@ -15,6 +15,7 @@ interface TeamDetail {
   id: string;
   name: string;
   isHod: boolean;
+  handoverUntil: string | null;
   hod: PersonRef | null;
   members: PersonRef[];
 }
@@ -40,6 +41,11 @@ export default function TeamDetailPage({ params }: { params: { teamId: string } 
       <div className="flex items-center gap-3">
         <h1 className="font-display text-2xl font-semibold text-ink">{team.name}</h1>
         {team.isHod && <Badge tone="gold">You&apos;re the HOD</Badge>}
+        {team.handoverUntil && (
+          <Badge tone="gold">
+            Handover: view-only until {new Date(team.handoverUntil).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+          </Badge>
+        )}
       </div>
 
       {team.hod && (

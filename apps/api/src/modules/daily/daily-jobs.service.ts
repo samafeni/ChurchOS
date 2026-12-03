@@ -65,6 +65,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     if (today.hour < RUN_FROM_HOUR) return;
     try {
       if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);
+      if (await this.claim('hod-handovers', today.date)) await this.handovers(now);
       if (await this.claim('greetings', today.date)) {
         const summary = await this.sendGreetings(today);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'greetings', runDate: today.date } }, data: { summary } });
@@ -128,6 +129,30 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     }
     this.logger.log(`Greetings ${today.date}: ${celebrated.length} celebrations, ${emails} emails, ${portal} portal notes`);
     return { celebrations: celebrated.length, emails, portal };
+  }
+
+  // Former heads of department: reminder the day before their 7-day
+  // view-only handover ends, then the handover is closed.
+  async handovers(now: Date) {
+    const day = 24 * 60 * 60 * 1000;
+    const due = await this.prisma.teamMembership.findMany({
+      where: { isHod: false, hodHandoverExpiresAt: { not: null, lt: new Date(now.getTime() + 2 * day) } },
+      include: { team: true, person: { select: { id: true, email: true, firstName: true } } },
+    });
+    for (const m of due) {
+      const ends = m.hodHandoverExpiresAt!;
+      if (ends <= now) {
+        await this.prisma.teamMembership.update({ where: { id: m.id }, data: { hodHandoverExpiresAt: null } });
+      } else if (londonParts(ends).date === londonParts(new Date(now.getTime() + day)).date) {
+        this.notifications.deliver([m.person], {
+          type: NotificationType.ANNOUNCEMENT,
+          subject: `Handover for ${m.team.name} ends tomorrow`,
+          body: `Your view-only handover access for the ${m.team.name} team ends tomorrow. Please pass anything outstanding to the new head of department. Thank you for serving!`,
+          templateKey: 'team.hod-handover-reminder',
+          respectPreferences: false,
+        });
+      }
+    }
   }
 
   private digestRecipients(): string[] {

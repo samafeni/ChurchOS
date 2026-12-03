@@ -8,11 +8,17 @@ const TEAM_INCLUDE = {
   memberships: { include: { person: { select: { id: true, firstName: true, lastName: true, photoUrl: true } } } },
 } as const;
 
-function toTeamView(team: { id: string; name: string; memberships: { isHod: boolean; person: unknown }[] }, isHod: boolean) {
+function toTeamView(
+  team: { id: string; name: string; memberships: { isHod: boolean; person: unknown }[] },
+  isHod: boolean,
+  handoverUntil: Date | null = null,
+) {
   return {
     id: team.id,
     name: team.name,
     isHod,
+    // Former head of department during their 7-day view-only handover.
+    handoverUntil: handoverUntil && handoverUntil > new Date() ? handoverUntil : null,
     hod: (team.memberships.find((m) => m.isHod)?.person as { id: string } | undefined) ?? null,
     members: team.memberships.map((m) => m.person),
   };
@@ -44,7 +50,7 @@ export class MinistryTeamsService {
       where: { personId },
       include: { team: { include: TEAM_INCLUDE } },
     });
-    return memberships.map((m) => toTeamView(m.team, m.isHod));
+    return memberships.map((m) => toTeamView(m.team, m.isHod, m.hodHandoverExpiresAt));
   }
 
   async findByIdFor(teamId: string, personId: string, isAdmin: boolean) {
@@ -56,7 +62,7 @@ export class MinistryTeamsService {
     const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId }, include: TEAM_INCLUDE });
     if (!team) throw new NotFoundException('Team not found');
 
-    return toTeamView(team, membership?.isHod ?? false);
+    return toTeamView(team, membership?.isHod ?? false, membership?.hodHandoverExpiresAt ?? null);
   }
 
   async create(name: string) {
@@ -110,6 +116,10 @@ export class MinistryTeamsService {
   // to act on once it exists.
   async changeHod(teamId: string, newHodPersonId: string) {
     const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const outgoing = await this.prisma.teamMembership.findMany({
+      where: { teamId, isHod: true, NOT: { personId: newHodPersonId } },
+      include: { person: { select: MinistryTeamsService.PERSON } },
+    });
 
     await this.prisma.$transaction([
       this.prisma.teamMembership.updateMany({
@@ -125,6 +135,16 @@ export class MinistryTeamsService {
 
     const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
     const hod = await this.prisma.person.findUniqueOrThrow({ where: { id: newHodPersonId }, select: MinistryTeamsService.PERSON });
+    if (outgoing.length) {
+      const until = sevenDaysFromNow.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' });
+      this.notifications.deliver(outgoing.map((m) => m.person), {
+        type: NotificationType.ANNOUNCEMENT,
+        subject: `Thank you for leading the ${team.name} team`,
+        body: `Thank you for serving as head of department for the ${team.name} team. ${hod.firstName} ${hod.lastName} now leads the team.\n\nYou can still view the team for handover until ${until}: ${this.notifications.portalUrl}/teams/${team.id}`,
+        templateKey: 'team.hod-handover',
+        respectPreferences: false,
+      });
+    }
     this.notifications.deliver([hod], {
       type: NotificationType.ANNOUNCEMENT,
       subject: `You now lead the ${team.name} team`,

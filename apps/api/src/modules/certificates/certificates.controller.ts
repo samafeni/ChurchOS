@@ -29,6 +29,11 @@ export class CertificatesController {
     return this.certificatesService.findMine(person.sub);
   }
 
+  @Get('me/:id')
+  async mineOne(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.certificatesService.findMineById(id, person.sub);
+  }
+
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/approve')
   async approve(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {

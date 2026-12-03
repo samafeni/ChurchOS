@@ -10,6 +10,7 @@ const SECTIONS = [
   { href: '/portal', label: 'Dashboard' },
   { href: '/portal/profile', label: 'Profile' },
   { href: '/portal/training', label: 'Training' },
+  { href: '/portal/certificates', label: 'Certificates' },
   { href: '/portal/teams', label: 'Teams' },
   { href: '/portal/sermons', label: 'Sermons' },
   { href: '/portal/give', label: 'Give' },
@@ -29,7 +30,7 @@ export function PortalHeader() {
   const sections = canCheckGifts ? [...SECTIONS, { href: '/portal/gift-check', label: 'Gift check' }] : SECTIONS;
 
   return (
-    <header className="border-b border-ink/10 bg-white">
+    <header className="border-b border-ink/10 bg-white print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/portal" className="font-display text-lg font-semibold text-navy">
           RCCG Carlisle

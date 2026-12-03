@@ -42,10 +42,22 @@ export class CertificatesService {
   }
 
   async findMine(personId: string) {
-    return this.prisma.certificate.findMany({
+    const certs = await this.prisma.certificate.findMany({
       where: { personId, status: { in: [CertificateStatus.APPROVED, CertificateStatus.SENT] } },
       orderBy: { createdAt: 'desc' },
     });
+    return certs.map((c) => ({ ...c, title: CERT_NAMES[c.type] ?? c.type }));
+  }
+
+  // One of the member's own approved certificates, with what the printed
+  // certificate needs (their name and who approved it).
+  async findMineById(id: string, personId: string) {
+    const cert = await this.prisma.certificate.findFirst({
+      where: { id, personId, status: { in: [CertificateStatus.APPROVED, CertificateStatus.SENT] } },
+      include: { person: { select: { firstName: true, lastName: true, memberNumber: true } } },
+    });
+    if (!cert) throw new NotFoundException('Certificate not found');
+    return { ...cert, title: CERT_NAMES[cert.type] ?? cert.type };
   }
 
   async issueManual(dto: IssueCertificateDto) {
@@ -80,7 +92,7 @@ export class CertificatesService {
     this.notifications.deliver([updated.person], {
       type: NotificationType.TRAINING,
       subject: `Your ${name} certificate`,
-      body: `Congratulations! Your ${name} certificate has been approved. You can view and download it in your member portal: ${this.notifications.portalUrl}`,
+      body: `Congratulations! Your ${name} certificate has been approved. View and download it here: ${this.notifications.portalUrl}/certificates/${updated.id}`,
       templateKey: 'certificate.sent',
       respectPreferences: false,
     });
