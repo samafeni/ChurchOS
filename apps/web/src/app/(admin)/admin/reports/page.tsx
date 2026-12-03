@@ -5,8 +5,86 @@ import { Container, Card, CardBody, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
+
+interface ActivityRow {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  lastSignIn: string | null;
+  lastActivity: string | null;
+  daysQuiet: number | null;
+  group: 'active' | 'quiet' | 'away' | 'never';
+}
+
+const GROUPS = [
+  { key: 'away', label: 'Not seen 90+ days' },
+  { key: 'quiet', label: 'Quiet 30 to 90 days' },
+  { key: 'never', label: 'No activity yet' },
+  { key: 'active', label: 'Active (30 days)' },
+] as const;
+
+const uk = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Never');
+
+// Pastors' follow-up list: who has gone quiet, with last sign-in and last
+// activity. Nothing is sent automatically.
+function ActivityReport({ data }: { data: { counts: Record<string, number>; people: ActivityRow[] } }) {
+  const [group, setGroup] = useState<(typeof GROUPS)[number]['key']>('away');
+  const rows = data.people.filter((p) => p.group === group);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2">
+        {GROUPS.map((g) => (
+          <button
+            key={g.key}
+            onClick={() => setGroup(g.key)}
+            className={cn(
+              'rounded-full border px-4 py-2 text-[15px] font-medium',
+              group === g.key ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-midnight hover:border-brass',
+            )}
+          >
+            {g.label} ({data.counts[g.key] ?? 0})
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink-soft">Nobody in this group.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[15px]">
+            <thead className="text-ink-soft">
+              <tr className="border-b border-ivory-line">
+                <th className="py-2 pr-4 font-medium">Name</th>
+                <th className="py-2 pr-4 font-medium">Last sign-in</th>
+                <th className="py-2 pr-4 font-medium">Last activity</th>
+                <th className="py-2 pr-4 font-medium">Contact</th>
+                <th className="py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id} className="border-b border-ivory-line last:border-0">
+                  <td className="py-2.5 pr-4 font-medium text-midnight">{p.firstName} {p.lastName}</td>
+                  <td className="py-2.5 pr-4 text-ink">{uk(p.lastSignIn)}</td>
+                  <td className="py-2.5 pr-4 text-ink">{uk(p.lastActivity)}{p.daysQuiet !== null ? ` (${p.daysQuiet} days)` : ''}</td>
+                  <td className="py-2.5 pr-4 text-ink-soft">{p.phone ?? p.email}</td>
+                  <td className="py-2.5 text-right">
+                    <Link href={`/admin/people/${p.id}`} className="font-semibold text-navy hover:underline">Follow up</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const TABS = [
+  { key: 'activity', label: "Who's gone quiet" },
   { key: 'people-growth', label: 'People Growth' },
   { key: 'training', label: 'Training' },
   { key: 'giving', label: 'Giving' },
@@ -37,7 +115,7 @@ function GroupList({ rows, labelKey, currency }: { rows: Record<string, unknown>
 
 export default function AdminReportsPage() {
   const { portalFetch } = usePortalApi();
-  const [activeTab, setActiveTab] = useState<TabKey>('people-growth');
+  const [activeTab, setActiveTab] = useState<TabKey>('activity');
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +170,8 @@ export default function AdminReportsPage() {
       ) : data ? (
         <Card>
           <CardBody className="flex flex-col gap-6">
+            {activeTab === 'activity' && <ActivityReport data={data as never} />}
+
             {activeTab === 'people-growth' && (
               <>
                 <p className="font-display text-xl font-semibold text-ink">{String(data.total)} total members</p>

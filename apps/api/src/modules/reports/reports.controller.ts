@@ -30,6 +30,11 @@ export class ReportsController {
     return this.reportsService.engagement();
   }
 
+  @Get('activity')
+  async activity() {
+    return this.reportsService.activity();
+  }
+
   @Get('events')
   async events() {
     return this.reportsService.events();

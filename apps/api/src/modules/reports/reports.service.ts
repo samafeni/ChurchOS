@@ -77,6 +77,49 @@ export class ReportsService {
     return { activeSermonWatchers, totalBroadcasts, recipientStats };
   }
 
+  // Who has gone quiet (church decision 03/12/2026: a list for the pastors
+  // to follow up personally; nothing is sent automatically). Last sign-in
+  // comes from the sign-in history; last activity also counts prayer
+  // requests, appointments, event bookings, testimonies and sermon watching.
+  async activity(now = new Date()) {
+    const people = await this.prisma.person.findMany({
+      where: { NOT: { email: { endsWith: '@deleted.invalid' } } },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, createdAt: true },
+    });
+    const latest = new Map<string, { signIn?: Date; activity?: Date }>();
+    const bump = (id: string | null, at: Date | null | undefined, kind: 'signIn' | 'activity') => {
+      if (!id || !at) return;
+      const row = latest.get(id) ?? {};
+      if (!row[kind] || row[kind]! < at) row[kind] = at;
+      if (kind === 'signIn' && (!row.activity || row.activity < at)) row.activity = at;
+      latest.set(id, row);
+    };
+
+    const [logins, prayers, appts, rsvps, testimonies, watching] = await Promise.all([
+      this.prisma.loginHistory.groupBy({ by: ['personId'], where: { successful: true }, _max: { createdAt: true } }),
+      this.prisma.prayerRequest.groupBy({ by: ['personId'], _max: { createdAt: true } }),
+      this.prisma.appointment.groupBy({ by: ['personId'], _max: { createdAt: true } }),
+      this.prisma.eventRsvp.groupBy({ by: ['personId'], _max: { createdAt: true } }),
+      this.prisma.testimony.groupBy({ by: ['personId'], _max: { createdAt: true } }),
+      this.prisma.sermonProgress.groupBy({ by: ['personId'], _max: { updatedAt: true } }),
+    ]);
+    logins.forEach((r) => bump(r.personId, r._max.createdAt, 'signIn'));
+    [prayers, appts, rsvps, testimonies].forEach((rows) => rows.forEach((r) => bump(r.personId, r._max.createdAt, 'activity')));
+    watching.forEach((r) => bump(r.personId, r._max.updatedAt, 'activity'));
+
+    const day = 86_400_000;
+    const rows = people.map((p) => {
+      const l = latest.get(p.id) ?? {};
+      const last = l.activity ?? null;
+      const daysQuiet = last ? Math.floor((now.getTime() - last.getTime()) / day) : null;
+      const group = daysQuiet === null ? 'never' : daysQuiet <= 30 ? 'active' : daysQuiet <= 90 ? 'quiet' : 'away';
+      return { ...p, lastSignIn: l.signIn ?? null, lastActivity: last, daysQuiet, group };
+    });
+    rows.sort((a, b) => (b.daysQuiet ?? Infinity) - (a.daysQuiet ?? Infinity));
+    const count = (g: string) => rows.filter((r) => r.group === g).length;
+    return { counts: { active: count('active'), quiet: count('quiet'), away: count('away'), never: count('never') }, people: rows };
+  }
+
   async events() {
     const [total, byType, totalRsvps, byRsvpStatus] = await Promise.all([
       this.prisma.event.count(),
