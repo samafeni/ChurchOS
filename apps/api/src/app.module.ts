@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { WriteThrottlerGuard } from './common/guards/write-throttler.guard';
 import { DatabaseModule } from './database/database.module';
+import { DailyModule } from './modules/daily/daily.module';
 import { MailModule } from './modules/mail/mail.module';
 import configuration from './config/configuration';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -47,6 +48,7 @@ import { HealthModule } from './modules/health/health.module';
     TrainingModule,
     SermonsModule,
     EventsModule,
+    DailyModule,
     PrayerModule,
     TestimoniesModule,
     GivingModule,

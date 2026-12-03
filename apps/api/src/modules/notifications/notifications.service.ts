@@ -6,6 +6,9 @@ import {
   ACCOUNT_SETUP_EMAIL,
   DefaultEmail,
   FAMILY_WELCOME_EMAIL,
+  BIRTHDAY_GREETING_EMAIL,
+  ANNIVERSARY_GREETING_EMAIL,
+  PASTORS_DIGEST_EMAIL,
   PASSWORD_RESET_EMAIL,
   PRAYER_ACKNOWLEDGE_EMAIL,
   URGENT_PRAYER_ALERT_EMAIL,
@@ -87,6 +90,27 @@ export class NotificationsService {
       giftCode,
       whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
     });
+  }
+
+  async sendBirthdayGreeting(to: Recipient): Promise<boolean> {
+    return this.sendTemplate(BIRTHDAY_GREETING_EMAIL, to, {});
+  }
+
+  async sendAnniversaryGreeting(to: Recipient): Promise<boolean> {
+    return this.sendTemplate(ANNIVERSARY_GREETING_EMAIL, to, {});
+  }
+
+  // Same wording as the email, for the member's portal notifications.
+  async greetingText(kind: 'birthday' | 'anniversary', firstName: string): Promise<{ title: string; body: string }> {
+    const { subject, body } = await this.resolveTemplate(kind === 'birthday' ? BIRTHDAY_GREETING_EMAIL : ANNIVERSARY_GREETING_EMAIL);
+    const vars = { firstName: firstName || 'friend' };
+    return { title: MailService.render(subject, vars), body: MailService.render(body, vars) };
+  }
+
+  async sendPastorsDigest(to: string[], date: string, list: string): Promise<void> {
+    for (const email of to) {
+      await this.sendTemplate(PASTORS_DIGEST_EMAIL, { email, firstName: '' }, { date, list });
+    }
   }
 
   async sendPrayerAcknowledgement(to: Recipient): Promise<void> {

@@ -1124,3 +1124,15 @@ model InternalTask {
   reminderSentAt DateTime?
   createdAt      DateTime @default(now())
 }
+
+// One row per daily job per UK date, so each job runs once a day even if
+// several copies of the API are running.
+model DailyJobRun {
+  id        String   @id @default(uuid())
+  job       String
+  runDate   String // YYYY-MM-DD, Europe/London
+  summary   Json?
+  createdAt DateTime @default(now())
+
+  @@unique([job, runDate])
+}

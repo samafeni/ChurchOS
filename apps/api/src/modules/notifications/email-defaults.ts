@@ -105,3 +105,49 @@ export const DEFAULT_EMAILS: DefaultEmail[] = [
   PRAYER_ACKNOWLEDGE_EMAIL,
   URGENT_PRAYER_ALERT_EMAIL,
 ];
+
+export const BIRTHDAY_GREETING_EMAIL: DefaultEmail = {
+  key: 'greeting.birthday.email',
+  subject: 'Happy birthday, {{firstName}}!',
+  body: `Dear {{firstName}},
+
+Happy birthday from all of us at RCCG Carlisle Prayer Chapel!
+
+"The Lord bless you and keep you; the Lord make his face shine on you and be gracious to you." (Numbers 6:24-25)
+
+We thank God for your life and pray this new year brings you joy, good health and His favour in everything you do.
+
+With love,
+Pastor Samuel & Pastor Christabel Afeni
+and your church family`,
+};
+
+export const ANNIVERSARY_GREETING_EMAIL: DefaultEmail = {
+  key: 'greeting.wedding-anniversary.email',
+  subject: 'Happy wedding anniversary, {{firstName}}!',
+  body: `Dear {{firstName}},
+
+Happy wedding anniversary from all of us at RCCG Carlisle Prayer Chapel!
+
+"Therefore what God has joined together, let no one separate." (Mark 10:9)
+
+We thank God for your marriage and pray He continues to fill your home with love, peace and joy.
+
+With love,
+Pastor Samuel & Pastor Christabel Afeni
+and your church family`,
+};
+
+export const PASTORS_DIGEST_EMAIL: DefaultEmail = {
+  key: 'greeting.pastors-digest.email',
+  subject: "Today's birthdays and anniversaries ({{date}})",
+  body: `Good morning,
+
+Celebrating today, {{date}}:
+
+{{list}}
+
+Each person on this list has been sent the church greeting by email and in their portal, unless they turned greetings off. A personal call or message goes a long way.
+
+RCCG Carlisle Prayer Chapel`,
+};

@@ -1,0 +1,140 @@
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { EventsService } from '../events/events.service';
+import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
+
+const RUN_FROM_HOUR = 7; // 7am UK time
+const CHECK_EVERY_MS = 10 * 60 * 1000;
+
+// UK calendar date and hour for a moment in time.
+export function londonParts(at: Date): { date: string; month: number; day: number; hour: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour) };
+}
+
+// Does a stored date (birthday, wedding day) fall on this UK month/day?
+// 29 February is celebrated on 28 February in non-leap years.
+export function isSameDay(stored: Date | null, today: { month: number; day: number; date: string }): boolean {
+  if (!stored) return false;
+  const m = stored.getUTCMonth() + 1;
+  const d = stored.getUTCDate();
+  if (m === today.month && d === today.day) return true;
+  const year = Number(today.date.slice(0, 4));
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return m === 2 && d === 29 && !leap && today.month === 2 && today.day === 28;
+}
+
+const ukDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+// Runs the church's daily jobs once per UK day, from 7am:
+//  - moves weekly services on to their next date;
+//  - sends birthday and wedding anniversary greetings (email and/or portal,
+//    as each member has chosen; on by default);
+//  - emails the pastors a list of today's celebrations.
+// Checked every 10 minutes, so a restart or a quiet night never loses a day.
+@Injectable()
+export class DailyJobsService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(DailyJobsService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventsService,
+    private readonly notifications: NotificationsService,
+    private readonly config: ConfigService,
+  ) {}
+
+  onApplicationBootstrap() {
+    if (this.config.get<string>('nodeEnv') === 'test') return;
+    this.timer = setInterval(() => void this.tick(), CHECK_EVERY_MS);
+    setTimeout(() => void this.tick(), 30_000);
+  }
+
+  onApplicationShutdown() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async tick(now = new Date()) {
+    const today = londonParts(now);
+    if (today.hour < RUN_FROM_HOUR) return;
+    try {
+      if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);
+      if (await this.claim('greetings', today.date)) {
+        const summary = await this.sendGreetings(today);
+        await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'greetings', runDate: today.date } }, data: { summary } });
+      }
+    } catch (err) {
+      this.logger.error(`Daily jobs failed: ${(err as Error).message}`, (err as Error).stack);
+    }
+  }
+
+  // True only for the first caller of the day (database-enforced).
+  private async claim(job: string, runDate: string): Promise<boolean> {
+    try {
+      await this.prisma.dailyJobRun.create({ data: { job, runDate } });
+      return true;
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return false;
+      throw err;
+    }
+  }
+
+  async sendGreetings(today: { date: string; month: number; day: number }) {
+    const people = await this.prisma.person.findMany({
+      where: {
+        OR: [{ dateOfBirth: { not: null } }, { weddingAnniversary: { not: null } }],
+        NOT: { email: { endsWith: '@deleted.invalid' } },
+      },
+      select: { id: true, email: true, firstName: true, lastName: true, dateOfBirth: true, weddingAnniversary: true, notificationPreferences: true },
+    });
+
+    const celebrated: string[] = [];
+    let emails = 0;
+    let portal = 0;
+
+    for (const p of people) {
+      const kinds: ('birthday' | 'anniversary')[] = [];
+      if (isSameDay(p.dateOfBirth, today)) kinds.push('birthday');
+      if (isSameDay(p.weddingAnniversary, today)) kinds.push('anniversary');
+      if (!kinds.length) continue;
+
+      const prefs = (p.notificationPreferences as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
+      const channels = prefs.BIRTHDAY_ANNIVERSARY ?? [];
+
+      for (const kind of kinds) {
+        celebrated.push(`- ${p.firstName} ${p.lastName}: ${kind === 'birthday' ? 'birthday' : 'wedding anniversary'}${channels.length ? '' : ' (greetings turned off)'}`);
+        if (channels.includes('EMAIL') && p.email) {
+          const sent = kind === 'birthday' ? await this.notifications.sendBirthdayGreeting(p) : await this.notifications.sendAnniversaryGreeting(p);
+          if (sent) emails++;
+        }
+        if (channels.includes('PORTAL')) {
+          const { title, body } = await this.notifications.greetingText(kind, p.firstName);
+          await this.prisma.notification.create({
+            data: { personId: p.id, type: NotificationType.BIRTHDAY_ANNIVERSARY, channel: NotificationChannel.PORTAL, title, body },
+          });
+          portal++;
+        }
+      }
+    }
+
+    if (celebrated.length) {
+      await this.notifications.sendPastorsDigest(this.digestRecipients(), ukDate(today.date), celebrated.join('\n'));
+    }
+    this.logger.log(`Greetings ${today.date}: ${celebrated.length} celebrations, ${emails} emails, ${portal} portal notes`);
+    return { celebrations: celebrated.length, emails, portal };
+  }
+
+  private digestRecipients(): string[] {
+    const configured = this.config.get<string>('pastorsDigestEmails');
+    return (configured || 'samuel.afeni@rccgcarlisle.org,christabel.afeni@rccgcarlisle.org')
+      .split(',')
+      .map((e) => e.trim())
+      .filter(Boolean);
+  }
+}
