@@ -36,7 +36,10 @@ export function AdminHeader() {
     ADMIN: 'Administrator',
     FINANCE_ADMIN: 'Finance admin',
   };
-  const roleLabel = person?.roles.map((r) => ROLE_LABELS[r]).find(Boolean) ?? 'Administrator';
+  // Show the highest role held, not whichever was granted first.
+  const roleLabel =
+    ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'].filter((r) => person?.roles.includes(r as never)).map((r) => ROLE_LABELS[r])[0] ??
+    'Administrator';
 
   return (
     <header className="border-b border-ink/10 bg-white">
