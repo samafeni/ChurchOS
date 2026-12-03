@@ -44,6 +44,12 @@ export class PeopleController {
     return this.peopleService.updateMe(person.sub, dto);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Get('me/export')
+  async exportMe(@CurrentPerson() person: JwtPayload) {
+    return this.peopleService.exportMyData(person.sub);
+  }
+
   @Get('me/household')
   async myHousehold(@CurrentPerson() person: JwtPayload) {
     return this.peopleService.getMyHousehold(person.sub);

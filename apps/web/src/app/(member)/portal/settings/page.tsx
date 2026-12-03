@@ -26,6 +26,28 @@ export default function SettingsPage() {
   const { portalFetch } = usePortalApi();
   const { person, reloadSession } = useAuth();
   const router = useRouter();
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  // Saves everything we hold as a JSON file on the member's device.
+  async function downloadMyData() {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const data = await portalFetch<unknown>('/people/me/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rccg-carlisle-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setDownloadError('Could not prepare your data. Please try again in a minute.');
+    } finally {
+      setDownloading(false);
+    }
+  }
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [savedPrefs, setSavedPrefs] = useState(false);
 
@@ -183,13 +205,24 @@ export default function SettingsPage() {
         <h2 className="mb-3 font-display text-lg font-semibold text-ink">Data &amp; Privacy</h2>
         <Card>
           <CardBody>
-            <p className="text-sm text-ink-soft">
-              To download a copy of your data or request account deletion,{' '}
-              <Link href="/contact" className="font-medium text-navy hover:underline">
-                contact the church office
-              </Link>
-              . Automated self-service export/deletion isn&apos;t built yet.
-            </p>
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-soft">
+                Download a copy of the personal data we hold about you: your profile, household, prayer requests, appointments, bookings, certificates, settings and sign-in history.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button intent="secondary" onClick={downloadMyData} disabled={downloading}>
+                  {downloading ? 'Preparing…' : 'Download my data'}
+                </Button>
+                {downloadError && <span className="text-sm text-red-700">{downloadError}</span>}
+              </div>
+              <p className="text-sm text-ink-soft">
+                Pastoral care notes, and closing your account, go through the{' '}
+                <Link href="/contact" className="font-medium text-navy hover:underline">
+                  church office
+                </Link>
+                .
+              </p>
+            </div>
           </CardBody>
         </Card>
       </section>

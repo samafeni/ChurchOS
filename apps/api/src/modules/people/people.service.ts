@@ -215,6 +215,56 @@ export class PeopleService {
     return safe;
   }
 
+  // "Download my data" (UK GDPR right of access, self-service). Everything
+  // held about the member except pastoral notes and staff working notes,
+  // which go through the church office (the download says so).
+  async exportMyData(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({
+      where: { id: personId },
+      include: {
+        roles: { select: { role: true, grantedAt: true } },
+        family: {
+          select: {
+            householdName: true,
+            giftCode: true,
+            giftCollectedAt: true,
+            members: { select: { firstName: true, lastName: true, familyRole: true } },
+            children: { select: { firstName: true, lastName: true, dateOfBirth: true } },
+          },
+        },
+        teamMemberships: { select: { isHod: true, joinedAt: true, team: { select: { name: true } } } },
+        enrollments: { include: { course: { select: { name: true } } } },
+        certificates: true,
+        prayerRequests: true,
+        testimonies: true,
+        donations: true,
+        giftAidDeclarations: true,
+        eventRsvps: { include: { event: { select: { title: true, startsAt: true } } } },
+        appointments: true,
+        notifications: true,
+        emailLogs: { select: { templateKey: true, subject: true, status: true, createdAt: true } },
+        smsLogs: true,
+        feedback: true,
+        sermonReactions: { include: { sermon: { select: { title: true } } } },
+        sermonComments: { include: { sermon: { select: { title: true } } } },
+        sermonFavorites: { include: { sermon: { select: { title: true } } } },
+        sermonProgress: { include: { sermon: { select: { title: true } } } },
+        loginHistory: { select: { successful: true, ipAddress: true, userAgent: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+        referralMilestones: true,
+      },
+    });
+    const { passwordHash: _p, twoFactorSecret: _t, ...data } = person;
+    await this.prisma.auditLog.create({
+      data: { parishId: person.parishId, actorPersonId: personId, action: 'person.data-exported', entityType: 'Person', entityId: personId },
+    });
+    return {
+      about:
+        'Your personal data held by RCCG Carlisle Prayer Chapel (registered charity 1217433). Pastoral care notes are not included here; to request them, contact the church office at hello@rccgcarlisle.org.',
+      exportedAt: new Date().toISOString(),
+      ...data,
+    };
+  }
+
   async findMe(personId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
     return this.omitSensitive(person);
