@@ -5,6 +5,7 @@ import { PeopleService } from '../people/people.service';
 import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
 import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto';
 import { NotificationsService, SEND_SPACING_MS } from '../notifications/notifications.service';
+import { alertBus } from '../../common/alerts/alert-bus';
 
 @Injectable()
 export class CommunicationsService implements OnApplicationBootstrap {
@@ -134,6 +135,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
       }
     } catch (err) {
       this.logger.error(`Broadcast email queue stopped: ${(err as Error).message}`);
+      alertBus.raise('broadcast-queue', 'Broadcast emails stopped sending', 'Some queued broadcast emails were not sent. They resume automatically when the API next restarts, or on the next broadcast.');
     } finally {
       this.draining = false;
     }

@@ -24,3 +24,18 @@ describe('activity report', () => {
     expect(report.people[0].id).toBe('d'); // never-seen first
   });
 });
+
+describe('server alerts', () => {
+  it('emails each problem at most once an hour', async () => {
+    const { AlertsService } = await import('../src/modules/notifications/alerts.service');
+    const mail = { send: jest.fn(async () => true) };
+    const notifications = { superAdmins: jest.fn(async () => [{ email: 'a@rccgcarlisle.org' }, { email: 'b@rccgcarlisle.org' }]) };
+    const svc = new AlertsService(mail as any, notifications as any, { get: () => undefined } as any);
+    const t = Date.parse('2026-12-03T12:00:00Z');
+    expect(await svc.send('5xx GET /x', 'Server error', 'd', t)).toBe(true);
+    expect(mail.send).toHaveBeenCalledTimes(2);
+    expect(await svc.send('5xx GET /x', 'Server error', 'd', t + 10 * 60_000)).toBe(false);
+    expect(await svc.send('5xx GET /x', 'Server error', 'd', t + 61 * 60_000)).toBe(true);
+    expect(await svc.send('daily-jobs', 'Daily', 'd', t + 62 * 60_000)).toBe(true);
+  });
+});

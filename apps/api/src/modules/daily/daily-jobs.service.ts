@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { EventsService } from '../events/events.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
+import { alertBus } from '../../common/alerts/alert-bus';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -75,6 +76,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       }
     } catch (err) {
       this.logger.error(`Daily jobs failed: ${(err as Error).message}`, (err as Error).stack);
+      alertBus.raise('daily-jobs', 'The 7am daily jobs failed', `Greetings, reminders or weekly services may not have run today (${(err as Error).name}). They will retry in 10 minutes.`);
     }
   }
 

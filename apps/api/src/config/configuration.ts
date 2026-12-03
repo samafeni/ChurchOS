@@ -25,6 +25,8 @@ export default () => ({
   pastoralAlertEmail: process.env.PASTORAL_ALERT_EMAIL,
   // Comma-separated; defaults to the lead pastors.
   pastorsDigestEmails: process.env.PASTORS_DIGEST_EMAILS,
+  // Comma-separated; who gets server alerts. Defaults to the Super Admins.
+  alertEmails: process.env.ALERT_EMAILS,
 
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID,
