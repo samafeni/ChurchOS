@@ -59,3 +59,24 @@ describe('Create an account', () => {
     expect(notifications.sendAccountSetupEmail).toHaveBeenCalledWith(expect.objectContaining({ id: 'old' }), expect.any(String), false);
   });
 });
+
+describe('two-step sign-in for staff', () => {
+  const config = { get: (k: string) => (k === 'jwt.accessSecret' ? 'test' : undefined) } as any;
+  const staff = { id: 's1', email: 'admin@rccgcarlisle.org', parishId: 'par', twoFactorEnabled: false };
+  const make = (required: boolean) => {
+    const prisma = {
+      personRole: { findMany: jest.fn(async () => [{ role: 'ADMIN' }, { role: 'MEMBER' }]) },
+      parishSettings: { findUnique: jest.fn(async () => ({ requireStaffTwoFactor: required })) },
+    };
+    return new AuthService(prisma as any, new JwtService(), config, {} as any) as any;
+  };
+
+  it('keeps admin access while the switch is off', async () => {
+    await expect(make(false).rolesFor(staff)).resolves.toEqual({ roles: ['ADMIN', 'MEMBER'] });
+  });
+
+  it('withholds admin access until two-step sign-in is set up, once required', async () => {
+    await expect(make(true).rolesFor(staff)).resolves.toEqual({ roles: ['MEMBER'], staffSetupRequired: true });
+    await expect(make(true).rolesFor({ ...staff, twoFactorEnabled: true })).resolves.toEqual({ roles: ['ADMIN', 'MEMBER'] });
+  });
+});

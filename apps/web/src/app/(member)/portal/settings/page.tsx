@@ -5,6 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Container, Card, CardBody, Button, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
 
 const NOTIFICATION_TYPES = ['TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
@@ -22,6 +24,8 @@ type Preferences = Partial<Record<(typeof NOTIFICATION_TYPES)[number], (typeof C
 
 export default function SettingsPage() {
   const { portalFetch } = usePortalApi();
+  const { person, reloadSession } = useAuth();
+  const router = useRouter();
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [savedPrefs, setSavedPrefs] = useState(false);
 
@@ -60,6 +64,11 @@ export default function SettingsPage() {
       await portalFetch('/auth/2fa/verify', { method: 'POST', body: JSON.stringify({ code }) });
       setTwoFactorConfirmed(true);
       setTwoFactorSetup(null);
+      // Staff waiting on this get their admin access straight away.
+      if (person?.staffSetupRequired) {
+        const me = await reloadSession();
+        if (me && !me.staffSetupRequired) router.push('/admin');
+      }
     } catch {
       setTwoFactorError('Incorrect code — please try again.');
     }
@@ -98,6 +107,11 @@ export default function SettingsPage() {
 
       <section>
         <h2 className="mb-3 font-display text-lg font-semibold text-ink">Two-Factor Authentication</h2>
+        {person?.staffSetupRequired && (
+          <p className="mb-3 rounded-md border border-brass/40 bg-brass-light/20 px-4 py-3 text-[15px] text-midnight">
+            Your staff account needs two-step sign-in before the admin dashboard opens. Set it up below with Microsoft Authenticator or Google Authenticator.
+          </p>
+        )}
         <Card>
           <CardBody className="flex flex-col gap-4">
             {twoFactorConfirmed ? (

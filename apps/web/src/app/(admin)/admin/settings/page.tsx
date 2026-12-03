@@ -22,6 +22,7 @@ interface ParishSettings {
   socialAutoPostEnabled: boolean;
   xeroReconciliationEnabled: boolean;
   whatsappBusinessApiEnabled: boolean;
+  requireStaffTwoFactor: boolean;
 }
 
 export default function AdminSettingsPage() {
@@ -68,6 +69,7 @@ export default function AdminSettingsPage() {
         socialAutoPostEnabled: formData.get('socialAutoPostEnabled') === 'on',
         xeroReconciliationEnabled: formData.get('xeroReconciliationEnabled') === 'on',
         whatsappBusinessApiEnabled: formData.get('whatsappBusinessApiEnabled') === 'on',
+        requireStaffTwoFactor: formData.get('requireStaffTwoFactor') === 'on',
       }),
     });
     setSaved(true);
@@ -113,6 +115,15 @@ export default function AdminSettingsPage() {
             </div>
 
             <Input name="whatsappCommunityLink" label="WhatsApp community link" defaultValue={settings.whatsappCommunityLink ?? ''} />
+
+            <p className="mt-2 text-sm font-medium text-ink">Security</p>
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="checkbox" name="requireStaffTwoFactor" defaultChecked={settings.requireStaffTwoFactor} className="mt-0.5 h-4 w-4 rounded border-ink/20" />
+              <span>
+                Require two-step sign-in for staff
+                <span className="block text-ink-soft">Admins, Minister in charge and Finance must set up an authenticator app before their admin access works. A Super Admin can reset a lost phone from the person&apos;s page.</span>
+              </span>
+            </label>
 
             <p className="mt-2 text-sm font-medium text-ink">Integration Feature Flags</p>
             <label className="flex items-center gap-2 text-sm text-ink">

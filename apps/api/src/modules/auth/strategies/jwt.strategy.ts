@@ -26,6 +26,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.purpose !== undefined || !Array.isArray(payload.roles)) {
       throw new UnauthorizedException('Invalid access token');
     }
-    return { sub: payload.sub, email: payload.email, roles: payload.roles };
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      roles: payload.roles,
+      ...(payload.staffSetupRequired ? { staffSetupRequired: true } : {}),
+    };
   }
 }

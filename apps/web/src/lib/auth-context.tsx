@@ -9,6 +9,9 @@ export interface SessionPerson {
   sub: string;
   email: string;
   roles: RoleName[];
+  // The church requires two-step sign-in for staff and this staff member
+  // hasn't set it up yet, so their admin access is on hold.
+  staffSetupRequired?: boolean;
 }
 
 // The minimal profile fields the portal chrome (header, dashboard greeting)
@@ -28,6 +31,7 @@ interface LoginResult {
   requires2FA: boolean;
   loginToken?: string;
   roles?: RoleName[];
+  staffSetupRequired?: boolean;
 }
 
 interface AuthContextValue {
@@ -38,6 +42,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<LoginResult>;
   verifyTwoFactor: (loginToken: string, code: string) => Promise<RoleName[]>;
   logout: () => Promise<void>;
+  reloadSession: () => Promise<SessionPerson | null>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -101,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (result.accessToken) {
       const me = await loadSession(result.accessToken);
-      return { requires2FA: false, roles: me.roles };
+      return { requires2FA: false, roles: me.roles, staffSetupRequired: me.staffSetupRequired };
     }
     return { requires2FA: false };
   }, [loadSession]);
@@ -113,6 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const me = await loadSession(result.accessToken);
     return me.roles;
+  }, [loadSession]);
+
+  // Picks up changed access (e.g. right after setting up two-step sign-in).
+  const reloadSession = useCallback(async () => {
+    try {
+      const { accessToken: token } = await apiFetch<{ accessToken: string }>('/auth/refresh', { method: 'POST' });
+      return await loadSession(token);
+    } catch {
+      return null;
+    }
   }, [loadSession]);
 
   const refreshProfile = useCallback(async () => {
@@ -137,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [accessToken, router]);
 
   return (
-    <AuthContext.Provider value={{ person, profile, accessToken, isLoading, login, verifyTwoFactor, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ person, profile, accessToken, isLoading, login, verifyTwoFactor, logout, refreshProfile, reloadSession }}>
       {children}
     </AuthContext.Provider>
   );

@@ -7,6 +7,10 @@ export class CreateParishDto {
 
 export class UpdateParishSettingsDto {
   @IsOptional()
+  @IsBoolean()
+  requireStaffTwoFactor?: boolean;
+
+  @IsOptional()
   @IsString()
   legalName?: string;
 

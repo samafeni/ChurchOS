@@ -22,7 +22,7 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
     if (!person) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     } else if (!isAdmin) {
-      router.replace('/portal');
+      router.replace(person.staffSetupRequired ? '/portal/settings?secure=1' : '/portal');
     }
   }, [isLoading, person, isAdmin, pathname, router]);
 

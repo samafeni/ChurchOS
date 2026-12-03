@@ -9,7 +9,7 @@ import { Person } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
-import { effectiveRoles } from '../../common/auth/staff-roles';
+import { STAFF_ROLES, effectiveRoles } from '../../common/auth/staff-roles';
 
 const BCRYPT_COST = 12;
 const LOCKOUT_THRESHOLD = 5;
@@ -17,6 +17,11 @@ const LOCKOUT_MINUTES = 30;
 const REFRESH_TOKEN_DAYS = 30;
 const PASSWORD_RESET_TTL = '30m';
 const TWO_FACTOR_PENDING_TTL = '5m';
+
+interface Access {
+  roles: string[];
+  staffSetupRequired?: boolean;
+}
 
 export interface IssuedTokens {
   accessToken: string;
@@ -36,16 +41,21 @@ export class AuthService {
     return createHash('sha256').update(raw).digest('hex');
   }
 
-  private async signAccessToken(person: Pick<Person, 'id' | 'email'>, roles: string[]): Promise<string> {
-    const payload: JwtPayload = { sub: person.id, email: person.email, roles: roles as JwtPayload['roles'] };
+  private async signAccessToken(person: Pick<Person, 'id' | 'email'>, access: Access): Promise<string> {
+    const payload: JwtPayload = {
+      sub: person.id,
+      email: person.email,
+      roles: access.roles as JwtPayload['roles'],
+      ...(access.staffSetupRequired ? { staffSetupRequired: true } : {}),
+    };
     return this.jwt.signAsync(payload, {
       secret: this.config.get<string>('jwt.accessSecret'),
       expiresIn: '15m',
     });
   }
 
-  private async issueTokens(person: Person, roles: string[]): Promise<IssuedTokens> {
-    const accessToken = await this.signAccessToken(person, roles);
+  private async issueTokens(person: Person, access: Access): Promise<IssuedTokens> {
+    const accessToken = await this.signAccessToken(person, access);
 
     const refreshTokenRaw = randomBytes(64).toString('hex');
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
@@ -61,9 +71,17 @@ export class AuthService {
   }
 
   // Staff roles only count on church (@rccgcarlisle.org) accounts.
-  private async rolesFor(person: Pick<Person, 'id' | 'email'>): Promise<string[]> {
-    const roles = await this.prisma.personRole.findMany({ where: { personId: person.id } });
-    return effectiveRoles(person.email, roles.map((r) => r.role));
+  // Roles that go into the access token. Staff roles need a church email,
+  // and — when the church requires it — two-step sign-in set up first.
+  private async rolesFor(person: Pick<Person, 'id' | 'email' | 'parishId' | 'twoFactorEnabled'>): Promise<Access> {
+    const rows = await this.prisma.personRole.findMany({ where: { personId: person.id } });
+    const roles = effectiveRoles(person.email, rows.map((r) => r.role));
+    const isStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
+    if (!isStaff || person.twoFactorEnabled) return { roles };
+
+    const settings = await this.prisma.parishSettings.findUnique({ where: { parishId: person.parishId } });
+    if (!settings?.requireStaffTwoFactor) return { roles };
+    return { roles: roles.filter((r) => !(STAFF_ROLES as readonly string[]).includes(r)), staffSetupRequired: true };
   }
 
   async login(
@@ -117,8 +135,8 @@ export class AuthService {
       return { requires2FA: true, loginToken };
     }
 
-    const roles = await this.rolesFor(person);
-    const tokens = await this.issueTokens(person, roles);
+    const access = await this.rolesFor(person);
+    const tokens = await this.issueTokens(person, access);
     return { requires2FA: false, ...tokens, person };
   }
 
@@ -134,8 +152,8 @@ export class AuthService {
     await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
 
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: stored.personId } });
-    const roles = await this.rolesFor(person);
-    return this.issueTokens(person, roles);
+    const access = await this.rolesFor(person);
+    return this.issueTokens(person, access);
   }
 
   async logout(refreshTokenRaw: string): Promise<void> {
@@ -284,7 +302,7 @@ export class AuthService {
       throw new BadRequestException('Incorrect code');
     }
 
-    const roles = await this.rolesFor(person);
-    return this.issueTokens(person, roles);
+    const access = await this.rolesFor(person);
+    return this.issueTokens(person, access);
   }
 }

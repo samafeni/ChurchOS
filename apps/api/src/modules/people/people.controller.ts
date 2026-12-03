@@ -89,6 +89,12 @@ export class PeopleController {
   }
 
   @Roles('SUPER_ADMIN')
+  @Post(':id/2fa/reset')
+  async resetTwoFactor(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.resetTwoFactor(id, person.sub);
+  }
+
+  @Roles('SUPER_ADMIN')
   @Put(':id/roles')
   async setRoles(@Param('id') id: string, @Body() dto: SetRolesDto, @CurrentPerson() actor: JwtPayload) {
     return this.peopleService.setRoles(id, dto.roles, actor.sub);

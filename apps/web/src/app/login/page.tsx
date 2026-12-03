@@ -51,6 +51,7 @@ function SignIn() {
     try {
       const result = await login(formData.get('email') as string, formData.get('password') as string);
       if (result.requires2FA && result.loginToken) setPendingLoginToken(result.loginToken);
+      else if (result.staffSetupRequired) router.push('/portal/settings?secure=1');
       else goOn(result.roles ?? []);
     } catch (err) {
       setError(loginErrorMessage(err));

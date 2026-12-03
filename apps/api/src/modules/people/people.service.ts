@@ -160,6 +160,19 @@ export class PeopleService {
     return this.getRoles(personId);
   }
 
+  // Super Admin: a staff member lost their phone. Turns two-step sign-in
+  // off for them and signs them out everywhere; they set it up again at
+  // their next sign-in.
+  async resetTwoFactor(personId: string, actorPersonId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    await this.prisma.person.update({ where: { id: personId }, data: { twoFactorEnabled: false, twoFactorSecret: null } });
+    await this.prisma.refreshToken.updateMany({ where: { personId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.prisma.auditLog.create({
+      data: { parishId: person.parishId, actorPersonId, action: 'person.2fa-reset', entityType: 'Person', entityId: personId },
+    });
+    return { reset: true };
+  }
+
   // Member-form completion (spec §4.3) — the step that actually promotes a
   // visitor to Member and assigns their member number. Certificate issuance
   // and admin approval queue come with the Certificates module (Phase 11);

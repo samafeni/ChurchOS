@@ -267,6 +267,11 @@ model ParishSettings {
   xeroReconciliationEnabled  Boolean @default(false)
   whatsappBusinessApiEnabled Boolean @default(false)
 
+  // Staff (Super Admin, Minister in charge, Admin, Finance Admin) must use
+  // two-step sign-in before their admin access works. Off until the church
+  // switches it on in Admin > Settings.
+  requireStaffTwoFactor Boolean @default(false)
+
   updatedAt DateTime @updatedAt
 }
 

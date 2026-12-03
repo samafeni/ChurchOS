@@ -61,6 +61,21 @@ export function AccessRoles({ personId }: { personId: string }) {
     }
   }
 
+  // Lost phone: turn their two-step sign-in off so they can set it up again.
+  async function resetTwoFactor() {
+    if (!window.confirm('Reset two-step sign-in for this person? They will be signed out and asked to set it up again.')) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await portalFetch(`/people/${personId}/2fa/reset`, { method: 'POST' });
+      setMessage('Two-step sign-in reset. They will set it up again at their next sign-in.');
+    } catch {
+      setMessage('Could not reset two-step sign-in. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const changed = [...selected].sort().join() !== [...state.roles].sort().join();
 
   return (
@@ -94,6 +109,7 @@ export function AccessRoles({ personId }: { personId: string }) {
         {canEdit ? (
           <div className="flex items-center gap-3">
             <Button onClick={save} disabled={busy || !changed}>Save access</Button>
+            <Button intent="ghost" onClick={resetTwoFactor} disabled={busy}>Reset two-step sign-in</Button>
             {message && <span className="text-[15px] text-[#3E4456]">{message}</span>}
           </div>
         ) : (

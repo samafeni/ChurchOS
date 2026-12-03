@@ -7,6 +7,9 @@ export interface JwtPayload {
   sub: string; // Person.id
   email: string;
   roles: RoleName[];
+  // Set when the church requires two-step sign-in for staff and this staff
+  // member hasn't set it up yet: their admin roles are withheld until they do.
+  staffSetupRequired?: boolean;
 }
 
 // Issued by /auth/login when twoFactorEnabled is true, in place of a real
