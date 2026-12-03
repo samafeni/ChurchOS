@@ -44,6 +44,17 @@ export function nextMonthlyOccurrence(rule: string, from: Date, durationMs: numb
   return null;
 }
 
+/** Same UK date and time next year (or later), ending after `after`. */
+export function nextYearlyOccurrence(from: Date, durationMs: number, after: Date): Date {
+  const local = new Date(from.getTime() + londonOffsetMs(from));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const time = `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
+  for (let y = local.getUTCFullYear(); ; y++) {
+    const start = londonToUtc(`${y}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`, time);
+    if (start.getTime() + durationMs > after.getTime()) return start;
+  }
+}
+
 @Injectable()
 export class EventsService {
   constructor(
@@ -95,6 +106,7 @@ export class EventsService {
   //  - FREQ=WEEKLY: Sunday services, Wednesday midweek
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday: Clean Carlisle)
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1 (last Saturday: Revival Tent)
+  //  - FREQ=YEARLY (same date every year: Crossover Service on 31 December)
   async rollWeeklyEventsForward(now = new Date()) {
     const past = await this.prisma.event.findMany({
       where: { isRecurring: true, recurrenceRule: { not: null }, endsAt: { lt: now }, cancelledAt: null },
@@ -109,6 +121,8 @@ export class EventsService {
         startsAt = new Date(naive.getTime() + (londonOffsetMs(event.startsAt) - londonOffsetMs(naive)));
       } else if (event.recurrenceRule!.startsWith('FREQ=MONTHLY')) {
         startsAt = nextMonthlyOccurrence(event.recurrenceRule!, event.startsAt, duration, now);
+      } else if (event.recurrenceRule!.startsWith('FREQ=YEARLY')) {
+        startsAt = nextYearlyOccurrence(event.startsAt, duration, now);
       }
       if (!startsAt) continue;
       await this.prisma.event.update({

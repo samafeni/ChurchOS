@@ -48,3 +48,12 @@ describe('monthly recurring events', () => {
     expect(nextMonthlyOccurrence('FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1', from, 3 * 3600_000, new Date('2026-12-26T19:00:00Z')).toISOString()).toBe('2026-12-26T18:00:00.000Z');
   });
 });
+
+describe('yearly events', () => {
+  it('Crossover Service moves to 31 December next year once finished', () => {
+    const { nextYearlyOccurrence } = require('../src/modules/events/events.service');
+    const from = new Date('2026-12-31T21:00:00Z');
+    expect(nextYearlyOccurrence(from, 2 * 3600_000, new Date('2027-01-01T00:00:00Z')).toISOString()).toBe('2027-12-31T21:00:00.000Z');
+    expect(nextYearlyOccurrence(from, 2 * 3600_000, new Date('2026-12-31T22:00:00Z')).toISOString()).toBe('2026-12-31T21:00:00.000Z');
+  });
+});
