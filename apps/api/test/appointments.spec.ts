@@ -30,3 +30,21 @@ describe('appointment slots', () => {
     ).rejects.toThrow('no longer available');
   });
 });
+
+describe('monthly recurring events', () => {
+  const { nextMonthlyOccurrence } = require('../src/modules/events/events.service');
+  const twoHours = 2 * 3600_000;
+
+  it('3rd Saturday 2-4pm, keeping UK time across summer time', () => {
+    const from = new Date('2026-12-19T14:00:00Z');
+    expect(nextMonthlyOccurrence('FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3', from, twoHours, new Date('2026-12-19T16:30:00Z')).toISOString()).toBe('2027-01-16T14:00:00.000Z');
+    // 3rd Saturday of April 2027 is the 17th, 2pm BST = 13:00 UTC
+    expect(nextMonthlyOccurrence('FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3', from, twoHours, new Date('2027-03-21T00:00:00Z')).toISOString()).toBe('2027-04-17T13:00:00.000Z');
+  });
+
+  it('last Saturday 6-9pm', () => {
+    const from = new Date('2026-12-26T18:00:00Z');
+    expect(nextMonthlyOccurrence('FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1', from, 3 * 3600_000, new Date('2026-12-26T21:30:00Z')).toISOString()).toBe('2027-01-30T18:00:00.000Z');
+    expect(nextMonthlyOccurrence('FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1', from, 3 * 3600_000, new Date('2026-12-26T19:00:00Z')).toISOString()).toBe('2026-12-26T18:00:00.000Z');
+  });
+});

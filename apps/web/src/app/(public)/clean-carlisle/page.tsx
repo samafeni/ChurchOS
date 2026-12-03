@@ -80,7 +80,7 @@ export default function CleanCarlislePage() {
                 title="How it works"
                 items={[
                   ['Sign up', 'Leave your details and we will add you to the volunteer list.'],
-                  ['Get the details', 'We will send you the date, time and meeting point of the next clean-up.'],
+                  ['When and where', 'Every 3rd Saturday of the month, 2pm to 4pm. We meet at Botcherby Community Centre, Victoria Road, CA1 2UE.'],
                   ['Turn up and help', 'We meet, hand out the kit and head out together.'],
                 ]}
               />

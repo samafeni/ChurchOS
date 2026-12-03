@@ -24,6 +24,8 @@ const SCHEDULE = [
   { day: 'Sunday', time: '11:00am – 1:00pm', tone: 'bg-brass text-midnight', name: 'Celebration Service', body: 'Vibrant praise, prayer and preaching for the whole family. Opens with Sunday School, 11:00 – 11:30.' },
   { day: 'Mon – Fri', time: '6:00 – 6:30am', tone: 'bg-forest', name: 'Tongues & Declaration Call', body: 'Start the day in prayer together.' },
   { day: 'Wednesday', time: '7:00 – 8:00pm', tone: 'bg-forest', name: 'Midweek Service', body: 'Online via Microsoft Teams. All are welcome to join.' },
+  { day: '3rd Saturday', time: '2:00 – 4:00pm', tone: 'bg-forest', name: 'Clean Carlisle', body: 'Our monthly community clean-up. Meet at the centre; kit provided.' },
+  { day: 'Last Saturday', time: '6:00 – 9:00pm', tone: 'bg-brass text-midnight', name: 'Revival Tent', body: 'Three hours of praying in the Holy Spirit. On site and live online.' },
 ];
 
 const STEPS = [

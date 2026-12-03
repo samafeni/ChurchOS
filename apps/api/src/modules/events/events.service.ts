@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EventPublishState, EventType, RsvpStatus } from '@prisma/client';
+import { londonToUtc } from '../../common/time/london';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { CommunicationsService } from '../communications/communications.service';
@@ -8,6 +9,40 @@ import { NotificationType } from '@prisma/client';
 import { CreateEventRsvpDto } from './dto/create-event-rsvp.dto';
 import { PublicCaptureDto } from './dto/public-capture.dto';
 import { CreateEventDto, UpdateEventDto, PostponeEventDto } from './dto/admin-event.dto';
+
+const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+/**
+ * Next start of a monthly "nth weekday" event (BYSETPOS 1-4, or -1 for the
+ * last) that ends after `after`, at the same UK wall-clock time as `from`.
+ */
+export function nextMonthlyOccurrence(rule: string, from: Date, durationMs: number, after: Date): Date | null {
+  const day = DAYS.indexOf(rule.match(/BYDAY=([A-Z]{2})/)?.[1] ?? '');
+  const pos = Number(rule.match(/BYSETPOS=(-?\d)/)?.[1]);
+  if (day < 0 || !pos) return null;
+  const local = new Date(from.getTime() + londonOffsetMs(from)); // UK wall clock, read via UTC getters
+  const hh = String(local.getUTCHours()).padStart(2, '0');
+  const mm = String(local.getUTCMinutes()).padStart(2, '0');
+  let y = local.getUTCFullYear();
+  let m = local.getUTCMonth();
+  for (let i = 0; i < 24; i++) {
+    const dates: number[] = [];
+    for (let d = 1; d <= new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d++) {
+      if (new Date(Date.UTC(y, m, d)).getUTCDay() === day) dates.push(d);
+    }
+    const d = pos > 0 ? dates[pos - 1] : dates[dates.length + pos];
+    if (d) {
+      const start = londonToUtc(`${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, `${hh}:${mm}`);
+      if (start.getTime() + durationMs > after.getTime()) return start;
+    }
+    m++;
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+  }
+  return null;
+}
 
 @Injectable()
 export class EventsService {
@@ -54,20 +89,28 @@ export class EventsService {
     });
   }
 
-  // Weekly recurring services (Sunday services, Wednesday midweek) are
-  // stored as a single row. Once an occurrence has ended, move it on by
-  // whole weeks to the next one, keeping the same UK wall-clock time across
-  // the GMT/BST changes. Cheap and idempotent, so it runs on public reads.
+  // Recurring events are stored as a single row. Once an occurrence has
+  // ended, move it on to the next one, keeping the same UK wall-clock time
+  // across the GMT/BST changes. Cheap and idempotent, so it runs on reads.
+  //  - FREQ=WEEKLY: Sunday services, Wednesday midweek
+  //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday: Clean Carlisle)
+  //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1 (last Saturday: Revival Tent)
   async rollWeeklyEventsForward(now = new Date()) {
     const past = await this.prisma.event.findMany({
-      where: { isRecurring: true, recurrenceRule: { startsWith: 'FREQ=WEEKLY' }, endsAt: { lt: now }, cancelledAt: null },
+      where: { isRecurring: true, recurrenceRule: { not: null }, endsAt: { lt: now }, cancelledAt: null },
     });
     for (const event of past) {
-      const week = 7 * 24 * 60 * 60 * 1000;
-      const weeks = Math.ceil((now.getTime() - event.endsAt.getTime()) / week);
       const duration = event.endsAt.getTime() - event.startsAt.getTime();
-      const naive = new Date(event.startsAt.getTime() + weeks * week);
-      const startsAt = new Date(naive.getTime() + (londonOffsetMs(event.startsAt) - londonOffsetMs(naive)));
+      let startsAt: Date | null = null;
+      if (event.recurrenceRule!.startsWith('FREQ=WEEKLY')) {
+        const week = 7 * 24 * 60 * 60 * 1000;
+        const weeks = Math.ceil((now.getTime() - event.endsAt.getTime()) / week);
+        const naive = new Date(event.startsAt.getTime() + weeks * week);
+        startsAt = new Date(naive.getTime() + (londonOffsetMs(event.startsAt) - londonOffsetMs(naive)));
+      } else if (event.recurrenceRule!.startsWith('FREQ=MONTHLY')) {
+        startsAt = nextMonthlyOccurrence(event.recurrenceRule!, event.startsAt, duration, now);
+      }
+      if (!startsAt) continue;
       await this.prisma.event.update({
         where: { id: event.id },
         data: { startsAt, endsAt: new Date(startsAt.getTime() + duration) },

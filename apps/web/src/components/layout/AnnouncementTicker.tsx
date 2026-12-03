@@ -7,7 +7,8 @@ const ITEMS: { text: string; href?: string }[] = [
   { text: 'Sundays: Solemn Service 10am · Celebration Service 11am', href: '/im-new' },
   { text: 'Sunday School from 11am' },
   { text: 'Wednesday Bible Study 7pm, online' },
-  { text: 'Clean Carlisle: volunteers welcome', href: '/clean-carlisle' },
+  { text: 'Clean Carlisle: 3rd Saturday of the month, 2–4pm', href: '/clean-carlisle' },
+  { text: 'Revival Tent: last Saturday of the month, 6–9pm, on site and online', href: '/events' },
   { text: 'Botcherby Community Centre, Victoria Road, CA1 2UE' },
 ];
 
