@@ -1,96 +1,43 @@
-'use client';
+import { ArrowUpRight } from 'lucide-react';
+import { Container } from '@/components/ui';
+import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
+import { churchProfile } from '@/lib/church-profile';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { HandCoins, BadgeCheck } from 'lucide-react';
-import { Container, Card, CardBody, Badge, EmptyState, buttonVariants, Spinner } from '@/components/ui';
-import { usePortalApi } from '@/hooks/usePortalApi';
-
-interface Donation {
-  id: string;
-  category: string;
-  amount: string;
-  source: string;
-  createdAt: string;
-  specialProject: { name: string } | null;
-}
-
-interface GiftAidStatus {
-  giftAidEligible: boolean;
-  declarations: { id: string; declaredAt: string; isUkTaxpayer: boolean }[];
-}
-
+// Giving happens in each member's own Stewardship account, which also holds
+// their giving history and Gift Aid. This page shows them how.
 export default function MyGivingPage() {
-  const { portalFetch } = usePortalApi();
-  const [donations, setDonations] = useState<Donation[] | null>(null);
-  const [giftAid, setGiftAid] = useState<GiftAidStatus | null>(null);
-
-  useEffect(() => {
-    portalFetch<Donation[]>('/giving/donations/me').then(setDonations);
-    portalFetch<GiftAidStatus>('/giving/gift-aid/me').then(setGiftAid);
-  }, [portalFetch]);
-
-  if (!donations || !giftAid) {
-    return (
-      <Container className="flex justify-center py-24">
-        <Spinner label="Loading giving history" />
-      </Container>
-    );
-  }
-
   return (
     <Container className="flex flex-col gap-8 py-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-semibold text-ink">My Giving</h1>
-        <Link href="/give" className={buttonVariants({ intent: 'primary', size: 'sm' })}>
-          Give Now
-        </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-ink">Giving</h1>
+          <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
+            Tithes, offerings and project gifts all go through your own Stewardship account, where you can also see your giving history and Gift Aid.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <a href={churchProfile.stewardshipAccountUrl} target="_blank" rel="noopener noreferrer" className="btn-square inline-flex items-center gap-2 border border-midnight/20 px-5 py-3 text-[16px] text-midnight hover:border-midnight/50">
+            My Stewardship account <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+          <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="btn-glow inline-flex items-center gap-2 bg-brass px-5 py-3 text-[16px] text-midnight">
+            Give to RCCG Carlisle <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+        </div>
       </div>
 
-      <Card>
-        <CardBody className="flex items-center gap-3">
-          <BadgeCheck className={giftAid.giftAidEligible ? 'h-6 w-6 text-green-700' : 'h-6 w-6 text-ink-faint'} />
-          <div>
-            <p className="font-medium text-ink">Gift Aid {giftAid.giftAidEligible ? 'active' : 'not yet declared'}</p>
-            {!giftAid.giftAidEligible && (
-              <Link href="/gift-aid" className="text-sm font-medium text-navy hover:underline">
-                Complete a declaration
-              </Link>
-            )}
-          </div>
-        </CardBody>
-      </Card>
+      <GivingSteps compact />
 
-      <section>
-        <h2 className="mb-3 font-display text-lg font-semibold text-ink">History</h2>
-        {donations.length === 0 ? (
-          <EmptyState icon={<HandCoins className="h-8 w-8 text-ink-faint" />} title="No giving recorded yet" />
-        ) : (
-          <div className="flex flex-col gap-2">
-            {donations.map((donation) => (
-              <Card key={donation.id}>
-                <CardBody className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-ink">
-                      {donation.category.replace(/_/g, ' ')}
-                      {donation.specialProject && ` — ${donation.specialProject.name}`}
-                    </p>
-                    <p className="text-sm text-ink-soft">{new Date(donation.createdAt).toLocaleDateString('en-GB')}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge tone="neutral">{donation.source.replace(/_/g, ' ')}</Badge>
-                    <span className="font-display font-semibold text-ink">£{Number(donation.amount).toFixed(2)}</span>
-                  </div>
-                </CardBody>
-              </Card>
-            ))}
-          </div>
-        )}
+      <section className="rounded-2xl border border-ivory-line bg-white p-6 md:p-8">
+        <h2 className="font-display text-lg font-semibold text-ink">Good to know</h2>
+        <dl className="mt-3 divide-y divide-ivory-line">
+          {GIVING_FAQ.map(([q, a]) => (
+            <div key={q} className="py-3">
+              <dt className="font-semibold text-midnight">{q}</dt>
+              <dd className="mt-1 text-[15px] text-[#3E4456]">{a}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
-
-      {/* Annual statement PDF generation isn't built (needs a PDF library
-          decision beyond this bundle) — the history above covers the same
-          data in the meantime. */}
     </Container>
   );
 }

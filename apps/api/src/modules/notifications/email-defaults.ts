@@ -32,6 +32,8 @@ Thank you for visiting RCCG Carlisle Prayer Chapel — we're so glad you're here
 
 Join our WhatsApp community to stay connected: {{whatsappLink}}
 
+Would you like to give? All giving (tithes, offerings and projects) goes through Stewardship. Here's how to set it up: {{givingLink}}
+
 We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE.
 
 See you soon,
@@ -65,6 +67,8 @@ Your family welcome gift code is: {{giftCode}}
 Show this code to the Church protocol team on Sunday to collect your gift. There is one gift per household.
 
 Join our WhatsApp community to stay connected: {{whatsappLink}}
+
+Would you like to give? All giving (tithes, offerings and projects) goes through Stewardship. Here's how to set it up: {{givingLink}}
 
 We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE: Solemn Service 10am, Celebration Service 11am.
 

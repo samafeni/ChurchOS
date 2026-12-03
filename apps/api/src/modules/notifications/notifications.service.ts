@@ -84,6 +84,7 @@ export class NotificationsService {
   async sendVisitorWelcome(person: Recipient): Promise<void> {
     await this.sendTemplate(VISITOR_WELCOME_EMAIL, person, {
       whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+      givingLink: `${this.frontendUrl}/give`,
     });
   }
 
@@ -94,6 +95,7 @@ export class NotificationsService {
     await this.sendTemplate(FAMILY_WELCOME_EMAIL, person, {
       giftCode,
       whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+      givingLink: `${this.frontendUrl}/give`,
     });
   }
 

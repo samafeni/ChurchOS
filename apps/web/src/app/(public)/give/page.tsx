@@ -1,8 +1,8 @@
-import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { PageHero, Accent } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
 import { GlowCard } from '@/components/ui/GlowCard';
+import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
 
 export const metadata = { title: 'Give — RCCG Carlisle Prayer Chapel' };
 
@@ -36,8 +36,16 @@ export default function GivePage() {
           </>
         }
         image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
-        lede="Giving is handled securely by Stewardship, a UK Christian charity. Choose where your gift goes; it takes about two minutes."
+        lede="All giving at RCCG Carlisle, including tithes, offerings and projects, goes through your own Stewardship account. Here is how to set it up."
       />
+
+      <section className="mx-auto max-w-7xl px-5 pt-14 md:px-8 md:pt-20">
+        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">HOW TO GIVE</p>
+        <h2 className="mt-2 font-display text-[34px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[44px]">Three simple steps</h2>
+        <div className="mt-8">
+          <GivingSteps />
+        </div>
+      </section>
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-14 md:grid-cols-2 md:px-8 md:py-20">
         {WAYS.map((w, i) => (
@@ -56,23 +64,23 @@ export default function GivePage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
-        <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line md:grid-cols-2">
-          <div className="bg-white p-8 md:p-10">
-            <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">GIFT AID</p>
-            <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Add 25% at no cost to you</p>
-            <p className="mt-3 text-[#3E4456]">If you pay UK tax, a one-off declaration lets us claim an extra 25p for every £1 you give.</p>
-            <Link href="/gift-aid" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
-              Make a Gift Aid declaration
-            </Link>
-          </div>
-          <div className="bg-white p-8 md:p-10">
-            <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">ALL LINKS</p>
-            <p className="mt-3 font-display text-2xl text-midnight uppercase tracking-[0.01em]">Everything in one place</p>
-            <p className="mt-3 text-[#3E4456]">Giving, our WhatsApp community, Zoom meetings and the new members form.</p>
+        <div className="grid gap-8 rounded-2xl border border-ivory-line bg-white p-8 md:grid-cols-[1fr_2fr] md:p-10">
+          <div>
+            <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">QUESTIONS</p>
+            <p className="mt-3 font-display text-2xl uppercase tracking-[0.01em] text-midnight">Good to know</p>
+            <p className="mt-3 text-[#3E4456]">Need a hand setting up? Ask the protocol team on Sunday and we&apos;ll walk you through it.</p>
             <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
-              Open our Linktree
+              All our links
             </a>
           </div>
+          <dl className="divide-y divide-ivory-line">
+            {GIVING_FAQ.map(([q, a]) => (
+              <div key={q} className="py-4 first:pt-0 last:pb-0">
+                <dt className="font-semibold text-midnight">{q}</dt>
+                <dd className="mt-1 text-[#3E4456]">{a}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
     </main>

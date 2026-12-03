@@ -239,7 +239,7 @@ export default function HomePage() {
             <h2 className={h2}>
               Together, we build <span className={`${accent} text-brass-dark`}>for tomorrow</span>
             </h2>
-            <p className="mt-3 text-[#3E4456]">Every gift brings us closer to a permanent home. Giving is handled securely by Stewardship, and UK taxpayers can add 25% with Gift Aid.</p>
+            <p className="mt-3 text-[#3E4456]">Every gift brings us closer to a permanent home. Give through your own Stewardship account. UK taxpayers add 25% with Gift Aid, at no cost.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[17px] text-midnight">
@@ -248,8 +248,8 @@ export default function HomePage() {
             <a href={churchProfile.buildingFundUrl} target="_blank" rel="noopener noreferrer" className="btn-square border border-midnight/20 px-6 py-3.5 text-[17px] text-midnight hover:border-midnight/50">
               Building Fund <ArrowUpRight className="h-4 w-4" />
             </a>
-            <Link href="/gift-aid" className="ml-1 border-b border-brass pb-0.5 text-[17px] font-semibold text-midnight">
-              Gift Aid
+            <Link href="/give" className="ml-1 border-b border-brass pb-0.5 text-[17px] font-semibold text-midnight">
+              How to give
             </Link>
           </div>
         </div>

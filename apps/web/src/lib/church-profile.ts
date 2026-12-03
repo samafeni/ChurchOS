@@ -36,6 +36,8 @@ export const churchProfile = {
   stewardshipGivingUrl: 'https://www.stewardship.org.uk/partners/rccgcarlisle',
   buildingFundUrl: 'https://www.stewardship.org.uk/pages/buildingcarlisle',
   linktreeUrl: 'https://linktr.ee/rccgcarlisle',
+  // Where members open or sign in to their own Stewardship Giving Account.
+  stewardshipAccountUrl: 'https://www.stewardship.org.uk/giving-account',
   socials: [
     { label: 'YouTube', href: 'https://www.youtube.com/@rccgcarlisle' },
     { label: 'Facebook', href: 'https://www.facebook.com/rccgcarlisle' },
