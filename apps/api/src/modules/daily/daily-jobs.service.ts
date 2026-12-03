@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsService } from '../events/events.service';
+import { AppointmentsService } from '../appointments/appointments.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
@@ -48,6 +49,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly events: EventsService,
     private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
+    private readonly appointments: AppointmentsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -66,6 +68,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     try {
       if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);
       if (await this.claim('hod-handovers', today.date)) await this.handovers(now);
+      if (await this.claim('appointment-reminders', today.date)) await this.appointments.sendReminders(now);
       if (await this.claim('greetings', today.date)) {
         const summary = await this.sendGreetings(today);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'greetings', runDate: today.date } }, data: { summary } });

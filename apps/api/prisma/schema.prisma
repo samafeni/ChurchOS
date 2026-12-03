@@ -963,6 +963,12 @@ model Appointment {
   status      AppointmentStatus @default(REQUESTED)
   confirmedAt DateTime?
 
+  // What the person would like to talk about (optional, kept private).
+  reason         String?
+  // Message to the person when an admin confirms, moves or declines.
+  responseNote   String?
+  reminderSentAt DateTime?
+
   createdAt DateTime @default(now())
 }
 

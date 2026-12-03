@@ -16,6 +16,7 @@ const SECTIONS: { href: string; label: string; roles?: string[] }[] = [
   { href: '/admin/events', label: 'Events' },
   { href: '/admin/sermons', label: 'Sermons' },
   { href: '/admin/prayer', label: 'Prayer' },
+  { href: '/admin/appointments', label: 'Appointments' },
   { href: '/admin/testimonies', label: 'Testimonies' },
   { href: '/admin/certificates', label: 'Certificates' },
   { href: '/admin/giving', label: 'Giving', roles: ['FINANCE_ADMIN', 'SUPER_ADMIN'] },

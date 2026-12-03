@@ -1,40 +1,67 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
-import { Button, Input, Select, Card, CardBody, EmptyState } from '@/components/ui';
-import { apiFetch } from '@/services/api-client';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck } from 'lucide-react';
+import { Button, Input, Select, Card, CardBody, EmptyState, Textarea } from '@/components/ui';
+import { apiFetch, ApiError } from '@/services/api-client';
 
-// In Person → venue details sent; Online → Teams link sent (§12.1) — both
-// happen once the Pastor confirms in the admin calendar (Phase 11), not at
-// booking time, so this just records the request as REQUESTED.
+interface Slot {
+  startsAt: string;
+  label: string;
+}
+
+// Book time with the pastor: pick one of the free slots (UK time). The
+// pastors are told straight away and you hear back by email once it is
+// confirmed, moved or declined.
 export function BookAppointmentForm() {
+  const [slots, setSlots] = useState<Slot[] | null>(null);
+  const [day, setDay] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    apiFetch<Slot[]>('/appointments/slots').then(setSlots).catch(() => setSlots([]));
+  }, []);
+
+  const days = useMemo(() => {
+    const map = new Map<string, Slot[]>();
+    for (const s of slots ?? []) {
+      const [d] = s.label.split(', ');
+      map.set(d, [...(map.get(d) ?? []), s]);
+    }
+    return map;
+  }, [slots]);
+
+  useEffect(() => {
+    if (!day && days.size) setDay([...days.keys()][0]);
+  }, [days, day]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setIsSubmitting(true);
-
     const formData = new FormData(event.currentTarget);
-    const scheduledAt = new Date(formData.get('scheduledAt') as string).toISOString();
-
     try {
       await apiFetch('/appointments', {
         method: 'POST',
         body: JSON.stringify({
           mode: formData.get('mode'),
-          scheduledAt,
+          scheduledAt: formData.get('scheduledAt'),
           guestName: formData.get('guestName'),
           guestEmail: formData.get('guestEmail'),
           guestPhone: formData.get('guestPhone') || undefined,
+          reason: formData.get('reason') || undefined,
         }),
       });
       setSubmitted(true);
-    } catch {
-      setError('Something went wrong requesting that slot — please try again.');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        setError('That time has just been taken. Please choose another.');
+        apiFetch<Slot[]>('/appointments/slots').then(setSlots).catch(() => undefined);
+      } else {
+        setError('Something went wrong. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -45,8 +72,18 @@ export function BookAppointmentForm() {
       <EmptyState
         icon={<CalendarCheck className="h-8 w-8 text-green-700" />}
         title="Appointment requested"
-        description="The Pastor will confirm your slot — you'll get the venue details or a Teams link once confirmed."
+        description="Thank you. The pastor will confirm your time by email, with the venue or the online joining link."
       />
+    );
+  }
+
+  if (slots && !slots.length) {
+    return (
+      <Card>
+        <CardBody className="text-[16px] text-[#3E4456]">
+          There are no free appointment times in the next four weeks. Please email hello@rccgcarlisle.org and we&apos;ll find a time.
+        </CardBody>
+      </Card>
     );
   }
 
@@ -59,17 +96,27 @@ export function BookAppointmentForm() {
             label="In person or online?"
             required
             options={[
-              { value: 'IN_PERSON', label: 'In Person' },
-              { value: 'ONLINE', label: 'Online (Teams)' },
+              { value: 'IN_PERSON', label: 'In person' },
+              { value: 'ONLINE', label: 'Online' },
             ]}
           />
-          <Input name="scheduledAt" type="datetime-local" label="Preferred date & time" required />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label="Day" value={day} onChange={(e) => setDay(e.target.value)} options={[...days.keys()].map((d) => ({ value: d, label: d }))} />
+            <Select
+              key={day}
+              name="scheduledAt"
+              label="Time (UK)"
+              required
+              options={(days.get(day) ?? []).map((s) => ({ value: s.startsAt, label: s.label.split(', ')[1] }))}
+            />
+          </div>
           <Input name="guestName" label="Your name" required />
           <Input name="guestEmail" type="email" label="Email" required />
           <Input name="guestPhone" type="tel" label="Phone (optional)" />
+          <Textarea name="reason" label="What would you like to talk about? (optional, kept private)" rows={3} maxLength={1000} />
           {error && <p className="text-[15px] text-red-700">{error}</p>}
-          <Button type="submit" intent="secondary" disabled={isSubmitting}>
-            {isSubmitting ? 'Requesting…' : 'Book Appointment'}
+          <Button type="submit" intent="secondary" disabled={isSubmitting || !slots}>
+            {isSubmitting ? 'Requesting…' : 'Request appointment'}
           </Button>
         </form>
       </CardBody>
