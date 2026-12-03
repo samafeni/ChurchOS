@@ -1,19 +1,29 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { MessageStatus, NotificationChannel, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { PeopleService } from '../people/people.service';
 import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
 import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto';
+import { NotificationsService, SEND_SPACING_MS } from '../notifications/notifications.service';
 
 @Injectable()
-export class CommunicationsService {
+export class CommunicationsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(CommunicationsService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly people: PeopleService,
     private readonly ministryTeams: MinistryTeamsService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  private draining = false;
+
+  // Picks up any emails still queued from before a restart.
+  onApplicationBootstrap() {
+    if (process.env.NODE_ENV === 'test') return;
+    setTimeout(() => void this.drainEmailQueue(), 60_000);
+  }
 
   private async resolveRecipients(dto: CreateBroadcastDto) {
     switch (dto.scope) {
@@ -35,57 +45,98 @@ export class CommunicationsService {
     }
   }
 
-  // "Send to Everyone / Teams / Filtered segment / Individual, via
-  // Email/SMS/Portal/All" (§11.12). PORTAL delivers immediately as a real
-  // in-app Notification — no external system needed. EMAIL/SMS are queued
-  // and logged; the actual send is an n8n/Twilio/SMTP workflow (Phase 13,
-  // same disclosed pattern as urgent prayer alerts), not built here.
+  // "Send to Everyone / Teams / Filtered segment / Individual" (§11.12).
+  // PORTAL is delivered at once as in-app notifications. EMAIL is queued and
+  // sent in the background through the church's Microsoft 365 mailbox,
+  // spaced to stay inside its sending limits. Text messages (SMS) aren't set
+  // up yet. Messages to everyone or a segment respect each member's
+  // Announcements setting; team and individual messages always go.
   async createBroadcast(dto: CreateBroadcastDto) {
-    const recipients = await this.resolveRecipients(dto);
+    if (dto.channel === 'SMS') {
+      throw new BadRequestException("Text messages aren't set up yet. Send by email or portal.");
+    }
+    const everyone = await this.resolveRecipients(dto);
+    const recipients = everyone.filter((r) => !r.email?.endsWith('@deleted.invalid'));
+    const respectPrefs = dto.scope === 'EVERYONE' || dto.scope === 'SEGMENT';
     const channels: NotificationChannel[] =
-      dto.channel === 'ALL'
-        ? [NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.PORTAL]
-        : [dto.channel as NotificationChannel];
+      dto.channel === 'ALL' ? [NotificationChannel.EMAIL, NotificationChannel.PORTAL] : [dto.channel as NotificationChannel];
 
     const broadcasts = [];
     for (const channel of channels) {
+      const audience = recipients.filter((r) => {
+        if (channel === NotificationChannel.EMAIL && !r.email) return false;
+        return !respectPrefs || NotificationsService.wants(r.notificationPreferences, NotificationType.ANNOUNCEMENT, channel);
+      });
+      const isPortal = channel === NotificationChannel.PORTAL;
       const broadcast = await this.prisma.communicationBroadcast.create({
         data: {
           scope: dto.scope,
           channel,
           subject: dto.subject,
           body: dto.body,
-          sentAt: channel === NotificationChannel.PORTAL ? new Date() : null,
+          sentAt: isPortal ? new Date() : null,
           recipients: {
-            create: recipients.map((r) => ({
-              personId: r.id,
-              status: channel === NotificationChannel.PORTAL ? MessageStatus.DELIVERED : MessageStatus.QUEUED,
-            })),
+            create: audience.map((r) => ({ personId: r.id, status: isPortal ? MessageStatus.DELIVERED : MessageStatus.QUEUED })),
           },
         },
         include: { recipients: true },
       });
 
-      if (channel === NotificationChannel.PORTAL) {
-        await this.prisma.notification.createMany({
-          data: recipients.map((r) => ({
-            personId: r.id,
-            type: NotificationType.ANNOUNCEMENT,
-            title: dto.subject ?? 'Announcement',
-            body: dto.body,
-            channel: NotificationChannel.PORTAL,
-          })),
-        });
-      } else {
-        this.logger.warn(
-          `Broadcast ${broadcast.id} queued on ${channel} for ${recipients.length} recipients — actual send not yet wired (Phase 13)`,
+      if (isPortal) {
+        await this.notifications.notifyPortal(
+          audience.map((r) => r.id),
+          NotificationType.ANNOUNCEMENT,
+          dto.subject ?? 'Announcement',
+          dto.body,
         );
       }
-
       broadcasts.push(broadcast);
     }
 
+    void this.drainEmailQueue();
     return broadcasts;
+  }
+
+  // Used by the site itself (event "Send now", new sermons): email + portal
+  // to everyone who keeps that kind of message switched on.
+  async broadcastToEveryone(subject: string, body: string) {
+    return this.createBroadcast({ scope: 'EVERYONE', channel: 'ALL', subject, body } as CreateBroadcastDto);
+  }
+
+  // Sends queued broadcast emails one at a time. Safe to call any time; only
+  // one run is active, and a restart resumes where it stopped.
+  async drainEmailQueue(): Promise<void> {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      for (;;) {
+        const batch = await this.prisma.communicationBroadcastRecipient.findMany({
+          where: { status: MessageStatus.QUEUED, broadcast: { channel: NotificationChannel.EMAIL } },
+          include: { broadcast: true },
+          take: 20,
+        });
+        if (!batch.length) break;
+        const people = await this.people.findLeanForBroadcast({ personIds: batch.map((r) => r.personId) });
+        const byId = new Map(people.map((p) => [p.id, p]));
+        for (const r of batch) {
+          const person = byId.get(r.personId);
+          const ok = person?.email
+            ? await this.notifications.sendMessage(person, r.broadcast.subject || 'A message from RCCG Carlisle', r.broadcast.body, `broadcast.${r.broadcastId}`)
+            : false;
+          await this.prisma.communicationBroadcastRecipient.update({
+            where: { id: r.id },
+            data: { status: ok ? MessageStatus.SENT : MessageStatus.FAILED },
+          });
+          const left = await this.prisma.communicationBroadcastRecipient.count({ where: { broadcastId: r.broadcastId, status: MessageStatus.QUEUED } });
+          if (!left) await this.prisma.communicationBroadcast.update({ where: { id: r.broadcastId }, data: { sentAt: new Date() } });
+          await new Promise((res) => setTimeout(res, SEND_SPACING_MS));
+        }
+      }
+    } catch (err) {
+      this.logger.error(`Broadcast email queue stopped: ${(err as Error).message}`);
+    } finally {
+      this.draining = false;
+    }
   }
 
   async findAllBroadcasts() {

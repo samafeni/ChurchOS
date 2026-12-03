@@ -485,7 +485,7 @@ export class PeopleService {
 
     return this.prisma.person.findMany({
       where,
-      select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true, notificationPreferences: true },
     });
   }
 }

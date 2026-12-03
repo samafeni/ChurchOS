@@ -1,6 +1,8 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 
 const TEAM_INCLUDE = {
   memberships: { include: { person: { select: { id: true, firstName: true, lastName: true, photoUrl: true } } } },
@@ -21,7 +23,10 @@ export class MinistryTeamsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  private static readonly PERSON = { id: true, email: true, firstName: true, lastName: true } as const;
 
   // "Card per team" (§10.5) for a member's own view; the same endpoint
   // shows every team in the church for ADMIN/SUPER_ADMIN (§11.5) — one
@@ -59,14 +64,40 @@ export class MinistryTeamsService {
     return this.prisma.ministryTeam.create({ data: { parishId, name } });
   }
 
-  // "HOD notified (no approval needed)" (§11.5) — the notification itself
-  // is Phase 13 (n8n); this does the membership half.
+  // "HOD notified (no approval needed)" (§11.5): the new member gets a
+  // welcome and the head of department is told (email + portal).
   async addMember(teamId: string, personId: string) {
-    return this.prisma.teamMembership.upsert({
+    const existing = await this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId } } });
+    const membership = await this.prisma.teamMembership.upsert({
       where: { teamId_personId: { teamId, personId } },
       update: {},
       create: { teamId, personId },
     });
+    if (!existing) {
+      const team = await this.prisma.ministryTeam.findUniqueOrThrow({
+        where: { id: teamId },
+        include: { memberships: { where: { isHod: true }, include: { person: { select: MinistryTeamsService.PERSON } } } },
+      });
+      const member = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: MinistryTeamsService.PERSON });
+      const hod = team.memberships[0]?.person;
+      this.notifications.deliver([member], {
+        type: NotificationType.ANNOUNCEMENT,
+        subject: `Welcome to the ${team.name} team`,
+        body: `You've been added to the ${team.name} team. Thank you for serving!${hod ? ` Your head of department is ${hod.firstName} ${hod.lastName}.` : ''}\n\nSee your team in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+        templateKey: 'team.member-welcome',
+        respectPreferences: false,
+      });
+      if (hod && hod.id !== member.id) {
+        this.notifications.deliver([hod], {
+          type: NotificationType.ANNOUNCEMENT,
+          subject: `New member in ${team.name}`,
+          body: `${member.firstName} ${member.lastName} has joined the ${team.name} team.`,
+          templateKey: 'team.hod-new-member',
+          respectPreferences: false,
+        });
+      }
+    }
+    return membership;
   }
 
   async removeMember(teamId: string, personId: string) {
@@ -91,6 +122,16 @@ export class MinistryTeamsService {
         create: { teamId, personId: newHodPersonId, isHod: true, hodSince: new Date() },
       }),
     ]);
+
+    const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
+    const hod = await this.prisma.person.findUniqueOrThrow({ where: { id: newHodPersonId }, select: MinistryTeamsService.PERSON });
+    this.notifications.deliver([hod], {
+      type: NotificationType.ANNOUNCEMENT,
+      subject: `You now lead the ${team.name} team`,
+      body: `You are now head of department for the ${team.name} team. Manage your team in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+      templateKey: 'team.new-hod',
+      respectPreferences: false,
+    });
 
     return this.findByIdFor(teamId, newHodPersonId, true);
   }

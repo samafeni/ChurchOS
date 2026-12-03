@@ -1,11 +1,27 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CertificateDesign, CertificateStatus, CertificateType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 import { IssueCertificateDto } from './dto/certificates.dto';
+
+const CERT_NAMES: Record<string, string> = {
+  BAPTISM: 'Baptism',
+  FOUNDATION_CLASS: 'Foundation Class',
+  WORKERS_IN_TRAINING: 'Workers in Training',
+  MINISTERS_IN_TRAINING: 'Ministers in Training',
+  SCHOOL_OF_PRAYER: 'School of Prayer',
+  RAPHA_NATIONS_HEALING: 'Rapha Nations Healing',
+  MINISTRY_TEAM_TRAINING: 'Ministry Team Training',
+  MEMBERSHIP_WELCOME: 'Membership',
+};
 
 @Injectable()
 export class CertificatesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   // "Course completed → auto-generated → HELD in queue" (§9.2). Called by
   // TrainingService.completeLesson once every lesson in a course is done —
@@ -50,7 +66,7 @@ export class CertificatesService {
     const certificate = await this.prisma.certificate.findUnique({ where: { id } });
     if (!certificate) throw new NotFoundException('Certificate not found');
 
-    return this.prisma.certificate.update({
+    const updated = await this.prisma.certificate.update({
       where: { id },
       data: {
         status: CertificateStatus.SENT,
@@ -58,7 +74,18 @@ export class CertificatesService {
         approvedAt: new Date(),
         sentAt: new Date(),
       },
+      include: { person: { select: { id: true, email: true, firstName: true } } },
     });
+    const name = CERT_NAMES[updated.type] ?? 'certificate';
+    this.notifications.deliver([updated.person], {
+      type: NotificationType.TRAINING,
+      subject: `Your ${name} certificate`,
+      body: `Congratulations! Your ${name} certificate has been approved. You can view and download it in your member portal: ${this.notifications.portalUrl}`,
+      templateKey: 'certificate.sent',
+      respectPreferences: false,
+    });
+    const { person: _p, ...result } = updated;
+    return result;
   }
 
   async revoke(id: string, reason: string) {

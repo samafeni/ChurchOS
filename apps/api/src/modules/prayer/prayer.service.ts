@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrayerStatus } from '@prisma/client';
+import { NotificationType, PrayerStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -96,14 +96,36 @@ export class PrayerService {
     });
   }
 
-  // Prayer team notification is an n8n workflow (Phase 13, ADR-008) — this
-  // records the share so the queue reflects it now, same disclosed pattern
-  // as the urgent-request logger.warn above.
+  // Shares the request with the prayer team: every member of a ministry
+  // team with "prayer" in its name (email + portal), or the pastoral alert
+  // address if there is no such team. The requester's name is left out when
+  // they asked to share anonymously.
   async shareToTeam(id: string) {
-    const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
+    const request = await this.prisma.prayerRequest.findUnique({
+      where: { id },
+      include: { person: { select: { firstName: true, lastName: true } } },
+    });
     if (!request) throw new NotFoundException('Prayer request not found');
 
-    this.logger.warn(`Prayer request shared to prayer team (id=${id}) — n8n notification not yet wired (Phase 13)`);
+    const who = request.shareAnonymously
+      ? 'Someone in our church family'
+      : request.person
+        ? `${request.person.firstName} ${request.person.lastName}`
+        : request.guestName || 'A visitor';
+    const subject = `${request.isUrgent ? 'URGENT ' : ''}Prayer request: ${request.category}`;
+    const body = `${who} has asked for prayer (${request.category}):\n\n${request.request}\n\nPlease keep this within the prayer team.`;
+
+    const team = await this.prisma.teamMembership.findMany({
+      where: { team: { name: { contains: 'prayer', mode: 'insensitive' } } },
+      include: { person: { select: { id: true, email: true, firstName: true } } },
+    });
+    const people = [...new Map(team.map((m) => [m.person.id, m.person])).values()];
+    if (people.length) {
+      this.notifications.deliver(people, { type: NotificationType.PRAYER, subject, body, templateKey: 'prayer.team-share', respectPreferences: false });
+    } else {
+      this.logger.warn('No prayer team found (a ministry team with "prayer" in its name); sending to the pastoral alert address');
+      await this.notifications.sendPastoralNote(subject, body);
+    }
 
     return this.prisma.prayerRequest.update({
       where: { id },

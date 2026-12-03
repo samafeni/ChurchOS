@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { NotificationChannel, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import {
@@ -20,6 +21,9 @@ interface Recipient {
   email: string;
   firstName?: string | null;
 }
+
+// Microsoft 365 allows about 30 emails a minute from one mailbox.
+export const SEND_SPACING_MS = 2500;
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
   ANNOUNCEMENT: ['EMAIL', 'PORTAL'],
@@ -145,6 +149,75 @@ export class NotificationsService {
     if (notification.personId !== personId) throw new ForbiddenException('Not your notification');
 
     return this.prisma.notification.update({ where: { id }, data: { readAt: new Date() } });
+  }
+
+  // ---- Direct messaging (email + portal) --------------------------------
+
+  /** Does this member want this kind of message on this channel? */
+  static wants(prefs: unknown, type: string, channel: 'EMAIL' | 'PORTAL' | 'SMS'): boolean {
+    const p = (prefs as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
+    return (p[type] ?? []).includes(channel);
+  }
+
+  get portalUrl(): string {
+    return `${this.frontendUrl}/portal`;
+  }
+
+  /** A plain message written by staff or built by the site, with the church sign-off. */
+  async sendMessage(to: Recipient, subject: string, body: string, templateKey: string): Promise<boolean> {
+    const text = `Hi {{firstName}},\n\n${body.trim()}\n\nRCCG Carlisle Prayer Chapel\n\nChoose which messages you get: ${this.frontendUrl}/portal/settings`;
+    return this.mail.send({
+      to: to.email,
+      personId: to.id ?? null,
+      templateKey,
+      subject,
+      body: MailService.render(text, { firstName: to.firstName || 'friend' }),
+    });
+  }
+
+  /** A note to the pastoral alert mailbox (PASTORAL_ALERT_EMAIL). */
+  async sendPastoralNote(subject: string, body: string): Promise<void> {
+    const to = this.config.get<string>('pastoralAlertEmail');
+    if (!to) {
+      this.logger.warn(`PASTORAL_ALERT_EMAIL is not set; "${subject}" not sent`);
+      return;
+    }
+    await this.mail.send({ to, subject, body, templateKey: 'pastoral.note' });
+  }
+
+  /** In-portal notification for each person. */
+  async notifyPortal(personIds: string[], type: NotificationType, title: string, body: string) {
+    if (!personIds.length) return;
+    await this.prisma.notification.createMany({
+      data: personIds.map((personId) => ({ personId, type, title, body, channel: NotificationChannel.PORTAL })),
+    });
+  }
+
+  /**
+   * Email + portal to a small group (a few dozen at most), in the background
+   * so the admin's click returns at once. Spaced out to stay inside
+   * Microsoft 365's sending limits.
+   */
+  deliver(
+    people: (Recipient & { id: string; notificationPreferences?: unknown })[],
+    message: { type: NotificationType; subject: string; body: string; templateKey: string; respectPreferences: boolean },
+  ): void {
+    void (async () => {
+      try {
+        const portalIds = people
+          .filter((p) => !message.respectPreferences || NotificationsService.wants(p.notificationPreferences, message.type, 'PORTAL'))
+          .map((p) => p.id);
+        await this.notifyPortal(portalIds, message.type, message.subject, message.body);
+        for (const p of people) {
+          if (!p.email || p.email.endsWith('@deleted.invalid')) continue;
+          if (message.respectPreferences && !NotificationsService.wants(p.notificationPreferences, message.type, 'EMAIL')) continue;
+          await this.sendMessage(p, message.subject, message.body, message.templateKey);
+          await new Promise((r) => setTimeout(r, SEND_SPACING_MS));
+        }
+      } catch (err) {
+        this.logger.error(`Delivering "${message.templateKey}" failed: ${(err as Error).message}`);
+      }
+    })();
   }
 
   async getPreferences(personId: string) {

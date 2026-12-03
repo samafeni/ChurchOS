@@ -41,8 +41,7 @@ const SCOPE_OPTIONS = [
 const CHANNEL_OPTIONS = [
   { value: 'PORTAL', label: 'Portal (in-app)' },
   { value: 'EMAIL', label: 'Email' },
-  { value: 'SMS', label: 'SMS' },
-  { value: 'ALL', label: 'All Channels' },
+  { value: 'ALL', label: 'Email + portal' },
 ];
 
 const STATUS_SEGMENT_OPTIONS = [

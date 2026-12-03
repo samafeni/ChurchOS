@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { SermonReactionType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
+import { CommunicationsService } from '../communications/communications.service';
 import { CreateSermonDto, UpdateSermonDto } from './dto/admin-sermon.dto';
 
 const DOWNLOAD_LIMIT_PER_SERMON = 3;
@@ -11,6 +12,7 @@ export class SermonsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
+    private readonly communications: CommunicationsService,
   ) {}
 
   async findByIdPublic(id: string) {
@@ -179,8 +181,17 @@ export class SermonsService {
   // TikTok" (§11.8) — the dispatch is Phase 13 (n8n) and social auto-post
   // is ADR-005-deferred; this flips publishedAt, the field everything
   // else keys off.
+  // First publish tells the church (email + portal, for everyone who keeps
+  // announcements on). Social auto-posting stays off (ADR-005).
   async publish(id: string) {
-    return this.prisma.sermon.update({ where: { id }, data: { publishedAt: new Date() } });
+    const before = await this.prisma.sermon.findUniqueOrThrow({ where: { id }, include: { speaker: true } });
+    const sermon = await this.prisma.sermon.update({ where: { id }, data: { publishedAt: new Date() } });
+    if (!before.publishedAt) {
+      const by = before.speaker?.name ? ` by ${before.speaker.name}` : '';
+      const site = (process.env.FRONTEND_URL ?? '').replace(/\/$/, '');
+      await this.communications.broadcastToEveryone(`New sermon: ${sermon.title}`, `A new sermon is ready to watch: ${sermon.title}${by}.\n\nWatch it here: ${site}/watch/${sermon.id}`);
+    }
+    return sermon;
   }
 
   async listSeries() {

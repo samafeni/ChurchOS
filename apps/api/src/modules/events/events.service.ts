@@ -2,6 +2,9 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { EventPublishState, EventType, RsvpStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
+import { CommunicationsService } from '../communications/communications.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 import { CreateEventRsvpDto } from './dto/create-event-rsvp.dto';
 import { PublicCaptureDto } from './dto/public-capture.dto';
 import { CreateEventDto, UpdateEventDto, PostponeEventDto } from './dto/admin-event.dto';
@@ -11,7 +14,29 @@ export class EventsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
+    private readonly communications: CommunicationsService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  private whenText(e: { startsAt: Date; venue: string | null }) {
+    const when = e.startsAt.toLocaleString('en-GB', {
+      timeZone: 'Europe/London', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+    return `${when}${e.venue ? `, ${e.venue}` : ''}`;
+  }
+
+  // Everyone who booked a place: members (email + portal) and guests (email).
+  private async tellRsvps(eventId: string, subject: string, body: string) {
+    const rsvps = await this.prisma.eventRsvp.findMany({
+      where: { eventId },
+      include: { person: { select: { id: true, email: true, firstName: true } } },
+    });
+    const members = rsvps.filter((r) => r.person).map((r) => r.person!);
+    this.notifications.deliver(members, { type: NotificationType.EVENT, subject, body, templateKey: 'event.rsvp-update', respectPreferences: false });
+    for (const g of rsvps.filter((r) => !r.person && r.guestEmail)) {
+      void this.notifications.sendMessage({ email: g.guestEmail!, firstName: g.guestName ?? '' }, subject, body, 'event.rsvp-update');
+    }
+  }
 
   // Public/homepage view — anything not still a DRAFT, soonest first. Used
   // by the homepage's "Upcoming Events: next 3 — auto-pulled" section (§6.2)
@@ -154,14 +179,28 @@ export class EventsService {
   // "Send now / Schedule / Website only / Draft" (§11.7) — the actual
   // email/SMS/social dispatch on publish is Phase 13 (n8n); this just
   // flips the state that dispatch would key off of.
+  // "Send now" also tells the church (email + portal, for everyone who keeps
+  // announcements on). Other states only change what the website shows.
   async publish(id: string, publishState: EventPublishState) {
-    return this.prisma.event.update({ where: { id }, data: { publishState, publishedAt: new Date() } });
+    const before = await this.prisma.event.findUniqueOrThrow({ where: { id } });
+    const event = await this.prisma.event.update({ where: { id }, data: { publishState, publishedAt: new Date() } });
+    if (publishState === EventPublishState.SENT && before.publishState !== EventPublishState.SENT) {
+      const body = `${event.title}\n${this.whenText(event)}${event.description ? `\n\n${event.description}` : ''}\n\nDetails and booking: ${this.notifications.portalUrl.replace(/\/portal$/, '')}/events/${event.id}`;
+      await this.communications.broadcastToEveryone(event.title, body);
+    }
+    return event;
   }
 
   // "Immediate notification all RSVPs — 3 channels" (§6.6) is Phase 13;
   // this records the cancellation itself.
   async cancel(id: string) {
-    return this.prisma.event.update({ where: { id }, data: { cancelledAt: new Date() } });
+    const event = await this.prisma.event.update({ where: { id }, data: { cancelledAt: new Date() } });
+    await this.tellRsvps(
+      id,
+      `Cancelled: ${event.title}`,
+      `We're sorry, ${event.title} on ${this.whenText(event)} has been cancelled. You had booked a place, so we wanted you to know straight away.`,
+    );
+    return event;
   }
 
   // "RSVPs transferred automatically" (§6.6) — since RSVPs live on the same
@@ -182,13 +221,17 @@ export class EventsService {
       const event = await this.prisma.event.findUniqueOrThrow({ where: { id } });
       const durationMs = event.endsAt.getTime() - event.startsAt.getTime();
       const newStart = new Date(dto.newDate);
-      return this.prisma.event.update({
+      const moved = await this.prisma.event.update({
         where: { id },
         data: { startsAt: newStart, endsAt: new Date(newStart.getTime() + durationMs) },
       });
+      await this.tellRsvps(id, `New date: ${moved.title}`, `${moved.title} has moved to ${this.whenText(moved)}. Your place is kept.${dto.reason ? `\n\n${dto.reason}` : ''}`);
+      return moved;
     }
 
-    return this.prisma.event.findUniqueOrThrow({ where: { id } });
+    const event = await this.prisma.event.findUniqueOrThrow({ where: { id } });
+    await this.tellRsvps(id, `Postponed: ${event.title}`, `${event.title} has been postponed. We'll let you know the new date. Your place is kept.${dto.reason ? `\n\n${dto.reason}` : ''}`);
+    return event;
   }
 
   async findRsvps(eventId: string) {

@@ -101,7 +101,7 @@ export default function AdminEventDetailPage() {
   }
 
   async function handleCancel() {
-    if (!confirm('Cancel this event? RSVP holders are meant to be notified (not yet automated).')) return;
+    if (!confirm('Cancel this event? Everyone who booked a place will be told by email and in their portal.')) return;
     await portalFetch(`/events/${id}/cancel`, { method: 'POST' });
     await load();
   }

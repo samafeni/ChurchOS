@@ -40,3 +40,30 @@ describe('daily greetings', () => {
     expect(list).toContain('Ben Eze: wedding anniversary (greetings turned off)');
   });
 });
+
+describe('broadcast messages', () => {
+  it('refuses SMS and respects Announcements settings for everyone-messages', async () => {
+    const { CommunicationsService } = await import('../src/modules/communications/communications.service');
+    const people = [
+      { id: 'a', email: 'a@x.com', firstName: 'A', notificationPreferences: null },
+      { id: 'b', email: 'b@x.com', firstName: 'B', notificationPreferences: { ANNOUNCEMENT: ['PORTAL'] } },
+      { id: 'c', email: 'anonymized-c@deleted.invalid', firstName: 'C', notificationPreferences: null },
+    ];
+    const created: any[] = [];
+    const prisma = {
+      communicationBroadcast: { create: jest.fn(async ({ data }) => { created.push(data); return { id: 'x', ...data }; }) },
+      communicationBroadcastRecipient: { findMany: jest.fn(async () => []) },
+    };
+    const notifications = { notifyPortal: jest.fn() };
+    const svc = new CommunicationsService(prisma as any, { findLeanForBroadcast: jest.fn(async () => people) } as any, {} as any, notifications as any);
+
+    await expect(svc.createBroadcast({ scope: 'EVERYONE', channel: 'SMS', body: 'hi' } as any)).rejects.toThrow();
+    await svc.createBroadcast({ scope: 'EVERYONE', channel: 'ALL', subject: 'S', body: 'hi' } as any);
+
+    const email = created.find((c) => c.channel === 'EMAIL');
+    const portal = created.find((c) => c.channel === 'PORTAL');
+    expect(email.recipients.create.map((r: any) => r.personId)).toEqual(['a']);
+    expect(portal.recipients.create.map((r: any) => r.personId)).toEqual(['a', 'b']);
+    expect(notifications.notifyPortal).toHaveBeenCalledWith(['a', 'b'], 'ANNOUNCEMENT', 'S', 'hi');
+  });
+});
