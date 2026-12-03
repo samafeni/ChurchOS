@@ -46,6 +46,18 @@ export default function AdminSermonsPage() {
     load();
   }, [load]);
 
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  async function syncYoutube() {
+    setSyncMsg('Checking YouTube…');
+    try {
+      const r = await portalFetch<{ added: number; skipped: number }>('/sermons/youtube-sync', { method: 'POST' });
+      setSyncMsg(r.added ? `Added ${r.added} new ${r.added === 1 ? 'recording' : 'recordings'} from YouTube.` : 'Up to date: nothing new on YouTube.');
+      await load();
+    } catch {
+      setSyncMsg('Could not reach YouTube. Try again later.');
+    }
+  }
+
   async function handleAddSeries(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -68,10 +80,15 @@ export default function AdminSermonsPage() {
     <Container className="flex flex-col gap-6 py-8">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl font-semibold text-ink">Sermons</h1>
-        <Link href="/admin/sermons/new">
-          <Button>Add Sermon</Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {syncMsg && <span className="text-sm text-ink-soft">{syncMsg}</span>}
+          <Button intent="secondary" onClick={syncYoutube}>Check YouTube now</Button>
+          <Link href="/admin/sermons/new">
+            <Button>Add Sermon</Button>
+          </Link>
+        </div>
       </div>
+      <p className="-mt-3 text-sm text-ink-soft">New recordings on the church YouTube channel (10 minutes or longer) are added automatically every few hours.</p>
 
       {!sermons ? (
         <div className="flex justify-center py-16">

@@ -41,7 +41,8 @@ export default function NewSermonPage() {
         method: 'POST',
         body: JSON.stringify({
           title: formData.get('title'),
-          bunnyVideoId: formData.get('bunnyVideoId'),
+          youtube: formData.get('youtube') || undefined,
+          bunnyVideoId: formData.get('bunnyVideoId') || undefined,
           notes: formData.get('notes') || undefined,
           topic: formData.get('topic') || undefined,
           seriesId: formData.get('seriesId') || undefined,
@@ -71,7 +72,8 @@ export default function NewSermonPage() {
           <CardBody>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Input name="title" label="Title" required />
-              <Input name="bunnyVideoId" label="Bunny.net video ID" required />
+              <Input name="youtube" label="YouTube link" placeholder="https://www.youtube.com/watch?v=…" />
+              <Input name="bunnyVideoId" label="or Bunny.net video ID" />
               <Input name="topic" label="Topic" />
               <Textarea name="notes" label="Notes" />
               <Select

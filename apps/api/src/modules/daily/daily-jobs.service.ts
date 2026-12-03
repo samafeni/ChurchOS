@@ -4,6 +4,7 @@ import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsService } from '../events/events.service';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { YoutubeSyncService } from '../sermons/youtube/youtube-sync.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 
@@ -51,6 +52,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
     private readonly appointments: AppointmentsService,
+    private readonly youtube: YoutubeSyncService,
   ) {}
 
   onApplicationBootstrap() {
@@ -65,6 +67,12 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
 
   async tick(now = new Date()) {
     const today = londonParts(now);
+    // New sermons from YouTube: every 3 hours, any time of day.
+    try {
+      if (await this.claim('youtube-sync', `${today.date}T${Math.floor(today.hour / 3)}`)) await this.youtube.sync();
+    } catch (err) {
+      this.logger.warn(`YouTube sync failed: ${(err as Error).message}`);
+    }
     if (today.hour < RUN_FROM_HOUR) return;
     try {
       if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);

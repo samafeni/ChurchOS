@@ -855,7 +855,10 @@ model Sermon {
   speaker   Speaker? @relation(fields: [speakerId], references: [id])
 
   title        String
-  bunnyVideoId String
+  // A sermon plays from Bunny.net or from the church's YouTube channel.
+  bunnyVideoId   String?
+  youtubeVideoId String? @unique
+  durationSeconds Int?
   notes        String?
   topic        String?
 

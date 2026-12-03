@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { youtubeIdFrom } from './youtube/youtube-title';
 import { SermonReactionType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
@@ -30,7 +31,7 @@ export class SermonsService {
     return this.prisma.sermon.findMany({
       where: { isPublic: true, publishedAt: { not: null } },
       orderBy: { publishedAt: 'desc' },
-      take: limit,
+      take: Math.min(Math.max(limit, 1), 1000),
       include: { series: true, speaker: true },
     });
   }
@@ -154,13 +155,25 @@ export class SermonsService {
     });
   }
 
+  private videoFields(dto: { bunnyVideoId?: string; youtube?: string }) {
+    if (dto.youtube !== undefined && dto.youtube.trim()) {
+      const id = youtubeIdFrom(dto.youtube);
+      if (!id) throw new BadRequestException('That YouTube link was not recognised.');
+      return { youtubeVideoId: id, bunnyVideoId: null };
+    }
+    if (dto.bunnyVideoId?.trim()) return { bunnyVideoId: dto.bunnyVideoId.trim(), youtubeVideoId: null };
+    return {};
+  }
+
   async createAdmin(dto: CreateSermonDto) {
     const parishId = await this.parishes.getActiveParishId();
+    const video = this.videoFields(dto);
+    if (!video.youtubeVideoId && !video.bunnyVideoId) throw new BadRequestException('Add a YouTube link or a Bunny.net video id.');
     return this.prisma.sermon.create({
       data: {
         parishId,
         title: dto.title,
-        bunnyVideoId: dto.bunnyVideoId,
+        ...video,
         notes: dto.notes,
         topic: dto.topic,
         seriesId: dto.seriesId,
@@ -174,7 +187,8 @@ export class SermonsService {
   }
 
   async updateAdmin(id: string, dto: UpdateSermonDto) {
-    return this.prisma.sermon.update({ where: { id }, data: dto });
+    const { youtube: _y, bunnyVideoId: _b, ...rest } = dto;
+    return this.prisma.sermon.update({ where: { id }, data: { ...rest, ...this.videoFields(dto) } });
   }
 
   // "On publish: email + SMS to all, auto-post to Facebook/Instagram/
@@ -185,7 +199,7 @@ export class SermonsService {
   // announcements on). Social auto-posting stays off (ADR-005).
   async publish(id: string) {
     const before = await this.prisma.sermon.findUniqueOrThrow({ where: { id }, include: { speaker: true } });
-    const sermon = await this.prisma.sermon.update({ where: { id }, data: { publishedAt: new Date() } });
+    const sermon = await this.prisma.sermon.update({ where: { id }, data: { publishedAt: before.publishedAt ?? new Date() } });
     if (!before.publishedAt) {
       const by = before.speaker?.name ? ` by ${before.speaker.name}` : '';
       const site = (process.env.FRONTEND_URL ?? '').replace(/\/$/, '');

@@ -9,7 +9,8 @@ import { formatDate } from '@/lib/format';
 interface AdminSermonDetail {
   id: string;
   title: string;
-  bunnyVideoId: string;
+  bunnyVideoId: string | null;
+  youtubeVideoId: string | null;
   notes: string | null;
   topic: string | null;
   seriesId: string | null;
@@ -64,7 +65,8 @@ export default function AdminSermonDetailPage() {
       method: 'PATCH',
       body: JSON.stringify({
         title: formData.get('title'),
-        bunnyVideoId: formData.get('bunnyVideoId'),
+        youtube: (formData.get('youtube') as string) || undefined,
+        bunnyVideoId: (formData.get('bunnyVideoId') as string) || undefined,
         notes: formData.get('notes') || undefined,
         topic: formData.get('topic') || undefined,
         seriesId: formData.get('seriesId') || undefined,
@@ -111,7 +113,8 @@ export default function AdminSermonDetailPage() {
         <CardBody>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input name="title" label="Title" defaultValue={sermon.title} required />
-            <Input name="bunnyVideoId" label="Bunny.net video ID" defaultValue={sermon.bunnyVideoId} required />
+            <Input name="youtube" label="YouTube link or video ID" defaultValue={sermon.youtubeVideoId ?? ''} />
+            <Input name="bunnyVideoId" label="or Bunny.net video ID" defaultValue={sermon.bunnyVideoId ?? ''} />
             <Input name="topic" label="Topic" defaultValue={sermon.topic ?? ''} />
             <Textarea name="notes" label="Notes" defaultValue={sermon.notes ?? ''} />
             <Select

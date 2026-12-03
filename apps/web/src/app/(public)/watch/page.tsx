@@ -12,7 +12,7 @@ export const metadata = { title: 'Watch — RCCG Carlisle Prayer Chapel' };
 export default async function WatchPage() {
   const [status, sermons] = await Promise.all([
     serverFetch<SermonLiveStatus>('/sermons/live-status', { isLive: false, youtubeVideoId: null, latestVodSermonId: null }),
-    serverFetch<ArchiveSermon[]>('/sermons?limit=100', []),
+    serverFetch<ArchiveSermon[]>('/sermons?limit=1000', []),
   ]);
 
   return (

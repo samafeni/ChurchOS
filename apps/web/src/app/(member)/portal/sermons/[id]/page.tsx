@@ -5,11 +5,13 @@ import { Download, Heart } from 'lucide-react';
 import { Container, Card, CardBody, Badge, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { SermonImpact } from '@/components/sermons/SermonImpact';
+import { SermonPlayer } from '@/components/sermons/SermonPlayer';
 
 interface SermonDetail {
   id: string;
   title: string;
-  bunnyVideoId: string;
+  bunnyVideoId: string | null;
+  youtubeVideoId: string | null;
   notes: string | null;
   allowDownload: boolean;
   allowReactions: boolean;
@@ -25,7 +27,6 @@ const REACTIONS: { type: string; emoji: string }[] = [
   { type: 'HEART', emoji: '❤️' },
 ];
 
-const BUNNY_LIBRARY_ID = process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID;
 
 export default function PortalSermonDetailPage({ params }: { params: { id: string } }) {
   const { portalFetch } = usePortalApi();
@@ -66,15 +67,7 @@ export default function PortalSermonDetailPage({ params }: { params: { id: strin
   return (
     <Container className="py-8">
       <div className="mx-auto max-w-3xl">
-        <div className="aspect-video overflow-hidden rounded-md bg-ink">
-          <iframe
-            className="h-full w-full"
-            src={`https://iframe.mediadelivery.net/embed/${BUNNY_LIBRARY_ID}/${sermon.bunnyVideoId}`}
-            title={sermon.title}
-            allow="accelerometer; encrypted-media; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
+        <SermonPlayer title={sermon.title} youtubeVideoId={sermon.youtubeVideoId} bunnyVideoId={sermon.bunnyVideoId} />
 
         <h1 className="mt-6 font-display text-2xl font-semibold text-ink">{sermon.title}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
