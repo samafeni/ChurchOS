@@ -19,7 +19,7 @@ const STEPS = [
   {
     icon: HandHeart,
     title: 'Give to RCCG Carlisle',
-    body: 'Choose one-off or regular giving, and say what it is for: tithe, offering, the building fund or any church project.',
+    body: 'Choose One-off or Monthly and how to pay, then pick the Project fund your gift is for: Tithe, Offering, Thanksgiving Offering, Seed of Faith, Building Fund or another project.',
     cta: { label: 'Give to RCCG Carlisle', href: churchProfile.stewardshipGivingUrl },
   },
 ] as const;
@@ -52,6 +52,8 @@ export function GivingSteps({ compact = false }: { compact?: boolean }) {
 }
 
 export const GIVING_FAQ: [string, string][] = [
+  ['Which fund do I choose?', 'On the Stewardship form, under Project fund: Tithe, Offering, Thanksgiving Offering, Seed of Faith, Building Fund, Special Giving, Good Women Donations, or General funds if you are not sure.'],
+  ['How can I pay?', 'From your Stewardship balance, by Direct Debit, debit or credit card, Apple Pay or Google Pay. You can also give once as a guest without an account.'],
   ['Is it safe?', 'Stewardship is a UK Christian charity that has handled church giving for decades. Your bank details stay with them, never with us.'],
   ['Is there a fee?', 'Stewardship takes a small fee (about 3.5%) to run the service. With Gift Aid added, your gift still goes further than giving by cash.'],
   ['Can I see what I have given?', 'Yes. Your full giving history and Gift Aid are in your Stewardship account and app.'],
