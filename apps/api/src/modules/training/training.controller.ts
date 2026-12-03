@@ -20,7 +20,7 @@ export class TrainingController {
     return isAdmin(person) ? this.trainingService.findAllAdmin() : this.trainingService.findVisibleForPerson(person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post('courses')
   async createCourse(@Body() dto: CreateCourseDto) {
     return this.trainingService.createCourse(dto);
@@ -36,19 +36,19 @@ export class TrainingController {
     return this.trainingService.findByIdForPerson(id, person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch('courses/:id')
   async updateCourse(@Param('id') id: string, @Body() dto: UpdateCourseDto) {
     return this.trainingService.updateCourse(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post('courses/:id/lessons')
   async addLesson(@Param('id') id: string, @Body() dto: CreateLessonDto) {
     return this.trainingService.addLesson(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN', 'TEAM_HOD')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'TEAM_HOD')
   @Get('courses/:id/abandoned')
   async abandoned(@Param('id') id: string) {
     return this.trainingService.findAbandoned(id);

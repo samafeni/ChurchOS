@@ -19,7 +19,7 @@ export class MinistryTeamsController {
     return this.ministryTeamsService.findTeamsFor(person.sub, isAdmin(person));
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async create(@Body('name') name: string) {
     return this.ministryTeamsService.create(name);
@@ -30,19 +30,19 @@ export class MinistryTeamsController {
     return this.ministryTeamsService.findByIdFor(id, person.sub, isAdmin(person));
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN', 'TEAM_HOD')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'TEAM_HOD')
   @Post(':id/members')
   async addMember(@Param('id') id: string, @Body('personId') personId: string) {
     return this.ministryTeamsService.addMember(id, personId);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN', 'TEAM_HOD')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'TEAM_HOD')
   @Delete(':id/members/:personId')
   async removeMember(@Param('id') id: string, @Param('personId') personId: string) {
     await this.ministryTeamsService.removeMember(id, personId);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/hod')
   async changeHod(@Param('id') id: string, @Body('personId') personId: string) {
     return this.ministryTeamsService.changeHod(id, personId);

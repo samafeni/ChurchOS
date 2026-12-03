@@ -21,7 +21,7 @@ export class ParishesController {
     return this.parishesService.create(dto);
   }
 
-  @Roles('SUPER_ADMIN', 'ADMIN')
+  @Roles('SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN')
   @Get(':id/settings')
   async getSettings(@Param('id') id: string) {
     return this.parishesService.getSettingsById(id);

@@ -34,7 +34,7 @@ export class EventsController {
     return this.eventsService.findUpcomingPublic(limit ? parseInt(limit, 10) : undefined, type);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async create(@Body() dto: CreateEventDto) {
     return this.eventsService.createAdmin(dto);
@@ -56,31 +56,31 @@ export class EventsController {
     return this.eventsService.findById(id, isAdmin(person));
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
   async update(@Param('id') id: string, @Body() dto: UpdateEventDto) {
     return this.eventsService.updateAdmin(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/publish')
   async publish(@Param('id') id: string, @Body('publishState') publishState: EventPublishState) {
     return this.eventsService.publish(id, publishState ?? EventPublishState.SENT);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/cancel')
   async cancel(@Param('id') id: string) {
     return this.eventsService.cancel(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/postpone')
   async postpone(@Param('id') id: string, @Body() dto: PostponeEventDto) {
     return this.eventsService.postpone(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/rsvps')
   async rsvps(@Param('id') id: string) {
     return this.eventsService.findRsvps(id);

@@ -5,7 +5,7 @@ import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto'
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @ApiTags('Communications')
-@Roles('ADMIN', 'SUPER_ADMIN')
+@Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
 @Controller('communications')
 export class CommunicationsController {
   constructor(private readonly communicationsService: CommunicationsService) {}

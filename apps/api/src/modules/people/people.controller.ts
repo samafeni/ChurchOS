@@ -54,7 +54,7 @@ export class PeopleController {
     return this.peopleService.saveMyHousehold(person.sub, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get()
   async list(
     @Query('page') page?: string,
@@ -74,7 +74,7 @@ export class PeopleController {
     });
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async create(@Body() dto: CreatePersonAdminDto) {
     return this.peopleService.createByAdmin(dto);
@@ -82,7 +82,7 @@ export class PeopleController {
 
   // Access rights. Admins can see them; only a Super Admin can change them,
   // and staff (admin) roles can only go to @rccgcarlisle.org accounts.
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/roles')
   async getRoles(@Param('id') id: string) {
     return this.peopleService.getRoles(id);
@@ -94,37 +94,37 @@ export class PeopleController {
     return this.peopleService.setRoles(id, dto.roles, actor.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id')
   async getById(@Param('id') id: string) {
     return this.peopleService.findByIdAdmin(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
   async updateById(@Param('id') id: string, @Body() dto: UpdatePersonAdminDto) {
     return this.peopleService.updateByIdAdmin(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Delete(':id')
   async anonymize(@Param('id') id: string) {
     return this.peopleService.anonymizeAdmin(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/pastoral-notes')
   async listPastoralNotes(@Param('id') id: string) {
     return this.peopleService.listPastoralNotes(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/pastoral-notes')
   async addPastoralNote(@Param('id') id: string, @Body() dto: AddPastoralNoteDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.addPastoralNote(id, person.sub, dto.content);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/activity-log')
   async activityLog(@Param('id') id: string) {
     return this.peopleService.listActivityLog(id);

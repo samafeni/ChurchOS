@@ -10,7 +10,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class ReferralsController {
   constructor(private readonly referralsService: ReferralsService) {}
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('leaderboard')
   async leaderboard(@Query('period') period?: 'month' | 'all') {
     return this.referralsService.findLeaderboard(period);

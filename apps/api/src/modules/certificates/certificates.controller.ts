@@ -12,13 +12,13 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class CertificatesController {
   constructor(private readonly certificatesService: CertificatesService) {}
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get()
   async queue(@Query('status') status?: CertificateStatus) {
     return this.certificatesService.findQueue(status);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async issue(@Body() dto: IssueCertificateDto) {
     return this.certificatesService.issueManual(dto);
@@ -29,13 +29,13 @@ export class CertificatesController {
     return this.certificatesService.findMine(person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/approve')
   async approve(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
     return this.certificatesService.approve(id, person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/revoke')
   async revoke(@Param('id') id: string, @Body() dto: RevokeCertificateDto) {
     return this.certificatesService.revoke(id, dto.reason);

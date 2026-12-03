@@ -14,7 +14,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class PrayerController {
   constructor(private readonly prayerService: PrayerService) {}
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('requests')
   async queue(@Query('status') status?: PrayerStatus) {
     return this.prayerService.findQueue(status);
@@ -35,13 +35,13 @@ export class PrayerController {
     return this.prayerService.findMine(person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch('requests/:id')
   async updateStatus(@Param('id') id: string, @Body('status') status: PrayerStatus) {
     return this.prayerService.updateStatus(id, status);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post('requests/:id/share-to-team')
   async shareToTeam(@Param('id') id: string) {
     return this.prayerService.shareToTeam(id);

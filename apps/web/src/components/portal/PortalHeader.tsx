@@ -24,7 +24,7 @@ export function PortalHeader() {
   const { profile, person, logout } = useAuth();
   const pathname = usePathname();
   // Protocol team (workers) and admins also see the Sunday gift check.
-  const canCheckGifts = person?.roles.some((r) => ['WORKER', 'ADMIN', 'SUPER_ADMIN'].includes(r)) ?? false;
+  const canCheckGifts = person?.roles.some((r) => ['WORKER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'].includes(r)) ?? false;
   const isStaff = person?.roles.some((r) => ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'].includes(r)) ?? false;
   const sections = canCheckGifts ? [...SECTIONS, { href: '/portal/gift-check', label: 'Gift check' }] : SECTIONS;
 

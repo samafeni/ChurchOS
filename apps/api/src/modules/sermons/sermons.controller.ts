@@ -32,7 +32,7 @@ export class SermonsController {
     return this.sermonsService.findPublishedPublic(limit ? parseInt(limit, 10) : undefined);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async create(@Body() dto: CreateSermonDto) {
     return this.sermonsService.createAdmin(dto);
@@ -48,25 +48,25 @@ export class SermonsController {
     return this.sermonsService.findFavorites(person.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('series')
   async listSeries() {
     return this.sermonsService.listSeries();
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post('series')
   async createSeries(@Body('name') name: string, @Body('description') description?: string) {
     return this.sermonsService.createSeries(name, description);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('speakers')
   async listSpeakers() {
     return this.sermonsService.listSpeakers();
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post('speakers')
   async createSpeaker(@Body('name') name: string, @Body('bio') bio?: string) {
     return this.sermonsService.createSpeaker(name, bio);
@@ -78,13 +78,13 @@ export class SermonsController {
     return this.sermonsService.findByIdPublic(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
   async update(@Param('id') id: string, @Body() dto: UpdateSermonDto) {
     return this.sermonsService.updateAdmin(id, dto);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/publish')
   async publish(@Param('id') id: string) {
     return this.sermonsService.publish(id);

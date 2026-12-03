@@ -6,7 +6,7 @@ import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 
-const SECTIONS = [
+const SECTIONS: { href: string; label: string; roles?: string[] }[] = [
   { href: '/admin', label: 'Dashboard' },
   { href: '/admin/people', label: 'People' },
   { href: '/admin/families', label: 'Families' },
@@ -18,7 +18,7 @@ const SECTIONS = [
   { href: '/admin/prayer', label: 'Prayer' },
   { href: '/admin/testimonies', label: 'Testimonies' },
   { href: '/admin/certificates', label: 'Certificates' },
-  { href: '/admin/giving', label: 'Giving' },
+  { href: '/admin/giving', label: 'Giving', roles: ['FINANCE_ADMIN', 'SUPER_ADMIN'] },
   { href: '/admin/communications', label: 'Communications' },
   { href: '/admin/feedback', label: 'Feedback' },
   { href: '/admin/referrals', label: 'Referrals' },
@@ -55,7 +55,7 @@ export function AdminHeader() {
         </div>
       </div>
       <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" aria-label="Admin">
-        {SECTIONS.map((section) => {
+        {SECTIONS.filter((s) => !s.roles || s.roles.some((r) => person?.roles.includes(r as never))).map((section) => {
           const isActive = pathname === section.href;
           return (
             <Link

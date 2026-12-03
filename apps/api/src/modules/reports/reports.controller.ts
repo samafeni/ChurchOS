@@ -4,7 +4,7 @@ import { ReportsService } from './reports.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @ApiTags('Reports')
-@Roles('ADMIN', 'SUPER_ADMIN')
+@Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}

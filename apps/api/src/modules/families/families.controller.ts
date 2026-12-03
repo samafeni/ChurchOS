@@ -12,7 +12,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 // Member Portal scope that was never built in Phase 10 either. Flagged as a
 // follow-up, not part of standing up the Admin Portal's Families section.
 @ApiTags('Families')
-@Roles('ADMIN', 'SUPER_ADMIN')
+@Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
 @Controller('families')
 export class FamiliesController {
   constructor(
@@ -22,13 +22,13 @@ export class FamiliesController {
 
   // Protocol team on Sunday: look up a family's welcome-gift code and mark
   // the gift as handed over (one per household). Workers can do this too.
-  @Roles('ADMIN', 'SUPER_ADMIN', 'WORKER')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER')
   @Get('gift/:code')
   async findByGiftCode(@Param('code') code: string) {
     return this.registration.findByGiftCode(code);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN', 'WORKER')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER')
   @Post(':id/gift-collected')
   async markGiftCollected(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
     return this.registration.markGiftCollected(id, person.sub);

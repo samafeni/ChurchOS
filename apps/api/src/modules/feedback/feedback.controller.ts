@@ -14,7 +14,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class FeedbackController {
   constructor(private readonly feedbackService: FeedbackService) {}
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get()
   async list(@Query('status') status?: FeedbackStatus) {
     return this.feedbackService.findAll(status);
@@ -34,13 +34,13 @@ export class FeedbackController {
 
   // Static path — must stay declared before PATCH /feedback/:id, or Nest's
   // routing would treat "analytics" as an :id.
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('analytics')
   async analytics() {
     return this.feedbackService.analytics();
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
   async updateStatus(@Param('id') id: string, @Body('status') status: FeedbackStatus) {
     return this.feedbackService.updateStatus(id, status);

@@ -27,7 +27,7 @@ export class TestimoniesController {
 
   // Static path — must stay declared before POST /testimonies/:id/*, or
   // Nest's routing would treat "admin" as an :id.
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('admin')
   async queue(@Query('status') status?: TestimonyStatus) {
     return this.testimoniesService.findAllAdmin(status);
@@ -43,25 +43,25 @@ export class TestimoniesController {
     return this.testimoniesService.create(dto, person?.sub);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/approve')
   async approve(@Param('id') id: string) {
     return this.testimoniesService.approve(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/feature')
   async feature(@Param('id') id: string) {
     return this.testimoniesService.feature(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/reject')
   async reject(@Param('id') id: string) {
     return this.testimoniesService.reject(id);
   }
 
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/request-resubmission')
   async requestResubmission(@Param('id') id: string) {
     return this.testimoniesService.requestResubmission(id);
