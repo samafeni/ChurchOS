@@ -1,9 +1,10 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
-import { Download, Heart, MessageCircle } from 'lucide-react';
-import { Container, Card, CardBody, Badge, Button, Textarea, Spinner } from '@/components/ui';
+import { useEffect, useState } from 'react';
+import { Download, Heart } from 'lucide-react';
+import { Container, Card, CardBody, Badge, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { SermonImpact } from '@/components/sermons/SermonImpact';
 
 interface SermonDetail {
   id: string;
@@ -15,13 +16,6 @@ interface SermonDetail {
   allowComments: boolean;
   series: { name: string } | null;
   speaker: { name: string } | null;
-}
-
-interface Comment {
-  id: string;
-  content: string;
-  createdAt: string;
-  person: { firstName: string; lastName: string };
 }
 
 const REACTIONS: { type: string; emoji: string }[] = [
@@ -36,13 +30,11 @@ const BUNNY_LIBRARY_ID = process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID;
 export default function PortalSermonDetailPage({ params }: { params: { id: string } }) {
   const { portalFetch } = usePortalApi();
   const [sermon, setSermon] = useState<SermonDetail | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
   const [isFavorited, setIsFavorited] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
 
   useEffect(() => {
     portalFetch<SermonDetail>(`/sermons/${params.id}`).then(setSermon);
-    portalFetch<Comment[]>(`/sermons/${params.id}/comments`).then(setComments);
   }, [portalFetch, params.id]);
 
   async function react(type: string) {
@@ -61,16 +53,6 @@ export default function PortalSermonDetailPage({ params }: { params: { id: strin
     } catch {
       setDownloadMessage('Download limit reached for this sermon.');
     }
-  }
-
-  async function submitComment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const content = (new FormData(event.currentTarget).get('content') as string) ?? '';
-    if (!content.trim()) return;
-    await portalFetch(`/sermons/${params.id}/comments`, { method: 'POST', body: JSON.stringify({ content }) });
-    const refreshed = await portalFetch<Comment[]>(`/sermons/${params.id}/comments`);
-    setComments(refreshed);
-    event.currentTarget.reset();
   }
 
   if (!sermon) {
@@ -126,29 +108,7 @@ export default function PortalSermonDetailPage({ params }: { params: { id: strin
           </Card>
         )}
 
-        {sermon.allowComments && (
-          <section className="mt-8">
-            <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold text-ink">
-              <MessageCircle className="h-5 w-5" /> Comments
-            </h2>
-            <form onSubmit={submitComment} className="mb-4 flex flex-col gap-2">
-              <Textarea name="content" label="Add a comment" maxLength={280} rows={2} placeholder="Share a thought (280 characters)" />
-              <Button type="submit" intent="secondary" size="sm" className="self-end">
-                Post
-              </Button>
-            </form>
-            <div className="flex flex-col gap-3">
-              {comments.map((comment) => (
-                <div key={comment.id} className="border-b border-ink/10 pb-3 last:border-0">
-                  <p className="text-sm font-medium text-ink">
-                    {comment.person.firstName} {comment.person.lastName}
-                  </p>
-                  <p className="text-sm text-ink-soft">{comment.content}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <SermonImpact sermonId={sermon.id} title={sermon.title} />
       </div>
     </Container>
   );

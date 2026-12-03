@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Container, Card, CardBody, Badge } from '@/components/ui';
 import { serverFetch } from '@/lib/server-api';
+import { SermonImpact } from '@/components/sermons/SermonImpact';
 
 interface SermonDetail {
   id: string;
@@ -45,9 +46,7 @@ export default async function SermonDetailPage({ params }: { params: { id: strin
           </Card>
         )}
 
-        {/* Reactions, comments, and download all require a logged-in member
-            (x-roles: SELF in docs/api/openapi.yaml) — that UI comes with
-            the Member Portal in Phase 10, not the public Watch page. */}
+        <SermonImpact sermonId={sermon.id} title={sermon.title} />
       </div>
     </Container>
   );
