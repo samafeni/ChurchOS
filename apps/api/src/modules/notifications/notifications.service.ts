@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { staffDomain } from '../../common/auth/staff-roles';
 import {
   ACCOUNT_SETUP_EMAIL,
   DefaultEmail,
@@ -121,19 +122,36 @@ export class NotificationsService {
     await this.sendTemplate(PRAYER_ACKNOWLEDGE_EMAIL, to, {});
   }
 
+  // Super Admins on church email accounts (the lead pastors and Samuel Ejeh).
+  async superAdmins(): Promise<{ id: string; email: string; firstName: string }[]> {
+    const rows = await this.prisma.person.findMany({
+      where: { roles: { some: { role: 'SUPER_ADMIN' } }, email: { endsWith: `@${staffDomain()}`, mode: 'insensitive' } },
+      select: { id: true, email: true, firstName: true },
+    });
+    return rows;
+  }
+
+  // Urgent prayer requests go to the Super Admins (falls back to
+  // PASTORAL_ALERT_EMAIL if none are set up).
   async sendUrgentPrayerAlert(details: { name?: string | null; email?: string | null; phone?: string | null; category?: string | null }) {
-    const alertTo = this.config.get<string>('pastoralAlertEmail');
-    if (!alertTo) {
-      this.logger.warn('Urgent prayer request received but PASTORAL_ALERT_EMAIL is not set');
-      return;
-    }
-    await this.sendTemplate(URGENT_PRAYER_ALERT_EMAIL, { email: alertTo, firstName: 'Pastor' }, {
+    const vars = {
       name: details.name ?? 'Not given',
       email: details.email ?? 'Not given',
       phone: details.phone ?? 'Not given',
       category: details.category ?? 'Not given',
       adminLink: `${this.frontendUrl}/admin/prayer`,
-    });
+    };
+    const admins = await this.superAdmins();
+    if (admins.length) {
+      for (const a of admins) await this.sendTemplate(URGENT_PRAYER_ALERT_EMAIL, a, vars);
+      return;
+    }
+    const alertTo = this.config.get<string>('pastoralAlertEmail');
+    if (!alertTo) {
+      this.logger.warn('Urgent prayer request received but no Super Admin or PASTORAL_ALERT_EMAIL is set');
+      return;
+    }
+    await this.sendTemplate(URGENT_PRAYER_ALERT_EMAIL, { email: alertTo, firstName: 'Pastor' }, vars);
   }
 
   async findMine(personId: string, unreadOnly?: boolean) {

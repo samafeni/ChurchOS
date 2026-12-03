@@ -96,10 +96,9 @@ export class PrayerService {
     });
   }
 
-  // Shares the request with the prayer team: every member of a ministry
-  // team with "prayer" in its name (email + portal), or the pastoral alert
-  // address if there is no such team. The requester's name is left out when
-  // they asked to share anonymously.
+  // "Share with prayer team": for now this goes to the Super Admins only
+  // (email + portal), as the church asked on 03/12/2026. The requester's name
+  // is left out when they asked to share anonymously.
   async shareToTeam(id: string) {
     const request = await this.prisma.prayerRequest.findUnique({
       where: { id },
@@ -113,17 +112,12 @@ export class PrayerService {
         ? `${request.person.firstName} ${request.person.lastName}`
         : request.guestName || 'A visitor';
     const subject = `${request.isUrgent ? 'URGENT ' : ''}Prayer request: ${request.category}`;
-    const body = `${who} has asked for prayer (${request.category}):\n\n${request.request}\n\nPlease keep this within the prayer team.`;
+    const body = `${who} has asked for prayer (${request.category}):\n\n${request.request}\n\nPlease keep this confidential.`;
 
-    const team = await this.prisma.teamMembership.findMany({
-      where: { team: { name: { contains: 'prayer', mode: 'insensitive' } } },
-      include: { person: { select: { id: true, email: true, firstName: true } } },
-    });
-    const people = [...new Map(team.map((m) => [m.person.id, m.person])).values()];
-    if (people.length) {
-      this.notifications.deliver(people, { type: NotificationType.PRAYER, subject, body, templateKey: 'prayer.team-share', respectPreferences: false });
+    const admins = await this.notifications.superAdmins();
+    if (admins.length) {
+      this.notifications.deliver(admins, { type: NotificationType.PRAYER, subject, body, templateKey: 'prayer.team-share', respectPreferences: false });
     } else {
-      this.logger.warn('No prayer team found (a ministry team with "prayer" in its name); sending to the pastoral alert address');
       await this.notifications.sendPastoralNote(subject, body);
     }
 
