@@ -8,6 +8,8 @@ import {
   ACCOUNT_SETUP_EMAIL,
   DefaultEmail,
   FAMILY_WELCOME_EMAIL,
+  EMAIL_CHANGE_CONFIRM_EMAIL,
+  EMAIL_CHANGED_NOTICE_EMAIL,
   BIRTHDAY_GREETING_EMAIL,
   ANNIVERSARY_GREETING_EMAIL,
   PASTORS_DIGEST_EMAIL,
@@ -97,6 +99,15 @@ export class NotificationsService {
       whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
       givingLink: `${this.frontendUrl}/give`,
     });
+  }
+
+  async sendEmailChangeConfirmation(person: Recipient, newEmail: string, token: string): Promise<void> {
+    const confirmLink = `${this.frontendUrl}/confirm-email?token=${encodeURIComponent(token)}`;
+    await this.sendTemplate(EMAIL_CHANGE_CONFIRM_EMAIL, { ...person, email: newEmail }, { confirmLink });
+  }
+
+  async sendEmailChangedNotice(person: Recipient, newEmail: string): Promise<void> {
+    await this.sendTemplate(EMAIL_CHANGED_NOTICE_EMAIL, person, { newEmail });
   }
 
   async sendBirthdayGreeting(to: Recipient): Promise<boolean> {

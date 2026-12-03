@@ -155,3 +155,30 @@ Each person on this list has been sent the church greeting by email and in their
 
 RCCG Carlisle Prayer Chapel`,
 };
+
+export const EMAIL_CHANGE_CONFIRM_EMAIL: DefaultEmail = {
+  key: 'auth.email-change.confirm',
+  subject: 'Confirm your new email for RCCG Carlisle',
+  body: `Hi {{firstName}},
+
+You asked to use this email address for your RCCG Carlisle account. Confirm it with this link (it works for 24 hours):
+{{confirmLink}}
+
+After that, sign in with this new address.
+
+If you didn't ask for this, you can ignore this email.
+
+RCCG Carlisle Prayer Chapel`,
+};
+
+export const EMAIL_CHANGED_NOTICE_EMAIL: DefaultEmail = {
+  key: 'auth.email-change.notice',
+  subject: 'Your RCCG Carlisle email address was changed',
+  body: `Hi {{firstName}},
+
+The email address for your RCCG Carlisle account was changed to {{newEmail}}. From now on, sign in with that address.
+
+If you didn't do this, please contact the church office straight away: hello@rccgcarlisle.org
+
+RCCG Carlisle Prayer Chapel`,
+};

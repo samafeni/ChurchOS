@@ -80,3 +80,32 @@ describe('two-step sign-in for staff', () => {
     await expect(make(true).rolesFor({ ...staff, twoFactorEnabled: true })).resolves.toEqual({ roles: ['ADMIN', 'MEMBER'] });
   });
 });
+
+describe('changing sign-in email', () => {
+  const config = { get: (k: string) => (k === 'jwt.accessSecret' ? 'test' : undefined) } as any;
+  const person = { id: 'p1', email: 'old@x.com', firstName: 'Ada', parishId: 'par' };
+
+  it('refuses an address another account already uses', async () => {
+    const prisma = { person: { findUniqueOrThrow: jest.fn(async () => person), findFirst: jest.fn(async () => ({ id: 'p2' })) } };
+    const svc = new AuthService(prisma as any, new JwtService(), config, {} as any);
+    await expect(svc.requestEmailChange('p1', 'taken@x.com')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('changes the email only when the link sent to the new address is used', async () => {
+    let token = '';
+    const notifications = { sendEmailChangeConfirmation: jest.fn(async (_p, _e, t) => { token = t; }), sendEmailChangedNotice: jest.fn() };
+    const prisma = {
+      person: { findUniqueOrThrow: jest.fn(async () => person), findUnique: jest.fn(async () => person), findFirst: jest.fn(async () => null), update: jest.fn() },
+      refreshToken: { updateMany: jest.fn() },
+      auditLog: { create: jest.fn() },
+    };
+    const svc = new AuthService(prisma as any, new JwtService(), config, notifications as any);
+    await svc.requestEmailChange('p1', 'New@X.com');
+    expect(prisma.person.update).not.toHaveBeenCalled();
+    expect(notifications.sendEmailChangeConfirmation.mock.calls[0][1]).toBe('new@x.com');
+
+    await expect(svc.confirmEmailChange(token)).resolves.toEqual({ email: 'new@x.com' });
+    expect(prisma.person.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { email: 'new@x.com' } });
+    expect(notifications.sendEmailChangedNotice).toHaveBeenCalledWith(person, 'new@x.com');
+  });
+});

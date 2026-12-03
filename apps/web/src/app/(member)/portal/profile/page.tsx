@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Container, Card, CardBody, Input, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
 
 interface FullProfile {
   firstName: string;
   lastName: string;
   email: string;
+  dateOfBirth: string | null;
   phone: string | null;
   alternativePhone: string | null;
   address: string | null;
@@ -24,6 +25,22 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<FullProfile | null>(null);
   const [saved, setSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailMsg, setEmailMsg] = useState<string | null>(null);
+
+  async function requestEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEmailMsg(null);
+    const newEmail = new FormData(event.currentTarget).get('newEmail') as string;
+    try {
+      await portalFetch('/auth/email/change', { method: 'POST', body: JSON.stringify({ newEmail }) });
+      setEmailMsg(`We've sent a link to ${newEmail}. Click it to finish the change.`);
+      setEmailOpen(false);
+    } catch (err) {
+      setEmailMsg(err instanceof ApiError && err.status === 400 ? 'That address is already in use, or is the same as your current one.' : 'Could not send the link. Please try again.');
+    }
+  }
 
   useEffect(() => {
     portalFetch<FullProfile>('/people/me').then(setProfile);
@@ -32,6 +49,7 @@ export default function ProfilePage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaved(false);
+    setError(null);
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
 
@@ -39,6 +57,9 @@ export default function ProfilePage() {
       const updated = await portalFetch<FullProfile>('/people/me', {
         method: 'PATCH',
         body: JSON.stringify({
+          firstName: formData.get('firstName') || undefined,
+          lastName: formData.get('lastName') || undefined,
+          dateOfBirth: formData.get('dateOfBirth') || undefined,
           phone: formData.get('phone') || undefined,
           alternativePhone: formData.get('alternativePhone') || undefined,
           address: formData.get('address') || undefined,
@@ -49,6 +70,8 @@ export default function ProfilePage() {
       setProfile(updated);
       await refreshProfile();
       setSaved(true);
+    } catch {
+      setError('Could not save. Please check your details and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -70,17 +93,23 @@ export default function ProfilePage() {
 
         <Card className="mt-6">
           <CardBody>
-            <div className="mb-4 rounded-md border border-dashed border-ink/15 px-4 py-3 text-sm text-ink-soft">
-              Name, email, and date of birth require admin approval to change —{' '}
-              <a href="/contact" className="font-medium text-navy hover:underline">
-                contact the church office
-              </a>{' '}
-              to update those.
-            </div>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <Input label="First name" defaultValue={profile.firstName} disabled />
-              <Input label="Last name" defaultValue={profile.lastName} disabled />
-              <Input label="Email" defaultValue={profile.email} disabled />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input name="firstName" label="First name" defaultValue={profile.firstName} required maxLength={60} />
+                <Input name="lastName" label="Last name" defaultValue={profile.lastName} required maxLength={60} />
+              </div>
+              <div className="sm:max-w-[240px]">
+                <Input name="dateOfBirth" label="Date of birth" type="date" max={new Date().toISOString().slice(0, 10)} defaultValue={profile.dateOfBirth?.slice(0, 10) ?? ''} />
+              </div>
+              <div>
+                <Input label="Email (you sign in with this)" defaultValue={profile.email} disabled />
+                {!emailOpen && (
+                  <button type="button" onClick={() => setEmailOpen(true)} className="mt-1.5 text-[14px] font-semibold text-navy hover:underline">
+                    Change email
+                  </button>
+                )}
+                {emailMsg && <p className="mt-1.5 text-[14px] text-ink-soft">{emailMsg}</p>}
+              </div>
               <Input name="phone" label="Phone" defaultValue={profile.phone ?? ''} />
               <Input name="alternativePhone" label="Alternative phone" defaultValue={profile.alternativePhone ?? ''} />
               <Input name="address" label="Address" defaultValue={profile.address ?? ''} />
@@ -90,12 +119,28 @@ export default function ProfilePage() {
                 List my name and photo in the church directory
               </label>
               {saved && <p className="text-sm text-green-700">Saved.</p>}
+              {error && <p className="text-sm text-red-700">{error}</p>}
               <Button type="submit" intent="primary" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving…' : 'Save Changes'}
               </Button>
             </form>
           </CardBody>
         </Card>
+
+        {emailOpen && (
+          <Card className="mt-6">
+            <CardBody>
+              <form onSubmit={requestEmailChange} className="flex flex-col gap-3">
+                <p className="text-[15px] text-ink-soft">We&apos;ll send a link to the new address. Your email changes when you click it.</p>
+                <Input name="newEmail" type="email" label="New email address" required autoComplete="email" />
+                <div className="flex gap-3">
+                  <Button type="submit" intent="primary">Send link</Button>
+                  <Button type="button" intent="ghost" onClick={() => setEmailOpen(false)}>Cancel</Button>
+                </div>
+              </form>
+            </CardBody>
+          </Card>
+        )}
 
         <MyHousehold surname={profile.lastName} />
       </div>

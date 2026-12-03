@@ -1,8 +1,25 @@
-import { IsBoolean, IsObject, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsDateString, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
-// Deliberately excludes firstName/lastName/email/dateOfBirth — those
-// require admin approval (§10.3) and aren't self-service fields at all.
+// Members edit their own details freely (church decision, 03/12/2026);
+// name and date-of-birth changes are logged. Email changes go through
+// POST /auth/email/change, which confirms the new address first.
 export class UpdateMyProfileDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  lastName?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
   @IsOptional()
   @IsString()
   phone?: string;

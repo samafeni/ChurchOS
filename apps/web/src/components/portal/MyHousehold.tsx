@@ -186,9 +186,7 @@ export function MyHousehold({ surname }: { surname: string }) {
             <Input name="postcode" label="Postcode" defaultValue={view.postcode ?? ''} required autoComplete="postal-code" />
           </div>
 
-          {view.hasDateOfBirth ? (
-            <p className="text-[15px] text-ink-soft">Date of birth: {ukDate(view.dateOfBirth!)} (changes go through the church office)</p>
-          ) : (
+          {view.hasDateOfBirth ? null : (
             <div className="sm:max-w-[240px]">
               <Input name="dateOfBirth" label="Your date of birth" type="date" max={today()} />
             </div>

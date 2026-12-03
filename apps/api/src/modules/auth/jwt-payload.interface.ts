@@ -19,6 +19,14 @@ export interface PendingTwoFactorPayload {
   purpose: '2fa-pending';
 }
 
+export interface EmailChangePayload {
+  sub: string;
+  purpose: 'email-change';
+  newEmail: string;
+  // The address at the time of the request: the link dies if it changes.
+  oldEmail: string;
+}
+
 export interface PasswordResetPayload {
   sub: string;
   purpose: 'password-reset';

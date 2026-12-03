@@ -22,6 +22,7 @@ import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Verify2faDto } from './dto/verify-2fa.dto';
+import { ChangeEmailDto, ConfirmEmailDto } from './dto/change-email.dto';
 import { JwtPayload } from './jwt-payload.interface';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
@@ -102,6 +103,21 @@ export class AuthController {
 
     await this.authService.verifyTwoFactorEnrollment(payload.sub, dto.code);
     return { confirmed: true };
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('email/change')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async requestEmailChange(@Body() dto: ChangeEmailDto, @CurrentPerson() person: JwtPayload) {
+    await this.authService.requestEmailChange(person.sub, dto.newEmail);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('email/confirm')
+  @HttpCode(HttpStatus.OK)
+  async confirmEmailChange(@Body() dto: ConfirmEmailDto) {
+    return this.authService.confirmEmailChange(dto.token);
   }
 
   @Post('2fa/enable')

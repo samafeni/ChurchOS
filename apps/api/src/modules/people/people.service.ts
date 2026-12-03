@@ -280,7 +280,7 @@ export class PeopleService {
         addressLine1,
         postcode,
         address: person.address || `${addressLine1}, ${postcode}`,
-        ...(dto.dateOfBirth && !person.dateOfBirth ? { dateOfBirth: new Date(dto.dateOfBirth) } : {}),
+        ...(dto.dateOfBirth ? { dateOfBirth: new Date(dto.dateOfBirth) } : {}),
         ...(dto.maritalStatus ? { maritalStatus: dto.maritalStatus } : {}),
         ...(dto.weddingAnniversary !== undefined ? { weddingAnniversary: dto.weddingAnniversary ? new Date(dto.weddingAnniversary) : null } : {}),
       },
@@ -322,9 +322,15 @@ export class PeopleService {
   // pattern from ADR-010 and belongs with the rest of that admin tooling in
   // Phase 11 — until then, those changes go through Contact instead.
   async updateMe(personId: string, dto: UpdateMyProfileDto) {
+    const before = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    const dob = dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined;
+    if (dob && (Number.isNaN(dob.getTime()) || dob > new Date())) throw new BadRequestException('Please check your date of birth.');
     const person = await this.prisma.person.update({
       where: { id: personId },
       data: {
+        firstName: dto.firstName?.trim() || undefined,
+        lastName: dto.lastName?.trim() || undefined,
+        dateOfBirth: dob,
         phone: dto.phone,
         alternativePhone: dto.alternativePhone,
         address: dto.address,
@@ -334,6 +340,25 @@ export class PeopleService {
         emergencyContact: dto.emergencyContact,
       },
     });
+
+    // Keep a record of changes to identity details.
+    const changed: Record<string, [unknown, unknown]> = {};
+    if (person.firstName !== before.firstName) changed.firstName = [before.firstName, person.firstName];
+    if (person.lastName !== before.lastName) changed.lastName = [before.lastName, person.lastName];
+    if (person.dateOfBirth?.getTime() !== before.dateOfBirth?.getTime()) changed.dateOfBirth = [before.dateOfBirth, person.dateOfBirth];
+    if (Object.keys(changed).length) {
+      await this.prisma.auditLog.create({
+        data: {
+          parishId: person.parishId,
+          actorPersonId: personId,
+          action: 'person.self-updated',
+          entityType: 'Person',
+          entityId: personId,
+          beforeJson: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v[0] as never])),
+          afterJson: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v[1] as never])),
+        },
+      });
+    }
     return this.omitSensitive(person);
   }
 

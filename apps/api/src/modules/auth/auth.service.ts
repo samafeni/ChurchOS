@@ -8,7 +8,7 @@ import * as qrcode from 'qrcode';
 import { Person } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
+import { EmailChangePayload, JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
 import { STAFF_ROLES, effectiveRoles } from '../../common/auth/staff-roles';
 
 const BCRYPT_COST = 12;
@@ -258,6 +258,53 @@ export class AuthService {
       where: { personId: payload.sub, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  // Change of sign-in email: a link goes to the NEW address, and the change
+  // happens only when it is clicked, so a typo can't lock someone out and
+  // nobody can move an account to an address they don't own.
+  async requestEmailChange(personId: string, newEmailRaw: string): Promise<void> {
+    const newEmail = newEmailRaw.trim().toLowerCase();
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+    if (person.email.toLowerCase() === newEmail) throw new BadRequestException('That is already your email address.');
+    const taken = await this.prisma.person.findFirst({ where: { email: { equals: newEmail, mode: 'insensitive' } } });
+    if (taken) throw new BadRequestException('That email address is already used by another account.');
+
+    const payload: EmailChangePayload = { sub: person.id, purpose: 'email-change', newEmail, oldEmail: person.email };
+    const token = await this.jwt.signAsync(payload, { secret: this.config.get<string>('jwt.accessSecret'), expiresIn: '24h' });
+    await this.notifications.sendEmailChangeConfirmation(person, newEmail, token);
+  }
+
+  async confirmEmailChange(token: string): Promise<{ email: string }> {
+    let payload: EmailChangePayload;
+    try {
+      payload = await this.jwt.verifyAsync<EmailChangePayload>(token, { secret: this.config.get<string>('jwt.accessSecret') });
+    } catch {
+      throw new BadRequestException('That link is invalid or has expired.');
+    }
+    if (payload.purpose !== 'email-change') throw new BadRequestException('That link is invalid or has expired.');
+
+    const person = await this.prisma.person.findUnique({ where: { id: payload.sub } });
+    if (!person || person.email !== payload.oldEmail) throw new BadRequestException('That link is invalid or has expired.');
+    const taken = await this.prisma.person.findFirst({ where: { email: { equals: payload.newEmail, mode: 'insensitive' } } });
+    if (taken) throw new BadRequestException('That email address is already used by another account.');
+
+    await this.prisma.person.update({ where: { id: person.id }, data: { email: payload.newEmail } });
+    // Sign out everywhere: the next sign-in uses the new address.
+    await this.prisma.refreshToken.updateMany({ where: { personId: person.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.prisma.auditLog.create({
+      data: {
+        parishId: person.parishId,
+        actorPersonId: person.id,
+        action: 'person.email-changed',
+        entityType: 'Person',
+        entityId: person.id,
+        beforeJson: { email: person.email },
+        afterJson: { email: payload.newEmail },
+      },
+    });
+    void this.notifications.sendEmailChangedNotice(person, payload.newEmail);
+    return { email: payload.newEmail };
   }
 
   async beginTwoFactorEnrollment(personId: string): Promise<{ secret: string; qrDataUri: string }> {
