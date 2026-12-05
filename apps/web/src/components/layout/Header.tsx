@@ -6,6 +6,25 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { AnnouncementTicker } from './AnnouncementTicker';
 import { Logo } from './Logo';
+import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
+
+const SITE_SEARCH: SearchEntry[] = [
+  { label: 'Plan your visit', href: '/im-new', group: 'Visit', keywords: 'new first time register im new welcome' },
+  { label: 'About us', href: '/about', group: 'About', keywords: 'pastors history vision mission' },
+  { label: 'What we believe', href: '/what-we-believe', group: 'About', keywords: 'beliefs faith doctrine' },
+  { label: 'Watch sermons', href: '/watch', group: 'Watch', keywords: 'live youtube video sermon archive messages' },
+  { label: 'Events', href: '/events', group: 'Events', keywords: 'calendar revival tent crossover services' },
+  { label: 'Clean Carlisle', href: '/clean-carlisle', group: 'Events', keywords: 'community litter pick volunteer' },
+  { label: 'Training', href: '/training', group: 'Grow', keywords: 'foundation class baptism courses' },
+  { label: 'Prayer request', href: '/prayer-request', group: 'Prayer', keywords: 'pray' },
+  { label: 'Share a testimony', href: '/testimony', group: 'Prayer', keywords: 'testimony praise report' },
+  { label: 'Give', href: '/give', group: 'Give', keywords: 'tithe offering donate stewardship bank transfer' },
+  { label: 'Gift Aid', href: '/gift-aid', group: 'Give', keywords: 'tax hmrc declaration' },
+  { label: 'Contact us', href: '/contact', group: 'Contact', keywords: 'email phone address directions whatsapp' },
+  { label: 'Sign in', href: '/login', group: 'Account', keywords: 'login portal member' },
+  { label: 'Create an account', href: '/create-account', group: 'Account', keywords: 'register sign up' },
+  { label: 'Privacy policy', href: '/privacy-policy', group: 'Legal', keywords: 'gdpr data' },
+];
 
 export interface NavLink {
   href: string;
@@ -47,6 +66,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
               {link.label}
             </Link>
           ))}
+          <CommandSearch entries={SITE_SEARCH} tone="dark" placeholder="Search" />
           <span aria-hidden className="h-[18px] w-px bg-ivory/35" />
           <Link href="/login" className="text-ivory/90 hover:text-ivory">
             Sign in
@@ -55,6 +75,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
         </nav>
 
         <div className="flex items-center gap-2.5 lg:hidden">
+          <CommandSearch entries={SITE_SEARCH} tone="dark" placeholder="Search" hotkey={false} />
           {action}
           <button
             type="button"

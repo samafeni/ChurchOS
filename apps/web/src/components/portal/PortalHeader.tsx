@@ -5,6 +5,21 @@ import { usePathname } from 'next/navigation';
 import { Avatar, Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
+import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
+
+const PORTAL_KEYWORDS: Record<string, string> = {
+  '/portal/profile': 'my details phone address household family partner children edit',
+  '/portal/training': 'courses foundation class baptism class learn',
+  '/portal/certificates': 'certificate download pdf',
+  '/portal/teams': 'ministry department volunteer',
+  '/portal/sermons': 'watch video messages',
+  '/portal/give': 'tithe offering donate giving stewardship gift aid',
+  '/portal/prayer': 'prayer request pray',
+  '/portal/testimony': 'share testimony praise report',
+  '/portal/notifications': 'messages alerts inbox',
+  '/portal/referrals': 'invite friends share',
+  '/portal/settings': 'email preferences notifications download my data two-step password',
+};
 
 const SECTIONS = [
   { href: '/portal', label: 'Dashboard' },
@@ -28,6 +43,10 @@ export function PortalHeader() {
   const canCheckGifts = person?.roles.some((r) => ['WORKER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'].includes(r)) ?? false;
   const isStaff = person?.roles.some((r) => ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'].includes(r)) ?? false;
   const sections = canCheckGifts ? [...SECTIONS, { href: '/portal/gift-check', label: 'Gift check' }] : SECTIONS;
+  const searchEntries: SearchEntry[] = [
+    ...sections.map((s) => ({ label: s.label, href: s.href, group: 'My portal', keywords: PORTAL_KEYWORDS[s.href] })),
+    ...(isStaff ? [{ label: 'Admin dashboard', href: '/admin', group: 'Staff' }] : []),
+  ];
 
   return (
     <header className="border-b border-ink/10 bg-white print:hidden">
@@ -36,6 +55,7 @@ export function PortalHeader() {
           RCCG Carlisle Prayer Chapel
         </Link>
         <div className="flex items-center gap-3">
+          <CommandSearch entries={searchEntries} placeholder="Search" />
           {isStaff && (
             <Link href="/admin" className="rounded-[10px] bg-midnight px-4 py-2 text-[15px] font-semibold text-ivory hover:bg-midnight-deep">
               Admin dashboard

@@ -1,15 +1,12 @@
 import { AuthProvider } from '@/lib/auth-context';
 import { RequireAdminAuth } from '@/components/admin/RequireAdminAuth';
-import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminShell } from '@/components/admin/AdminShell';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <RequireAdminAuth>
-        <div className="min-h-screen bg-paper">
-          <AdminHeader />
-          {children}
-        </div>
+        <AdminShell>{children}</AdminShell>
       </RequireAdminAuth>
     </AuthProvider>
   );

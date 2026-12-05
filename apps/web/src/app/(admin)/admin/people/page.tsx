@@ -50,6 +50,12 @@ export default function AdminPeoplePage() {
   const [pastoralStatus, setPastoralStatus] = useState('');
   const [page, setPage] = useState(1);
 
+  // Menu links such as "New members" open this page already filtered.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get('pastoralStatus');
+    if (preset) setPastoralStatus(preset);
+  }, []);
+
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), limit: '25' });
     if (q) params.set('q', q);
