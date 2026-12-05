@@ -116,3 +116,18 @@ jobs:
             sleep 10
           done
           echo "API health check failed after deploy"; exit 1
+
+      # A new website version starts with no resized photos, so the first
+      # visitor would wait while each one is made. Visit the main pages and
+      # fetch every photo size they use, so real visitors get them at once.
+      - name: Warm up website
+        continue-on-error: true
+        run: |
+          WEB_FQDN=$(az containerapp show -g "$RG" -n ca-churchos-web --query properties.configuration.ingress.fqdn -o tsv)
+          for _ in $(seq 1 18); do curl -fsS -o /dev/null "https://$WEB_FQDN/" && break; sleep 10; done
+          for page in / /watch /give /im-new /about /events /training /contact /prayer-request /clean-carlisle; do
+            curl -fsS "https://$WEB_FQDN$page" | grep -oE '/_next/image\?url=[^" ,]+' | sed 's/&amp;/\&/g' | sort -u
+          done | sort -u | while read -r img; do
+            curl -fsS -o /dev/null -H 'Accept: image/webp,*/*' "https://$WEB_FQDN$img" || true
+          done
+          echo "Website warmed up"

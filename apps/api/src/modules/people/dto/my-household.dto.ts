@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { Gender } from '@prisma/client';
 import { IsPhone } from '../../../common/validation/phone';
 import { RegisterChildDto } from './im-new.dto';
 
@@ -37,6 +38,12 @@ export class SaveMyHouseholdDto {
   @IsOptional()
   @IsBoolean()
   guardianConfirmed?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  householdSize?: number;
 }
 
 // "Add your partner" from the member's household card.
@@ -58,6 +65,41 @@ export class AddPartnerDto {
   @IsOptional()
   @IsDateString()
   dateOfBirth?: string;
+
+  // PARTNER (husband, wife, partner) or OTHER (another adult who lives
+  // there, e.g. a grown-up son or a parent).
+  @IsOptional()
+  @IsIn(['PARTNER', 'OTHER'])
+  relationship?: 'PARTNER' | 'OTHER';
+}
+
+// "How many people live in your household, including you?"
+export class HouseholdSizeDto {
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  size!: number;
+}
+
+// Correcting a child's details from the household picture.
+export class UpdateChildDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  lastName?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
 }
 
 export class JoinHouseholdDto {

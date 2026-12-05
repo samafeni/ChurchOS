@@ -1,5 +1,5 @@
 import { IsPhone } from '../../../common/validation/phone';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @IsString()
@@ -18,4 +18,9 @@ export class RegisterDto {
   // Every new account gives a phone number so the church can follow up.
   @IsPhone()
   phone!: string;
+
+  // Existing members: the month and year they started attending ("2023-06").
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}$/)
+  joinedChurchOn?: string;
 }

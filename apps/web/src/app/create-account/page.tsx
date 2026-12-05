@@ -6,6 +6,7 @@ import { MailCheck } from 'lucide-react';
 import { Button, Input, Card, CardBody } from '@/components/ui';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { apiFetch } from '@/services/api-client';
+import { JoinedMonth } from '@/components/forms/JoinedMonth';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 // Create an account: name + email only. We email a link to choose a
@@ -16,6 +17,7 @@ export default function CreateAccountPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attends, setAttends] = useState<'new' | 'existing' | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,7 +32,7 @@ export default function CreateAccountPage() {
     try {
       await apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email, phone: f.get('phone') }),
+        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email, phone: f.get('phone'), joinedChurchOn: f.get('joinedChurchOn') || undefined }),
       });
       setSentTo(email);
     } catch {
@@ -66,6 +68,26 @@ export default function CreateAccountPage() {
                 </div>
                 <Input name="email" type="email" label="Email" required autoComplete="email" />
                 <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1.5 text-[15px] font-medium text-midnight">Are you new to the church?</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      ['new', "Yes, I'm new"],
+                      ['existing', 'No, I already attend'],
+                    ] as const).map(([v, l]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setAttends(v)}
+                        aria-pressed={attends === v}
+                        className={`rounded-xl border px-3 py-3 text-[16px] font-medium ${attends === v ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-ink hover:border-brass'}`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                {attends === 'existing' && <JoinedMonth />}
                 {error && <p className="text-[16px] text-red-700">{error}</p>}
                 <Button type="submit" intent="primary" size="lg" disabled={isSubmitting}>
                   {isSubmitting ? 'Sending…' : 'Email me a link'}

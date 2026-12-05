@@ -12,6 +12,7 @@ import {
   EMAIL_CHANGE_CONFIRM_EMAIL,
   EMAIL_CHANGED_NOTICE_EMAIL,
   PARTNER_ADDED_EMAIL,
+  HOUSEHOLD_PENDING_EMAIL,
   PARTNER_INVITE_EMAIL,
   BIRTHDAY_GREETING_EMAIL,
   ANNIVERSARY_GREETING_EMAIL,
@@ -129,6 +130,10 @@ export class NotificationsService {
   async sendEmailChangeConfirmation(person: Recipient, newEmail: string, token: string): Promise<void> {
     const confirmLink = `${this.frontendUrl}/confirm-email?token=${encodeURIComponent(token)}`;
     await this.sendTemplate(EMAIL_CHANGE_CONFIRM_EMAIL, { ...person, email: newEmail }, { confirmLink });
+  }
+
+  async sendHouseholdPending(person: Recipient, householdSize: number): Promise<void> {
+    await this.sendTemplate(HOUSEHOLD_PENDING_EMAIL, person, { householdSize: String(householdSize), loginLink: this.link('/login') });
   }
 
   async sendPartnerAdded(person: Recipient, inviterName: string): Promise<void> {

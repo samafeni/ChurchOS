@@ -98,6 +98,30 @@ export class FamilyRegistrationService {
     return { added, existing };
   }
 
+  // How full the household is: the size they told us against everyone added
+  // so far (adults, children, and partners invited but not yet joined).
+  async progress(familyId: string): Promise<{ expected: number | null; added: number; complete: boolean }> {
+    const family = await this.prisma.family.findUniqueOrThrow({
+      where: { id: familyId },
+      select: { expectedSize: true, _count: { select: { members: true, children: true } } },
+    });
+    const invited = await this.prisma.householdInvite.count({ where: { familyId, acceptedAt: null, expiresAt: { gt: new Date() } } });
+    const added = family._count.members + family._count.children + invited;
+    // Households from before the question was asked count as complete.
+    return { expected: family.expectedSize, added, complete: family.expectedSize === null || added >= family.expectedSize };
+  }
+
+  // The welcome gift code is issued once everyone in the household has been
+  // added. A code already issued is never taken back.
+  async issueGiftIfComplete(familyId: string): Promise<{ giftCode: string | null; collected: boolean; remaining: number; newlyIssued: boolean }> {
+    const family = await this.prisma.family.findUniqueOrThrow({ where: { id: familyId }, select: { giftCode: true, giftCollectedAt: true } });
+    const p = await this.progress(familyId);
+    const remaining = p.expected === null ? 0 : Math.max(0, p.expected - p.added);
+    if (family.giftCode) return { giftCode: family.giftCode, collected: !!family.giftCollectedAt, remaining, newlyIssued: false };
+    if (!p.complete) return { giftCode: null, collected: false, remaining, newlyIssued: false };
+    return { ...(await this.ensureGiftCode(familyId)), remaining: 0, newlyIssued: true };
+  }
+
   // One gift code per household, created the first time it is needed.
   async ensureGiftCode(familyId: string): Promise<{ giftCode: string; collected: boolean }> {
     const family = await this.prisma.family.findUniqueOrThrow({ where: { id: familyId } });

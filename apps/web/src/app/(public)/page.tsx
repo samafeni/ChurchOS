@@ -4,6 +4,9 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Church, Globe2 } from 'lucide-r
 import { churchProfile } from '@/lib/church-profile';
 import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
+// Imported (not a path) so Next.js adds a tiny blurred preview that shows
+// instantly while the full photo arrives.
+import heroWorship from '../../../public/images/hero-worship.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -65,11 +68,12 @@ export default function HomePage() {
 
         <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[150px] md:h-auto">
           <Image
-            src="/images/hero-worship.jpg"
+            src={heroWorship}
+            placeholder="blur"
             alt="Members of all ages and backgrounds worshipping together at Botcherby Community Centre"
             fill
             priority
-            quality={90}
+            quality={80}
             sizes="100vw"
             className="object-cover object-[58%_center] md:object-[center_top]"
           />

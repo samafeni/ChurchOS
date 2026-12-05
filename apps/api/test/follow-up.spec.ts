@@ -19,6 +19,7 @@ function person(over: Partial<any> = {}): any {
     email: 'ada@example.com',
     phone: null,
     createdAt: new Date(WED.getTime() - 10 * DAY),
+    joinedChurchAt: null,
     isBaptised: false,
     lifecycleStage: 'MEMBER',
     notificationPreferences: null,
@@ -74,7 +75,30 @@ describe('automatic follow-up', () => {
     expect(svc.planFor(person({ createdAt: new Date(SAT.getTime() - 120 * DAY) }), SAT, courses, 'Sundays')).toBeNull();
   });
 
+  it('treats an existing member who joined in June 2023 as settled, not new', () => {
+    expect(svc.planFor(person({ createdAt: new Date(SAT.getTime() - 4 * DAY), joinedChurchAt: new Date('2023-06-01T00:00:00Z') }), SAT, courses, 'Sundays')).toBeNull();
+  });
+
   it('leaves workers and leaders alone', () => {
     expect(svc.nextStep(person({ lifecycleStage: 'WORKER' }))).toBeNull();
+  });
+});
+
+describe('joined the church', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { joinedChurchData, parseJoinedMonth } = require('../src/modules/people/joined');
+  const now = new Date('2026-12-05T12:00:00Z');
+  it('reads "2023-06" and refuses the future or nonsense', () => {
+    expect(parseJoinedMonth('2023-06', now)?.toISOString()).toBe('2023-06-01T00:00:00.000Z');
+    expect(parseJoinedMonth('2027-01', now)).toBeNull();
+    expect(parseJoinedMonth('2023-13', now)).toBeNull();
+  });
+  it('records someone who has come for years as a member, not new', () => {
+    expect(joinedChurchData(new Date('2023-06-01'), { status: 'VISITOR', lifecycleStage: 'VISITOR', pastoralStatus: 'NEW' }, now)).toMatchObject({
+      status: 'MEMBER', lifecycleStage: 'MEMBER', pastoralStatus: 'ENGAGED',
+    });
+  });
+  it('leaves someone who joined last month as new', () => {
+    expect(joinedChurchData(new Date('2026-11-01'), { status: 'VISITOR', lifecycleStage: 'VISITOR', pastoralStatus: 'NEW' }, now)).toEqual({ joinedChurchAt: new Date('2026-11-01') });
   });
 });

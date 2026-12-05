@@ -1,40 +1,55 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { CheckCircle2, Gift, Home, Plus, Trash2, Users } from 'lucide-react';
+import { Gift, Heart, Mail, Minus, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
 import { Button, Card, CardBody, Input, Select, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 import { useToast } from '@/components/ui/Toast';
-import { AddPartner } from '@/components/portal/AddPartner';
 import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
+import { HouseholdTree, Selected, ageOf } from '@/components/portal/HouseholdTree';
+import { isValidPhone, PHONE_ERROR } from '@/lib/phone';
+import { cn } from '@/lib/utils';
 
+interface Member {
+  id: string;
+  firstName: string;
+  lastName: string;
+  role: string | null;
+  isYou: boolean;
+  email: string | null;
+  phone: string | null;
+  dateOfBirth: string | null;
+  photoUrl: string | null;
+  hasAccount: boolean;
+}
+interface Child {
+  id: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  gender: string;
+}
 interface Household {
   householdName: string;
   giftCode: string | null;
   giftCollected: boolean;
-  members: { firstName: string; lastName: string; role: string | null; isYou: boolean }[];
-  children: { firstName: string; lastName: string; dateOfBirth: string }[];
+  expectedSize: number | null;
+  addedCount: number;
+  complete: boolean;
+  members: Member[];
+  invited: { firstName: string; lastName: string }[];
+  children: Child[];
 }
-
 interface HouseholdView {
   addressLine1: string | null;
   postcode: string | null;
-  pendingPartnerInvite: string | null;
   hasDateOfBirth: boolean;
   dateOfBirth: string | null;
   maritalStatus: string | null;
   weddingAnniversary: string | null;
   household: Household | null;
-  childrenAdded?: string[];
-  childrenAlreadyRegistered?: string[];
-}
-
-interface ChildRow {
-  key: number;
-  firstName: string;
-  lastName: string;
-  dateOfBirth: string;
+  result?: 'ADDED' | 'INVITED' | 'ALREADY';
 }
 
 const MARITAL = [
@@ -45,83 +60,30 @@ const MARITAL = [
   { value: 'DIVORCED', label: 'Divorced' },
   { value: 'SEPARATED', label: 'Separated' },
 ];
-
-const ROLE_LABEL: Record<string, string> = { HEAD: 'Head of household', SPOUSE: 'Partner', DEPENDENT: 'Dependant' };
+const ROLE: Record<string, string> = { HEAD: 'Head of household', SPOUSE: 'Partner', DEPENDENT: 'Adult family member' };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const isoDate = (d: string | null) => (d ? d.slice(0, 10) : '');
-const ukDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const ukDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const errText = (err: unknown, fallback: string) => (err instanceof ApiError && err.detail ? err.detail : fallback);
 
+// My household: first "how many people live with you?", then a picture of
+// everyone added so far with a space for each person still to add. When
+// everyone is in, the family welcome gift code appears.
 export function MyHousehold({ surname }: { surname: string }) {
   const { portalFetch } = usePortalApi();
-  const [view, setView] = useState<HouseholdView | null>(null);
-  const [marital, setMarital] = useState('');
-  const [children, setChildren] = useState<ChildRow[]>([]);
-  const [nextKey, setNextKey] = useState(1);
-  const [guardian, setGuardian] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const [view, setView] = useState<HouseholdView | null>(null);
+  const [selected, setSelected] = useState<Selected>(null);
+  const [size, setSize] = useState<number | null>(null);
+  const [editingSize, setEditingSize] = useState(false);
 
   useEffect(() => {
     portalFetch<HouseholdView>('/people/me/household').then((v) => {
       setView(v);
-      setMarital(v.maritalStatus ?? '');
+      setSize(v.household?.expectedSize ?? null);
     });
   }, [portalFetch]);
-
-  function addChild() {
-    setChildren((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, dateOfBirth: '' }]);
-    setNextKey((k) => k + 1);
-  }
-  const updateChild = (key: number, field: keyof Omit<ChildRow, 'key'>, value: string) =>
-    setChildren((rows) => rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
-  const removeChild = (key: number) => setChildren((rows) => rows.filter((r) => r.key !== key));
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setMessage(null);
-    const f = new FormData(event.currentTarget);
-    const kids = children.filter((c) => c.firstName.trim());
-    if (kids.length && !guardian) return setError('Please confirm you are the parent or guardian of the children you have added.');
-
-    setSaving(true);
-    try {
-      const result = await portalFetch<HouseholdView>('/people/me/household', {
-        method: 'PUT',
-        body: JSON.stringify({
-          addressLine1: f.get('addressLine1'),
-          postcode: f.get('postcode'),
-          dateOfBirth: (f.get('dateOfBirth') as string) || undefined,
-          maritalStatus: marital || undefined,
-          weddingAnniversary: marital === 'MARRIED' ? (f.get('weddingAnniversary') as string) || '' : undefined,
-          children: kids.map(({ firstName, lastName, dateOfBirth }) => ({ firstName, lastName, dateOfBirth })),
-          guardianConfirmed: guardian,
-        }),
-      });
-      setView(result);
-      setChildren([]);
-      setGuardian(false);
-      const added = result.childrenAdded ?? [];
-      const already = result.childrenAlreadyRegistered ?? [];
-      const summary = [
-        'Your household has been saved.',
-        added.length ? `Added ${added.join(', ')}.` : '',
-        already.length ? `${already.join(', ')} ${already.length > 1 ? 'were' : 'was'} already registered.` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      setMessage(summary);
-      toast(summary);
-    } catch (err) {
-      toast('Your household was not saved.', 'error');
-      setError(err instanceof ApiError && err.status === 400 ? 'Please check the details, including each date of birth.' : 'Something went wrong. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (!view) {
     return (
@@ -134,125 +96,414 @@ export function MyHousehold({ surname }: { surname: string }) {
   }
 
   const h = view.household;
-  const partner = h?.members.find((m) => !m.isYou && m.role === 'SPOUSE') ?? h?.members.find((m) => !m.isYou && m.role !== 'DEPENDENT');
-  const complete = !!(view.addressLine1 && view.postcode);
+  const hasAddress = !!(view.addressLine1 && view.postcode && h);
+  const expected = h?.expectedSize ?? null;
+  const remaining = expected ? Math.max(0, expected - (h?.addedCount ?? 0)) : 0;
+  const askSize = hasAddress && (expected === null || editingSize);
+
+  async function saveSize(n: number) {
+    setSize(n);
+    if (!hasAddress) {
+      toast(`${n === 1 ? 'Just you' : `${n} people`}. Now add your home address below.`);
+      return; // sent with the address
+    }
+    try {
+      const v = await portalFetch<HouseholdView>('/people/me/household/size', { method: 'PUT', body: JSON.stringify({ size: n }) });
+      setView(v);
+      setEditingSize(false);
+      if (v.household?.giftCode && !h?.giftCode) toast('Everyone is in. Your family welcome gift code is ready!');
+    } catch (err) {
+      toast(errText(err, 'That was not saved. Please try again.'), 'error');
+    }
+  }
+
+  const adults = [
+    ...(h?.members ?? []).sort((a, b) => Number(b.isYou) - Number(a.isYou) || (a.role === 'SPOUSE' ? -1 : 1)),
+  ];
+  const treeAdults = [
+    ...adults.map((m) => ({ id: m.id, firstName: m.firstName, lastName: m.lastName, role: m.role, isYou: m.isYou, photoUrl: m.photoUrl })),
+    ...(h?.invited ?? []).map((p, i) => ({ id: `invite-${i}`, firstName: p.firstName, lastName: p.lastName, role: null, isYou: false, photoUrl: null, pending: true })),
+  ];
+  const selAdult = selected?.kind === 'adult' ? adults.find((m) => m.id === selected.id) : undefined;
+  const selInvite = selected?.kind === 'adult' && selected.id.startsWith('invite-') ? h?.invited[Number(selected.id.slice(7))] : undefined;
+  const selChild = selected?.kind === 'child' ? h?.children.find((c) => c.id === selected.id) : undefined;
+
+  const updated = (v: HouseholdView, msg: string) => {
+    setView(v);
+    setSelected(null);
+    toast(v.household?.giftCode && !h?.giftCode ? `${msg} Everyone is in: your family welcome gift code is ready!` : msg);
+  };
 
   return (
     <Card className="mt-6">
-      <CardBody>
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-forest" aria-hidden />
-          <h2 className="font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">My household</h2>
+      <CardBody className="flex flex-col gap-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-forest" aria-hidden />
+            <h2 className="font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">My household</h2>
+          </div>
+          <p className="mt-1 text-[15px] text-ink-soft">Everyone who lives with you. Tap a person to see or change their details.</p>
         </div>
-        <p className="mt-1 text-[15px] text-ink-soft">
-          Family members who register with the same surname, postcode and first line of address are linked to your household automatically.
-        </p>
 
-        {h && (
-          <div className="mt-5 rounded-xl border border-ivory-line bg-ivory/60 p-4">
-            <p className="flex items-center gap-2 font-semibold text-midnight">
-              <Home className="h-4 w-4 text-brass-dark" aria-hidden /> {h.householdName}
-            </p>
-            <ul className="mt-3 space-y-1.5 text-[15px] text-ink">
-              {h.members.map((m, i) => (
-                <li key={`m${i}`} className="flex justify-between gap-3">
-                  <span>
-                    {m.firstName} {m.lastName} {m.isYou && <span className="text-ink-soft">(you)</span>}
-                  </span>
-                  <span className="text-ink-soft">{m.role ? ROLE_LABEL[m.role] ?? m.role : 'Adult'}</span>
-                </li>
-              ))}
-              {h.children.map((c, i) => (
-                <li key={`c${i}`} className="flex justify-between gap-3">
-                  <span>
-                    {c.firstName} {c.lastName}
-                  </span>
-                  <span className="text-ink-soft">Child · born {ukDate(c.dateOfBirth)}</span>
-                </li>
-              ))}
-            </ul>
-            {h.giftCode && (
-              <p className="mt-4 flex items-center gap-2 text-[15px] text-ink">
-                <Gift className="h-4 w-4 text-brass-dark" aria-hidden />
-                Family gift code <span className="font-mono font-semibold tracking-wider text-midnight">{h.giftCode}</span>
-                <span className="text-ink-soft">{h.giftCollected ? '· collected' : '· show the protocol team on Sunday'}</span>
+        {/* 1. How many people? */}
+        {(askSize || !hasAddress) && (
+          <SizePicker value={size} onPick={saveSize} onCancel={editingSize ? () => setEditingSize(false) : undefined} />
+        )}
+
+        {/* 2. The picture */}
+        {h && expected !== null && !editingSize && (
+          <div className="rounded-2xl bg-ivory/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-midnight">{h.householdName}</p>
+              <button type="button" onClick={() => setEditingSize(true)} className="text-[14px] font-medium text-forest hover:underline">
+                {expected} {expected === 1 ? 'person' : 'people'} · change
+              </button>
+            </div>
+            <Progress added={h.addedCount} expected={expected} />
+            <HouseholdTree adults={treeAdults} children={h.children} remaining={remaining} selected={selected} onSelect={setSelected} />
+
+            {selected?.kind === 'empty' && <AddSomeone surname={surname} view={view} onDone={updated} onCancel={() => setSelected(null)} />}
+            {selAdult && <AdultDetails m={selAdult} />}
+            {selInvite && (
+              <p className="rounded-xl bg-white p-4 text-[15px] text-ink">
+                We&apos;ve emailed <strong>{selInvite.firstName}</strong> to agree to join your household. They appear here once they do.
               </p>
             )}
+            {selChild && <ChildDetails child={selChild} onDone={updated} onCancel={() => setSelected(null)} />}
+
+            <GiftStatus h={h} remaining={remaining} />
           </div>
         )}
 
-        {!complete && (
-          <p className="mt-5 rounded-md border border-brass/40 bg-brass-light/20 px-4 py-3 text-[15px] text-midnight">
-            Add your address to link your household and family.
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
-          <PostcodeLookup required defaultLine1={view.addressLine1 ?? ''} defaultPostcode={view.postcode ?? ''} />
-
-          {view.hasDateOfBirth ? null : (
-            <div className="sm:max-w-[240px]">
-              <Input name="dateOfBirth" label="Your date of birth" type="date" max={today()} />
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Marital status" options={MARITAL} value={marital} onChange={(e) => setMarital(e.target.value)} />
-            {marital === 'MARRIED' && (
-              <Input name="weddingAnniversary" label="Wedding anniversary" type="date" max={today()} defaultValue={isoDate(view.weddingAnniversary)} />
-            )}
-          </div>
-
-          {h && (
-            <AddPartner
-              surname={surname}
-              partnerName={partner ? `${partner.firstName} ${partner.lastName}` : null}
-              pendingInvite={view.pendingPartnerInvite}
-              onChanged={(v) => setView(v as HouseholdView)}
-            />
-          )}
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="text-[15px] font-medium text-midnight">Children under 18</legend>
-            {children.map((c, i) => (
-              <div key={c.key} className="rounded-xl border border-ivory-line p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="font-display text-[16px] font-semibold uppercase tracking-[0.04em] text-forest">Child {i + 1}</span>
-                  <button type="button" onClick={() => removeChild(c.key)} className="flex items-center gap-1.5 text-[14px] font-medium text-red-700 hover:underline">
-                    <Trash2 className="h-4 w-4" aria-hidden /> Remove
-                  </button>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Input label="First name" value={c.firstName} onChange={(e) => updateChild(c.key, 'firstName', e.target.value)} required />
-                  <Input label="Surname" value={c.lastName} onChange={(e) => updateChild(c.key, 'lastName', e.target.value)} required />
-                  <div className="sm:max-w-[240px]">
-                    <Input label="Date of birth" type="date" max={today()} value={c.dateOfBirth} onChange={(e) => updateChild(c.key, 'dateOfBirth', e.target.value)} required />
-                  </div>
-                </div>
-              </div>
-            ))}
-            <button type="button" onClick={addChild} className="flex w-fit items-center gap-2 text-[15px] font-semibold text-forest hover:underline">
-              <Plus className="h-4 w-4" aria-hidden /> {children.length ? 'Add another child' : 'Add a child'}
-            </button>
-            {children.length > 0 && (
-              <label className="flex items-start gap-2 text-[15px] text-ink">
-                <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="mt-1 h-4 w-4 rounded border-ink/30" />
-                I am the parent or legal guardian of the children I have added.
-              </label>
-            )}
-          </fieldset>
-
-          {error && <p className="text-[15px] text-red-700">{error}</p>}
-          {message && (
-            <p role="status" className="flex items-center gap-2 rounded-xl bg-forest/10 px-3 py-2 text-[16px] font-medium text-forest">
-              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {message}
-            </p>
-          )}
-          <Button type="submit" intent="primary" disabled={saving}>
-            {saving ? 'Saving…' : 'Save household'}
-          </Button>
-        </form>
+        {/* 3. Address and personal details */}
+        <AddressForm view={view} size={size} onSaved={(v) => updated(v, 'Your household has been saved.')} />
       </CardBody>
     </Card>
+  );
+}
+
+function SizePicker({ value, onPick, onCancel }: { value: number | null; onPick: (n: number) => void; onCancel?: () => void }) {
+  const [n, setN] = useState(value ?? 1);
+  return (
+    <div className="rounded-2xl border border-brass/40 bg-brass/5 p-4">
+      <p className="text-[17px] font-semibold text-midnight">How many people live in your household, including you?</p>
+      <p className="mt-0.5 text-[14px] text-ink-soft">Adults and children. We&apos;ll know your household is complete once everyone is added.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {[1, 2, 3, 4, 5, 6].map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setN(k)}
+            aria-pressed={n === k}
+            className={cn('h-12 w-12 rounded-xl border text-[18px] font-semibold', n === k ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-midnight hover:border-brass')}
+          >
+            {k}
+          </button>
+        ))}
+        <span className="flex items-center gap-1 rounded-xl border border-ivory-line bg-white px-1">
+          <button type="button" aria-label="Fewer" onClick={() => setN((x) => Math.max(1, x - 1))} className="p-2 text-ink-soft hover:text-midnight">
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="w-8 text-center text-[18px] font-semibold text-midnight">{n}</span>
+          <button type="button" aria-label="More" onClick={() => setN((x) => Math.min(20, x + 1))} className="p-2 text-ink-soft hover:text-midnight">
+            <Plus className="h-4 w-4" />
+          </button>
+        </span>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Button type="button" intent="primary" size="sm" onClick={() => onPick(n)}>
+          {n === 1 ? 'Just me' : `${n} people`}
+        </Button>
+        {onCancel && (
+          <Button type="button" intent="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Progress({ added, expected }: { added: number; expected: number }) {
+  const pct = Math.min(100, Math.round((added / Math.max(1, expected)) * 100));
+  return (
+    <div className="mt-2">
+      <div className="h-2 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-forest transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1 text-[13px] text-ink-soft">
+        {Math.min(added, expected)} of {expected} added
+      </p>
+    </div>
+  );
+}
+
+function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
+  if (h.giftCode) {
+    return (
+      <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-[15px] text-ink">
+        <Gift className="h-5 w-5 text-brass-dark" aria-hidden />
+        Family welcome gift code <span className="font-mono text-[17px] font-semibold tracking-wider text-midnight">{h.giftCode}</span>
+        <span className="text-ink-soft">{h.giftCollected ? '· collected' : '· show the protocol team on Sunday'}</span>
+      </p>
+    );
+  }
+  return (
+    <p className="mt-3 flex items-center gap-2 rounded-xl bg-white p-3 text-[15px] text-ink">
+      <Gift className="h-5 w-5 text-brass-dark" aria-hidden />
+      Add {remaining} more {remaining === 1 ? 'person' : 'people'} to receive your family welcome gift.
+    </p>
+  );
+}
+
+function AdultDetails({ m }: { m: Member }) {
+  return (
+    <div className="mt-2 flex flex-col gap-2 rounded-xl bg-white p-4 text-[15px] text-ink">
+      <p className="text-[17px] font-semibold text-midnight">
+        {m.firstName} {m.lastName} <span className="text-[14px] font-normal text-ink-soft">· {m.role ? ROLE[m.role] ?? 'Adult' : 'Adult'}</span>
+      </p>
+      {m.email && (
+        <p className="flex items-center gap-2">
+          <Mail className="h-4 w-4 text-ink-soft" aria-hidden /> {m.email}
+        </p>
+      )}
+      {m.phone && (
+        <p className="flex items-center gap-2">
+          <Phone className="h-4 w-4 text-ink-soft" aria-hidden /> {m.phone}
+        </p>
+      )}
+      {m.isYou && m.dateOfBirth && <p>Born {ukDate(m.dateOfBirth)}</p>}
+      <p className="text-[14px] text-ink-soft">
+        {m.isYou
+          ? 'Change your own details in the form above.'
+          : m.hasAccount
+            ? `${m.firstName} has their own account and keeps their details up to date.`
+            : `${m.firstName} hasn't set up their account yet. They can at any time with "I already attend" on the sign-in page.`}
+      </p>
+    </div>
+  );
+}
+
+function ChildDetails({ child, onDone, onCancel }: { child: Child; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
+  const { portalFetch } = usePortalApi();
+  const toast = useToast();
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState({ firstName: child.firstName, lastName: child.lastName, dateOfBirth: isoDate(child.dateOfBirth) });
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const v = await portalFetch<HouseholdView>(`/people/me/household/children/${child.id}`, { method: 'PATCH', body: JSON.stringify(f) });
+      onDone(v, `${f.firstName}'s details have been saved.`);
+    } catch (err) {
+      toast(errText(err, 'Not saved. Please try again.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    if (!window.confirm(`Remove ${child.firstName} from your household?`)) return;
+    try {
+      const v = await portalFetch<HouseholdView>(`/people/me/household/children/${child.id}`, { method: 'DELETE' });
+      onDone(v, `${child.firstName} has been removed.`);
+    } catch (err) {
+      toast(errText(err, 'Not removed. Please try again.'), 'error');
+    }
+  }
+
+  if (!edit) {
+    return (
+      <div className="mt-2 flex flex-col gap-2 rounded-xl bg-white p-4 text-[15px] text-ink">
+        <p className="text-[17px] font-semibold text-midnight">
+          {child.firstName} {child.lastName} <span className="text-[14px] font-normal text-ink-soft">· Child, {ageOf(child.dateOfBirth)}</span>
+        </p>
+        <p>Born {ukDate(child.dateOfBirth)}</p>
+        <div className="flex gap-2">
+          <Button size="sm" intent="secondary" onClick={() => setEdit(true)}>
+            <Pencil className="mr-1.5 h-4 w-4" aria-hidden /> Edit
+          </Button>
+          <Button size="sm" intent="ghost" onClick={remove}>
+            <Trash2 className="mr-1.5 h-4 w-4" aria-hidden /> Remove
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-3 rounded-xl bg-white p-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label="First name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
+        <Input label="Surname" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
+        <Input label="Date of birth" type="date" max={today()} value={f.dateOfBirth} onChange={(e) => setF({ ...f, dateOfBirth: e.target.value })} />
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" intent="primary" onClick={save} disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
+        </Button>
+        <Button size="sm" intent="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// "Who would you like to add?" Partner, another adult, or a child.
+function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view: HouseholdView; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
+  const { portalFetch } = usePortalApi();
+  const hasPartner = !!view.household?.members.some((m) => m.role === 'SPOUSE') || !!view.household?.invited.length;
+  const [kind, setKind] = useState<'PARTNER' | 'OTHER' | 'CHILD' | null>(null);
+  const [f, setF] = useState({ firstName: '', lastName: surname, email: '', phone: '', dateOfBirth: '' });
+  const [guardian, setGuardian] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((c) => ({ ...c, [k]: e.target.value }));
+
+  async function add() {
+    setError(null);
+    if (!f.firstName.trim() || !f.lastName.trim()) return setError('Please add their name.');
+    setBusy(true);
+    try {
+      if (kind === 'CHILD') {
+        if (!f.dateOfBirth) throw new Error('Please add their date of birth.');
+        if (!guardian) throw new Error('Please confirm you are their parent or guardian.');
+        const v = await portalFetch<HouseholdView>('/people/me/household', {
+          method: 'PUT',
+          body: JSON.stringify({
+            addressLine1: view.addressLine1,
+            postcode: view.postcode,
+            children: [{ firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth }],
+            guardianConfirmed: true,
+          }),
+        });
+        onDone(v, `${f.firstName} has been added.`);
+      } else {
+        if (!f.email.trim()) throw new Error('Please add their email.');
+        if (!isValidPhone(f.phone)) throw new Error(PHONE_ERROR);
+        const v = await portalFetch<HouseholdView>('/people/me/household/partner', {
+          method: 'POST',
+          body: JSON.stringify({ ...f, dateOfBirth: f.dateOfBirth || undefined, relationship: kind }),
+        });
+        onDone(v, v.result === 'INVITED' ? `${f.firstName} already has an account, so we've emailed them to agree to join.` : `${f.firstName} has been added and we've let them know.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error && !(err instanceof ApiError) ? err.message : errText(err, 'Not added. Please check the details.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!kind) {
+    const options = [
+      ...(!hasPartner ? [{ k: 'PARTNER' as const, icon: Heart, label: 'My partner', sub: 'Husband, wife or partner' }] : []),
+      { k: 'CHILD' as const, icon: Baby, label: 'A child', sub: 'Under 18' },
+      { k: 'OTHER' as const, icon: UserPlus, label: 'Another adult', sub: 'Grown-up child, parent, relative' },
+    ];
+    return (
+      <div className="mt-2 rounded-xl bg-white p-4">
+        <p className="font-semibold text-midnight">Who would you like to add?</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          {options.map((o) => (
+            <button key={o.k} type="button" onClick={() => setKind(o.k)} className="flex items-center gap-3 rounded-xl border border-ivory-line p-3 text-left hover:border-brass">
+              <o.icon className="h-6 w-6 shrink-0 text-forest" aria-hidden />
+              <span>
+                <span className="block font-semibold text-midnight">{o.label}</span>
+                <span className="block text-[13px] text-ink-soft">{o.sub}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={onCancel} className="mt-3 text-[14px] text-ink-soft hover:text-midnight">
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-3 rounded-xl bg-white p-4">
+      <p className="font-semibold text-midnight">{kind === 'PARTNER' ? 'Your partner' : kind === 'CHILD' ? 'A child' : 'Another adult'}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label="First name" value={f.firstName} onChange={set('firstName')} />
+        <Input label="Surname" value={f.lastName} onChange={set('lastName')} />
+        {kind !== 'CHILD' && <Input label="Email" type="email" value={f.email} onChange={set('email')} />}
+        {kind !== 'CHILD' && <Input label="Phone" type="tel" value={f.phone} onChange={set('phone')} />}
+        <Input label={kind === 'CHILD' ? 'Date of birth' : 'Date of birth (optional)'} type="date" max={today()} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
+      </div>
+      {kind === 'CHILD' ? (
+        <label className="flex items-start gap-2 text-[15px] text-ink">
+          <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="mt-1 h-4 w-4 rounded border-ink/30" />
+          I am their parent or legal guardian.
+        </label>
+      ) : (
+        <p className="text-[14px] text-ink-soft">We&apos;ll email them to let them know. If they already have an account, they join once they agree.</p>
+      )}
+      {error && <p className="text-[15px] text-red-700">{error}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" intent="primary" onClick={add} disabled={busy}>
+          {busy ? 'Adding…' : 'Add'}
+        </Button>
+        <Button size="sm" intent="ghost" onClick={() => setKind(null)}>
+          Back
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AddressForm({ view, size, onSaved }: { view: HouseholdView; size: number | null; onSaved: (v: HouseholdView) => void }) {
+  const { portalFetch } = usePortalApi();
+  const toast = useToast();
+  const [marital, setMarital] = useState(view.maritalStatus ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const first = !(view.addressLine1 && view.postcode && view.household);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    if (first && !size) return setError('Please tell us how many people live in your household first.');
+    const f = new FormData(e.currentTarget);
+    setSaving(true);
+    try {
+      const v = await portalFetch<HouseholdView>('/people/me/household', {
+        method: 'PUT',
+        body: JSON.stringify({
+          addressLine1: f.get('addressLine1'),
+          postcode: f.get('postcode'),
+          dateOfBirth: (f.get('dateOfBirth') as string) || undefined,
+          maritalStatus: marital || undefined,
+          weddingAnniversary: marital === 'MARRIED' ? (f.get('weddingAnniversary') as string) || '' : undefined,
+          householdSize: size ?? undefined,
+        }),
+      });
+      onSaved(v);
+    } catch (err) {
+      toast('Your household was not saved.', 'error');
+      setError(errText(err, 'Please check the details.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <p className="text-[15px] font-semibold text-midnight">{first ? 'Your home address' : 'Address and personal details'}</p>
+      <PostcodeLookup required defaultLine1={view.addressLine1 ?? ''} defaultPostcode={view.postcode ?? ''} />
+      {!view.hasDateOfBirth && (
+        <div className="sm:max-w-[240px]">
+          <Input name="dateOfBirth" label="Your date of birth" type="date" max={today()} />
+        </div>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Marital status" options={MARITAL} value={marital} onChange={(e) => setMarital(e.target.value)} />
+        {marital === 'MARRIED' && <Input name="weddingAnniversary" label="Wedding anniversary" type="date" max={today()} defaultValue={isoDate(view.weddingAnniversary)} />}
+      </div>
+      {error && <p className="text-[15px] text-red-700">{error}</p>}
+      <Button type="submit" intent={first ? 'primary' : 'secondary'} disabled={saving} className="self-start">
+        {saving ? 'Saving…' : first ? 'Save and start adding my household' : 'Save details'}
+      </Button>
+    </form>
   );
 }

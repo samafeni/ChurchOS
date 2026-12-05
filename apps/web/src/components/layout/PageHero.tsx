@@ -17,7 +17,7 @@ export function PageHero({ eyebrow, title, lede, image, children }: PageHeroProp
     <section className="relative isolate overflow-hidden bg-midnight text-ivory">
       {image && (
         <>
-          <Image src={image.src} alt={image.alt} fill priority sizes="100vw" className="-z-20 object-cover" style={{ objectPosition: image.position ?? 'center' }} />
+          <Image src={image.src} alt={image.alt} fill priority quality={75} sizes="100vw" className="-z-20 object-cover" style={{ objectPosition: image.position ?? 'center' }} />
           <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(9,19,46,.94)_0%,rgba(9,19,46,.8)_45%,rgba(9,19,46,.35)_100%)]" />
         </>
       )}

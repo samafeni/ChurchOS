@@ -1,3 +1,4 @@
+import { joinedChurchData, parseJoinedMonth } from '../people/joined';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -173,7 +174,7 @@ export class AuthService {
   // "Create an account". Always answers the same way so nobody can tell
   // whether an email is registered. Ownership of the email is proved by the
   // set-password link it receives; no password is accepted here.
-  async register(dto: { firstName: string; lastName: string; email: string; phone?: string }): Promise<void> {
+  async register(dto: { firstName: string; lastName: string; email: string; phone?: string; joinedChurchOn?: string }): Promise<void> {
     const email = dto.email.trim().toLowerCase();
     let person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
     if (!person) {
@@ -192,6 +193,11 @@ export class AuthService {
       });
     } else if (!person.phone && dto.phone) {
       person = await this.prisma.person.update({ where: { id: person.id }, data: { phone: dto.phone } });
+    }
+    // An existing member saying when they joined: not treated as new.
+    const joined = parseJoinedMonth(dto.joinedChurchOn);
+    if (joined && !person.joinedChurchAt) {
+      person = await this.prisma.person.update({ where: { id: person.id }, data: joinedChurchData(joined, person) });
     }
     const token = await this.signPasswordToken(person);
     await this.notifications.sendAccountSetupEmail(person, token, !!person.passwordHash);

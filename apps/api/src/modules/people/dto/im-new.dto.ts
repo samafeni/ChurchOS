@@ -1,6 +1,6 @@
 import { IsPhone } from '../../../common/validation/phone';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Gender } from '@prisma/client';
 
 export enum VisitContext {
@@ -25,6 +25,26 @@ export class RegisterChildDto {
   @IsOptional()
   @IsEnum(Gender)
   gender?: Gender;
+}
+
+// Another adult in the household (partner, grown-up child, relative).
+export class RegisterAdultDto {
+  @IsString()
+  @MaxLength(60)
+  firstName!: string;
+
+  @IsString()
+  @MaxLength(60)
+  lastName!: string;
+
+  @IsEmail()
+  email!: string;
+
+  @IsPhone()
+  phone!: string;
+
+  @IsIn(['PARTNER', 'OTHER'])
+  relationship!: 'PARTNER' | 'OTHER';
 }
 
 export class ImNewDto {
@@ -79,6 +99,20 @@ export class ImNewDto {
   @ValidateNested({ each: true })
   @Type(() => RegisterChildDto)
   children?: RegisterChildDto[];
+
+  // "How many people live in your household, including you?"
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  householdSize?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => RegisterAdultDto)
+  adults?: RegisterAdultDto[];
 
   // Required by the service whenever children are added.
   @IsOptional()

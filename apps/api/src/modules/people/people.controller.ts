@@ -11,7 +11,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { SetRolesDto, SetVulnerableDto } from './dto/set-roles.dto';
-import { AddPartnerDto, JoinHouseholdDto, SaveMyHouseholdDto } from './dto/my-household.dto';
+import { AddPartnerDto, HouseholdSizeDto, JoinHouseholdDto, SaveMyHouseholdDto, UpdateChildDto } from './dto/my-household.dto';
 
 @ApiTags('People')
 @Controller('people')
@@ -58,6 +58,21 @@ export class PeopleController {
   @Put('me/household')
   async saveMyHousehold(@Body() dto: SaveMyHouseholdDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.saveMyHousehold(person.sub, dto);
+  }
+
+  @Put('me/household/size')
+  async setHouseholdSize(@Body() dto: HouseholdSizeDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.setHouseholdSize(person.sub, dto.size);
+  }
+
+  @Patch('me/household/children/:childId')
+  async updateChild(@Param('childId') childId: string, @Body() dto: UpdateChildDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.updateChild(person.sub, childId, dto);
+  }
+
+  @Delete('me/household/children/:childId')
+  async removeChild(@Param('childId') childId: string, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.removeChild(person.sub, childId);
   }
 
   @Post('me/household/partner')

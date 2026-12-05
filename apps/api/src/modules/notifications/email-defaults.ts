@@ -213,3 +213,19 @@ If you don't want this, simply ignore this email and nothing will change.
 
 RCCG Carlisle Prayer Chapel`,
 };
+
+export const HOUSEHOLD_PENDING_EMAIL: DefaultEmail = {
+  key: 'family.welcome.pending',
+  subject: 'Welcome to RCCG Carlisle Prayer Chapel',
+  body: `Hi {{firstName}},
+
+Thank you for registering with RCCG Carlisle Prayer Chapel. We're so glad you're here.
+
+You told us {{householdSize}} people live in your household. Once everyone is added, we'll send your family welcome gift code to collect on Sunday. To add the rest, set up your account and open My Profile:
+{{loginLink}}
+
+We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE: Solemn Service 10am, Celebration Service 11am.
+
+See you soon,
+Pastor Samuel & Pastor Christabel Afeni`,
+};

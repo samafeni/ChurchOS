@@ -21,10 +21,22 @@ interface ChildRow {
   dateOfBirth: string;
 }
 
+interface AdultRow {
+  key: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  relationship: 'PARTNER' | 'OTHER';
+}
+
 interface RegistrationResult {
   firstName: string;
   status: 'REGISTERED' | 'UPDATED' | 'ALREADY_REGISTERED';
-  giftCode?: string;
+  giftCode?: string | null;
+  householdRemaining?: number;
+  adultsAdded?: string[];
+  adultsInvited?: string[];
   giftAlreadyCollected?: boolean;
   childrenAdded?: string[];
   childrenAlreadyRegistered?: string[];
@@ -38,7 +50,20 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [surname, setSurname] = useState('');
   const [children, setChildren] = useState<ChildRow[]>([]);
+  const [adults, setAdults] = useState<AdultRow[]>([]);
   const [nextKey, setNextKey] = useState(1);
+  const [size, setSize] = useState<number | null>(null);
+  const others = (size ?? 1) - 1;
+  const entered = adults.filter((a) => a.firstName.trim()).length + children.filter((c) => c.firstName.trim()).length;
+
+  function addAdult(relationship: 'PARTNER' | 'OTHER') {
+    setAdults((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, email: '', phone: '', relationship }]);
+    setNextKey((k) => k + 1);
+  }
+  function updateAdult(key: number, field: keyof Omit<AdultRow, 'key'>, value: string) {
+    setAdults((rows) => rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
+  }
+  const removeAdult = (key: number) => setAdults((rows) => rows.filter((r) => r.key !== key));
 
   function addChild() {
     setChildren((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, dateOfBirth: '' }]);
@@ -56,8 +81,17 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
     setError(null);
 
     const formData = new FormData(event.currentTarget);
+    if (!size) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return setError('Please tell us how many people live in your household.');
+    }
     if (!isValidPhone(formData.get('phone'))) {
       return setError(PHONE_ERROR);
+    }
+    const grown = adults.filter((a) => a.firstName.trim());
+    for (const a of grown) {
+      if (!a.email.trim()) return setError(`Please add ${a.firstName}'s email.`);
+      if (!isValidPhone(a.phone)) return setError(`Please check ${a.firstName}'s phone number.`);
     }
     const kids = children.filter((c) => c.firstName.trim());
     for (const c of kids) {
@@ -83,6 +117,14 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
         dateOfBirth,
       })),
       guardianConfirmed: kids.length ? true : undefined,
+      householdSize: size,
+      adults: grown.map(({ firstName, lastName, email, phone, relationship }) => ({
+        firstName: firstName.trim(),
+        lastName: (lastName || surname).trim(),
+        email: email.trim(),
+        phone,
+        relationship,
+      })),
     };
 
     if (isInChurch) {
@@ -111,6 +153,38 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
     <Card>
       <CardBody>
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <fieldset className="flex flex-col gap-3 rounded-2xl border border-brass/40 bg-brass/5 p-4 md:p-5">
+            <legend className="px-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">Your household</legend>
+            <p className="-mt-1 text-[17px] text-midnight">How many people live in your household, including you?</p>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setSize(k)}
+                  aria-pressed={size === k}
+                  className={`h-12 w-12 rounded-xl border text-[18px] font-semibold ${size === k ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-midnight hover:border-brass'}`}
+                >
+                  {k}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setSize((n) => Math.max(9, (n ?? 8) + 1))}
+                className="h-12 rounded-xl border border-ivory-line bg-white px-3 text-[16px] font-semibold text-midnight hover:border-brass"
+              >
+                {size && size > 8 ? `${size} · more` : '9+'}
+              </button>
+            </div>
+            {size !== null && (
+              <p className="text-[15px] text-[#3E4456]">
+                {size === 1
+                  ? 'Just you. Lovely!'
+                  : `You and ${others} other${others > 1 ? 's' : ''}. Add them below (${Math.min(entered, others)} of ${others} added). Your family welcome gift is ready once everyone is added.`}
+              </p>
+            )}
+          </fieldset>
+
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">About you</legend>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -167,6 +241,40 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
             </div>
           )}
 
+          {others > 0 && (
+            <fieldset className="flex flex-col gap-4 rounded-2xl border border-ivory-line bg-ivory/60 p-4 md:p-5">
+              <legend className="px-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">Adults who live with you</legend>
+              <p className="-mt-1 text-[16px] text-[#3E4456]">Your partner, and anyone else 18 or over. We&apos;ll email them to let them know.</p>
+              {adults.map((a, i) => (
+                <div key={a.key} className="rounded-xl border border-ivory-line bg-white p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="font-display text-[17px] font-semibold uppercase tracking-[0.04em] text-forest">{a.relationship === 'PARTNER' ? 'Partner' : `Adult ${i + 1}`}</span>
+                    <button type="button" onClick={() => removeAdult(a.key)} className="flex items-center gap-1.5 text-[15px] font-medium text-red-700 hover:underline">
+                      <Trash2 className="h-4 w-4" aria-hidden /> Remove
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input label="First name" value={a.firstName} onChange={(e) => updateAdult(a.key, 'firstName', e.target.value)} required />
+                    <Input label="Surname" value={a.lastName} onChange={(e) => updateAdult(a.key, 'lastName', e.target.value)} required />
+                    <Input label="Email" type="email" value={a.email} onChange={(e) => updateAdult(a.key, 'email', e.target.value)} required />
+                    <Input label="Phone" type="tel" value={a.phone} onChange={(e) => updateAdult(a.key, 'phone', e.target.value)} required />
+                  </div>
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                {!adults.some((a) => a.relationship === 'PARTNER') && (
+                  <button type="button" onClick={() => addAdult('PARTNER')} className="flex items-center gap-2 rounded-[10px] border border-forest/40 bg-white px-5 py-3 text-[16px] font-semibold text-forest hover:border-forest">
+                    <Plus className="h-4 w-4" aria-hidden /> Add my partner
+                  </button>
+                )}
+                <button type="button" onClick={() => addAdult('OTHER')} className="flex items-center gap-2 rounded-[10px] border border-forest/40 bg-white px-5 py-3 text-[16px] font-semibold text-forest hover:border-forest">
+                  <Plus className="h-4 w-4" aria-hidden /> Add another adult
+                </button>
+              </div>
+            </fieldset>
+          )}
+
+          {others > 0 && (
           <fieldset className="flex flex-col gap-4 rounded-2xl border border-ivory-line bg-ivory/60 p-4 md:p-5">
             <legend className="px-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">Your children</legend>
             <p className="-mt-1 text-[16px] text-[#3E4456]">Coming with children under 18? Add them here and we&apos;ll get them ready for Sunday School.</p>
@@ -202,6 +310,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
               </label>
             )}
           </fieldset>
+          )}
 
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[16px] text-red-800">
@@ -238,7 +347,8 @@ function ThankYou({ result }: { result: RegistrationResult }) {
     );
   }
 
-  const added = result.childrenAdded ?? [];
+  const added = [...(result.adultsAdded ?? []), ...(result.childrenAdded ?? [])];
+  const invited = result.adultsInvited ?? [];
   const existing = result.childrenAlreadyRegistered ?? [];
 
   return (
@@ -259,10 +369,26 @@ function ThankYou({ result }: { result: RegistrationResult }) {
             <p className="mt-2 text-[16px] text-[#3E4456]">Show this code to the Church protocol team on Sunday to collect your welcome gift. We&apos;ve emailed it to you too.</p>
           </div>
         )}
+        {!result.giftCode && (result.householdRemaining ?? 0) > 0 && (
+          <div className="w-full max-w-sm rounded-2xl border border-brass/50 bg-ivory px-6 py-5">
+            <p className="text-[16px] text-midnight">
+              <strong>{result.householdRemaining} more</strong> {result.householdRemaining === 1 ? 'person' : 'people'} in your household still to add. Your family welcome gift code is ready once
+              everyone is in.
+            </p>
+            <Link href="/create-account" className="mt-3 inline-block border-b border-brass pb-0.5 text-[16px] font-semibold text-midnight">
+              Create your account to add them
+            </Link>
+          </div>
+        )}
         {result.giftCode && result.giftAlreadyCollected && (
           <p className="max-w-sm text-[16px] text-[#3E4456]">Your household&apos;s welcome gift has already been collected.</p>
         )}
 
+        {invited.length > 0 && (
+          <p className="max-w-sm text-[16px] text-midnight">
+            {invited.join(', ')} already {invited.length > 1 ? 'have accounts' : 'has an account'}, so we&apos;ve emailed them to agree to join your household.
+          </p>
+        )}
         {(added.length > 0 || existing.length > 0) && (
           <div className="w-full max-w-sm text-left text-[16px]">
             {added.length > 0 && (

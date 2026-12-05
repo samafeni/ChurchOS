@@ -5,6 +5,7 @@ import { Container, Card, CardBody, Input, Button, Spinner } from '@/components/
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
+import { JoinedMonth } from '@/components/forms/JoinedMonth';
 import { useToast } from '@/components/ui/Toast';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
@@ -17,6 +18,7 @@ interface FullProfile {
   alternativePhone: string | null;
   address: string | null;
   occupation: string | null;
+  joinedChurchAt: string | null;
   memberNumber: string | null;
   inChurchDirectory: boolean;
 }
@@ -71,6 +73,7 @@ export default function ProfilePage() {
           alternativePhone: formData.get('alternativePhone') || undefined,
           address: formData.get('address') || undefined,
           occupation: formData.get('occupation') || undefined,
+          joinedChurchOn: formData.get('joinedChurchOn') || undefined,
           inChurchDirectory: formData.get('inChurchDirectory') === 'on',
         }),
       });
@@ -122,6 +125,7 @@ export default function ProfilePage() {
               <Input name="alternativePhone" label="Alternative phone" defaultValue={profile.alternativePhone ?? ''} />
               <Input name="address" label="Address" defaultValue={profile.address ?? ''} />
               <Input name="occupation" label="Occupation" defaultValue={profile.occupation ?? ''} />
+              <JoinedMonth label="Attending RCCG Carlisle Prayer Chapel since" defaultValue={profile.joinedChurchAt?.slice(0, 7) ?? null} />
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="inChurchDirectory" defaultChecked={profile.inChurchDirectory} className="h-4 w-4 rounded border-ink/30" />
                 List my name and photo in the church directory

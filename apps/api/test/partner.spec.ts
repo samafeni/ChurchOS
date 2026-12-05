@@ -16,7 +16,8 @@ function setup(existing: any) {
     auditLog: { create: jest.fn(async () => ({})) },
   };
   const notifications: any = { sendPartnerAdded: jest.fn(), sendPartnerInvite: jest.fn() };
-  const svc = new PeopleService(prisma, {} as any, notifications, {} as any);
+  const familyRegistration: any = { issueGiftIfComplete: jest.fn(async () => ({ giftCode: null, newlyIssued: false, remaining: 1 })) };
+  const svc = new PeopleService(prisma, {} as any, notifications, familyRegistration);
   jest.spyOn(svc, 'getMyHousehold').mockResolvedValue({} as any);
   return { svc, prisma, notifications };
 }
@@ -42,5 +43,38 @@ describe('add your partner', () => {
   it('refuses your own email', async () => {
     const { svc } = setup(null);
     await expect(svc.addPartner('me', { ...dto, email: 'ADA@example.com' })).rejects.toThrow("That's your own email");
+  });
+});
+
+describe('household size and the welcome gift', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { FamilyRegistrationService } = require('../src/modules/families/family-registration.service');
+  const make = (expectedSize: number | null, members: number, children: number, invited: number, giftCode: string | null = null) => {
+    const prisma: any = {
+      family: {
+        findUniqueOrThrow: jest.fn(async ({ select }: any) =>
+          select?._count ? { expectedSize, _count: { members, children } } : { giftCode, giftCollectedAt: null },
+        ),
+        update: jest.fn(async () => ({})),
+      },
+      householdInvite: { count: jest.fn(async () => invited) },
+    };
+    return new FamilyRegistrationService(prisma);
+  };
+
+  it('holds the gift until everyone is added', async () => {
+    const r = await make(4, 1, 1, 0).issueGiftIfComplete('f');
+    expect(r).toMatchObject({ giftCode: null, remaining: 2, newlyIssued: false });
+  });
+
+  it('issues it once the household is complete (an invited partner counts)', async () => {
+    const r = await make(3, 1, 1, 1).issueGiftIfComplete('f');
+    expect(r.newlyIssued).toBe(true);
+    expect(r.giftCode).toMatch(/^CPC-/);
+  });
+
+  it('never takes back a code already issued', async () => {
+    const r = await make(5, 1, 0, 0, 'CPC-AAA-BBB').issueGiftIfComplete('f');
+    expect(r).toMatchObject({ giftCode: 'CPC-AAA-BBB', remaining: 4 });
   });
 });

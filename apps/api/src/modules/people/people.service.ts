@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import { PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
+import { Gender, PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -11,15 +11,20 @@ import { STAFF_ROLES, isChurchEmail, staffDomain } from '../../common/auth/staff
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { AddPartnerDto, SaveMyHouseholdDto } from './dto/my-household.dto';
+import { joinedChurchData, parseJoinedMonth } from './joined';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
 
 export interface PublicRegistrationResult {
   firstName: string;
   status: 'REGISTERED' | 'UPDATED' | 'ALREADY_REGISTERED';
-  giftCode?: string;
+  giftCode?: string | null;
   giftAlreadyCollected?: boolean;
+  // People still to add before the welcome gift code is issued.
+  householdRemaining?: number;
   childrenAdded?: string[];
   childrenAlreadyRegistered?: string[];
+  adultsAdded?: string[];
+  adultsInvited?: string[];
 }
 
 @Injectable()
@@ -68,15 +73,22 @@ export class PeopleService {
       if (!verified) {
         return { firstName: dto.firstName, status: 'ALREADY_REGISTERED' };
       }
-      const { added, existing: already } = await this.familyRegistration.addChildren(existing.family!.id, children);
-      const gift = await this.familyRegistration.ensureGiftCode(existing.family!.id);
+      const familyId = existing.family!.id;
+      if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
+      const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
+      const adults = await this.addAdults(existing, familyId, dto.adults ?? []);
+      const gift = await this.familyRegistration.issueGiftIfComplete(familyId);
+      if (gift.newlyIssued && gift.giftCode) void this.notifications.sendFamilyWelcome(existing, gift.giftCode, false);
       return {
         firstName: existing.firstName,
         status: 'UPDATED',
         giftCode: gift.giftCode,
         giftAlreadyCollected: gift.collected,
+        householdRemaining: gift.remaining,
         childrenAdded: added,
         childrenAlreadyRegistered: already,
+        adultsAdded: adults.added,
+        adultsInvited: adults.invited,
       };
     }
 
@@ -116,19 +128,26 @@ export class PeopleService {
     });
 
     const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1, postcode });
+    if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
+    await this.prisma.person.update({ where: { id: visitor.id }, data: { familyRole: 'HEAD' } }).catch(() => undefined);
     const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
-    const gift = await this.familyRegistration.ensureGiftCode(familyId);
+    const adults = await this.addAdults(visitor, familyId, dto.adults ?? []);
+    const gift = await this.familyRegistration.issueGiftIfComplete(familyId);
 
     // Fire-and-forget: a slow or failed email never blocks the form.
-    void this.notifications.sendFamilyWelcome(visitor, gift.giftCode, gift.collected);
+    if (gift.giftCode) void this.notifications.sendFamilyWelcome(visitor, gift.giftCode, gift.collected);
+    else void this.notifications.sendHouseholdPending(visitor, dto.householdSize ?? 1);
 
     return {
       firstName: visitor.firstName,
       status: 'REGISTERED',
       giftCode: gift.giftCode,
       giftAlreadyCollected: gift.collected,
+      householdRemaining: gift.remaining,
       childrenAdded: added,
       childrenAlreadyRegistered: already,
+      adultsAdded: adults.added,
+      adultsInvited: adults.invited,
     };
   }
 
@@ -323,24 +342,28 @@ export class PeopleService {
       include: {
         family: {
           include: {
-            members: { select: { id: true, firstName: true, lastName: true, familyRole: true }, orderBy: { createdAt: 'asc' } },
-            children: { select: { firstName: true, lastName: true, dateOfBirth: true }, orderBy: { dateOfBirth: 'asc' } },
+            members: {
+              select: { id: true, firstName: true, lastName: true, familyRole: true, email: true, phone: true, dateOfBirth: true, photoUrl: true, passwordHash: true },
+              orderBy: { createdAt: 'asc' },
+            },
+            children: { select: { id: true, firstName: true, lastName: true, dateOfBirth: true, gender: true }, orderBy: { dateOfBirth: 'asc' } },
           },
         },
       },
     });
     const family = person.family;
-    const invite = family
-      ? await this.prisma.householdInvite.findFirst({
-          where: { familyId: family.id, fromId: person.id, acceptedAt: null, expiresAt: { gt: new Date() } },
+    const invites = family
+      ? await this.prisma.householdInvite.findMany({
+          where: { familyId: family.id, acceptedAt: null, expiresAt: { gt: new Date() } },
           orderBy: { createdAt: 'desc' },
           include: { to: { select: { firstName: true, lastName: true } } },
         })
-      : null;
+      : [];
+    const progress = family ? await this.familyRegistration.progress(family.id) : null;
     return {
       addressLine1: person.addressLine1,
       postcode: person.postcode,
-      pendingPartnerInvite: invite ? `${invite.to.firstName} ${invite.to.lastName}` : null,
+      pendingPartnerInvite: invites[0] ? `${invites[0].to.firstName} ${invites[0].to.lastName}` : null,
       hasDateOfBirth: !!person.dateOfBirth,
       dateOfBirth: person.dateOfBirth,
       maritalStatus: person.maritalStatus,
@@ -350,16 +373,140 @@ export class PeopleService {
             householdName: family.householdName,
             giftCode: family.giftCode,
             giftCollected: !!family.giftCollectedAt,
+            expectedSize: progress!.expected,
+            addedCount: progress!.added,
+            complete: progress!.complete,
             members: family.members.map((m) => ({
+              id: m.id,
               firstName: m.firstName,
               lastName: m.lastName,
               role: m.familyRole,
               isYou: m.id === person.id,
+              email: m.email,
+              phone: m.phone,
+              dateOfBirth: m.id === person.id ? m.dateOfBirth : null,
+              photoUrl: m.photoUrl,
+              hasAccount: !!m.passwordHash,
             })),
+            invited: invites.map((i) => ({ firstName: i.to.firstName, lastName: i.to.lastName })),
             children: family.children,
           }
         : null,
     };
+  }
+
+  // "How many people live in your household, including you?"
+  async setHouseholdSize(personId: string, size: number) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } });
+    if (!person.familyId) throw new BadRequestException('Please save your address first.');
+    await this.prisma.family.update({ where: { id: person.familyId }, data: { expectedSize: size } });
+    await this.afterHouseholdChange(personId, person.familyId);
+    return this.getMyHousehold(personId);
+  }
+
+  async updateChild(personId: string, childId: string, dto: { firstName?: string; lastName?: string; dateOfBirth?: string; gender?: Gender }) {
+    await this.ownChild(personId, childId);
+    let dateOfBirth: Date | undefined;
+    if (dto.dateOfBirth) {
+      dateOfBirth = new Date(dto.dateOfBirth);
+      const age = (Date.now() - dateOfBirth.getTime()) / (365.25 * 86_400_000);
+      if (Number.isNaN(age) || age < 0) throw new BadRequestException('Please check the date of birth.');
+      if (age >= 18) throw new BadRequestException('Over 18s are added as adults, with their own email.');
+    }
+    await this.prisma.familyChild.update({
+      where: { id: childId },
+      data: { firstName: dto.firstName?.trim() || undefined, lastName: dto.lastName?.trim() || undefined, dateOfBirth, gender: dto.gender },
+    });
+    return this.getMyHousehold(personId);
+  }
+
+  async removeChild(personId: string, childId: string) {
+    await this.ownChild(personId, childId);
+    await this.prisma.familyChild.delete({ where: { id: childId } });
+    return this.getMyHousehold(personId);
+  }
+
+  private async ownChild(personId: string, childId: string) {
+    const [person, child] = await Promise.all([
+      this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } }),
+      this.prisma.familyChild.findUnique({ where: { id: childId }, select: { familyId: true } }),
+    ]);
+    if (!child || !person.familyId || child.familyId !== person.familyId) throw new BadRequestException('That child is not in your household.');
+  }
+
+  // After the household changes: issue the gift code if everyone is now
+  // added, and email it to the person who completed it.
+  private async afterHouseholdChange(personId: string, familyId: string) {
+    const gift = await this.familyRegistration.issueGiftIfComplete(familyId);
+    if (gift.newlyIssued && gift.giftCode) {
+      const me = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
+      void this.notifications.sendFamilyWelcome(me, gift.giftCode, false);
+    }
+  }
+
+  // Adults added on the I'm New form: someone new is added straight away
+  // and told by email; someone who already has an account is invited and
+  // only joins if they agree.
+  private async addAdults(
+    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; address: string | null },
+    familyId: string,
+    adults: { firstName: string; lastName: string; email: string; phone: string; relationship: 'PARTNER' | 'OTHER' }[],
+  ) {
+    const added: string[] = [];
+    const invited: string[] = [];
+    for (const a of adults) {
+      const r = await this.addAdultToFamily(me, familyId, a);
+      if (r === 'ADDED') added.push(a.firstName.trim());
+      if (r === 'INVITED') invited.push(a.firstName.trim());
+    }
+    return { added, invited };
+  }
+
+  private async addAdultToFamily(
+    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; address: string | null },
+    familyId: string,
+    a: { firstName: string; lastName: string; email: string; phone: string; dateOfBirth?: string; relationship?: 'PARTNER' | 'OTHER' },
+  ): Promise<'ADDED' | 'INVITED' | 'ALREADY'> {
+    const email = a.email.trim().toLowerCase();
+    if (email === me.email?.toLowerCase()) throw new BadRequestException("That's your own email address. Please use theirs.");
+    const role = a.relationship === 'OTHER' ? 'DEPENDENT' : 'SPOUSE';
+    const inviterName = `${me.firstName} ${me.lastName}`;
+
+    const existing = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+    if (existing?.familyId === familyId) {
+      if (existing.familyRole !== role) await this.prisma.person.update({ where: { id: existing.id }, data: { familyRole: role } });
+      return 'ALREADY';
+    }
+    if (existing) {
+      const token = randomBytes(24).toString('base64url');
+      await this.prisma.householdInvite.create({
+        data: { token, familyId, fromId: me.id, toId: existing.id, expiresAt: new Date(Date.now() + 14 * 86_400_000) },
+      });
+      await this.notifications.sendPartnerInvite(existing, inviterName, token);
+      return 'INVITED';
+    }
+    const adult = await this.prisma.person.create({
+      data: {
+        parishId: me.parishId,
+        firstName: a.firstName.trim(),
+        lastName: a.lastName.trim(),
+        email,
+        phone: a.phone,
+        dateOfBirth: a.dateOfBirth ? new Date(a.dateOfBirth) : undefined,
+        addressLine1: me.addressLine1,
+        postcode: me.postcode,
+        address: me.address,
+        familyId,
+        familyRole: role,
+        referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
+        intakeNotes: { source: 'added-by-household', addedBy: me.id, relationship: a.relationship ?? 'PARTNER' },
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { parishId: me.parishId, actorPersonId: me.id, action: 'family.adult-added', entityType: 'Family', entityId: familyId, afterJson: { personId: adult.id, role } },
+    });
+    await this.notifications.sendPartnerAdded(adult, inviterName);
+    return 'ADDED';
   }
 
   async saveMyHousehold(personId: string, dto: SaveMyHouseholdDto) {
@@ -412,8 +559,9 @@ export class PeopleService {
       );
     }
 
+    if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
     const { added, existing } = await this.familyRegistration.addChildren(familyId, children);
-    await this.familyRegistration.ensureGiftCode(familyId);
+    await this.afterHouseholdChange(personId, familyId);
     return { childrenAdded: added, childrenAlreadyRegistered: existing, ...(await this.getMyHousehold(personId)) };
   }
 
@@ -422,51 +570,11 @@ export class PeopleService {
   // gets an invitation and only joins once they agree.
   async addPartner(personId: string, dto: AddPartnerDto) {
     const me = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
-    if (!me.familyId) throw new BadRequestException('Please save your address first, then add your partner.');
-    const email = dto.email.trim().toLowerCase();
-    if (email === me.email?.toLowerCase()) throw new BadRequestException("That's your own email address. Please use your partner's.");
-
-    const familyId = me.familyId;
-    const inviterName = `${me.firstName} ${me.lastName}`;
+    if (!me.familyId) throw new BadRequestException('Please save your address first, then add your household.');
     if (!me.familyRole) await this.prisma.person.update({ where: { id: me.id }, data: { familyRole: 'HEAD' } });
-
-    const existing = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
-    if (existing?.familyId === familyId) {
-      if (existing.familyRole !== 'SPOUSE') await this.prisma.person.update({ where: { id: existing.id }, data: { familyRole: 'SPOUSE' } });
-      return { result: 'ALREADY' as const, ...(await this.getMyHousehold(personId)) };
-    }
-
-    if (existing) {
-      const token = randomBytes(24).toString('base64url');
-      await this.prisma.householdInvite.create({
-        data: { token, familyId, fromId: me.id, toId: existing.id, expiresAt: new Date(Date.now() + 14 * 86_400_000) },
-      });
-      await this.notifications.sendPartnerInvite(existing, inviterName, token);
-      return { result: 'INVITED' as const, ...(await this.getMyHousehold(personId)) };
-    }
-
-    const partner = await this.prisma.person.create({
-      data: {
-        parishId: me.parishId,
-        firstName: dto.firstName.trim(),
-        lastName: dto.lastName.trim(),
-        email,
-        phone: dto.phone,
-        dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
-        addressLine1: me.addressLine1,
-        postcode: me.postcode,
-        address: me.address,
-        familyId,
-        familyRole: 'SPOUSE',
-        referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
-        intakeNotes: { source: 'added-by-partner', addedBy: me.id },
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: { parishId: me.parishId, actorPersonId: me.id, action: 'family.partner-added', entityType: 'Family', entityId: familyId, afterJson: { partnerId: partner.id } },
-    });
-    await this.notifications.sendPartnerAdded(partner, inviterName);
-    return { result: 'ADDED' as const, ...(await this.getMyHousehold(personId)) };
+    const result = await this.addAdultToFamily(me, me.familyId, dto);
+    await this.afterHouseholdChange(personId, me.familyId);
+    return { result, ...(await this.getMyHousehold(personId)) };
   }
 
   // The partner clicked the link in their invitation email.
@@ -502,9 +610,12 @@ export class PeopleService {
     const before = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
     const dob = dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined;
     if (dob && (Number.isNaN(dob.getTime()) || dob > new Date())) throw new BadRequestException('Please check your date of birth.');
+    const joined = dto.joinedChurchOn ? parseJoinedMonth(dto.joinedChurchOn) : null;
+    if (dto.joinedChurchOn && !joined) throw new BadRequestException('Please check the month you joined.');
     const person = await this.prisma.person.update({
       where: { id: personId },
       data: {
+        ...(joined ? joinedChurchData(joined, before) : {}),
         firstName: dto.firstName?.trim() || undefined,
         lastName: dto.lastName?.trim() || undefined,
         dateOfBirth: dob,

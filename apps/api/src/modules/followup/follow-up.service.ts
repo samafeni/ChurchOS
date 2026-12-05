@@ -49,6 +49,7 @@ interface Candidate {
   email: string;
   phone: string | null;
   createdAt: Date;
+  joinedChurchAt: Date | null;
   isBaptised: boolean;
   lifecycleStage: LifecycleStage;
   notificationPreferences: Prisma.JsonValue;
@@ -112,6 +113,7 @@ export class FollowUpService {
         email: true,
         phone: true,
         createdAt: true,
+        joinedChurchAt: true,
         isBaptised: true,
         lifecycleStage: true,
         notificationPreferences: true,
@@ -166,7 +168,8 @@ export class FollowUpService {
 
     // Weekly care: the Saturdays in someone's first 12 weeks.
     const londonDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(now);
-    const age = days(now.getTime() - p.createdAt.getTime());
+    // "New" is counted from when they started attending, if they told us.
+    const age = days(now.getTime() - (p.joinedChurchAt ?? p.createdAt).getTime());
     if (londonDay === 'Sat' && age >= 2 && age < WEEKLY_CARE_WEEKS * 7 + 2 && STAGE_RANK[p.lifecycleStage] <= STAGE_RANK.FOUNDATION_CLASS) {
       const week = Math.min(WEEKLY_CARE_WEEKS, Math.floor((age - 2) / 7) + 1);
       const key = `welcome.week.${week}`;
@@ -180,7 +183,7 @@ export class FollowUpService {
   nextStep(p: Candidate): { step: GrowthStep; from: Date } | null {
     const completed = (t: GrowthStep) => p.enrollments.find((e) => e.course.certificateType === t && e.completedAt)?.completedAt ?? null;
     const rank = STAGE_RANK[p.lifecycleStage];
-    let from = p.createdAt;
+    let from = p.joinedChurchAt ?? p.createdAt;
     for (const step of GROWTH_PATH) {
       let doneAt: Date | null = completed(step);
       if (!doneAt && step === 'FOUNDATION_CLASS' && rank >= STAGE_RANK.WORKERS_IN_TRAINING) doneAt = from;

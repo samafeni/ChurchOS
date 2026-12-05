@@ -9,10 +9,12 @@ import { AccessRoles } from '@/components/admin/AccessRoles';
 import { VulnerableFlag } from '@/components/admin/VulnerableFlag';
 import { FollowUpHistory } from '@/components/admin/FollowUpHistory';
 import { formatDate } from '@/lib/format';
+import { joinedLabel } from '@/components/forms/JoinedMonth';
 
 interface AdminPerson {
   id: string;
   memberNumber: string | null;
+  joinedChurchAt: string | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -153,6 +155,7 @@ export default function AdminPersonDetailPage() {
           {person.firstName} {person.lastName}
         </h1>
         {person.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {person.memberNumber}</p>}
+        {person.joinedChurchAt && <p className="mt-1 text-sm text-ink-soft">Attending since {joinedLabel(person.joinedChurchAt)}</p>}
       </div>
 
       <Card>

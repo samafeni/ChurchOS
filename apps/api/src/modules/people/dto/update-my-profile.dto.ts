@@ -1,5 +1,5 @@
 import { IsPhone } from '../../../common/validation/phone';
-import { IsBoolean, IsDateString, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 // Members edit their own details freely (church decision, 03/12/2026);
 // name and date-of-birth changes are logged. Email changes go through
@@ -48,4 +48,9 @@ export class UpdateMyProfileDto {
   @IsOptional()
   @IsObject()
   emergencyContact?: { name: string; phone: string; relationship: string };
+
+  // Month and year they started attending, as "2023-06".
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}$/)
+  joinedChurchOn?: string;
 }

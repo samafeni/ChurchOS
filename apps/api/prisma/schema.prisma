@@ -420,6 +420,9 @@ model Person {
   referralMilestones    ReferralMilestone[]
   assignedTasks         InternalTask[]      @relation("TaskAssignee")
   createdTasks          InternalTask[]      @relation("TaskCreator")
+  // When they started attending (month and year they told us). Existing
+  // members who join the website aren't treated as newcomers.
+  joinedChurchAt        DateTime?
   vulnerableFlag        VulnerableFlag?     @relation("VulnerablePerson")
   householdInvitesSent  HouseholdInvite[]   @relation("InviteFrom")
   householdInvitesGot   HouseholdInvite[]   @relation("InviteTo")
@@ -496,6 +499,9 @@ model Family {
   // registers and marked collected by the protocol team.
   giftCode          String?   @unique
   giftCollectedAt   DateTime?
+  // "How many people live in your household, including you?" The welcome
+  // gift code is issued once everyone has been added.
+  expectedSize      Int?
   giftCollectedById String?
 
   @@index([matchKey])
