@@ -110,6 +110,8 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
       phone: formData.get('phone') || undefined,
       addressLine1: formData.get('addressLine1') || undefined,
       postcode: formData.get('postcode') || undefined,
+      townCity: formData.get('townCity') || undefined,
+      country: formData.get('country') || undefined,
       referralCode: referralCode || undefined,
       children: kids.map(({ firstName, lastName, dateOfBirth }) => ({
         firstName: firstName.trim(),

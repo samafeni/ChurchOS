@@ -90,8 +90,19 @@ export class ImNewDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(10)
+  @MaxLength(12)
   postcode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  townCity?: string;
+
+  // ISO country code for addresses outside the UK (e.g. "NG"); empty for the UK.
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  country?: string;
 
   @IsOptional()
   @IsArray()

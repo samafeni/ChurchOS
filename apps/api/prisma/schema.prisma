@@ -423,6 +423,10 @@ model Person {
   // When they started attending (month and year they told us). Existing
   // members who join the website aren't treated as newcomers.
   joinedChurchAt        DateTime?
+  // Address outside the UK: town and country (ISO code, e.g. "NG"). Empty
+  // country means the UK.
+  townCity              String?
+  country               String?
   vulnerableFlag        VulnerableFlag?     @relation("VulnerablePerson")
   householdInvitesSent  HouseholdInvite[]   @relation("InviteFrom")
   householdInvitesGot   HouseholdInvite[]   @relation("InviteTo")

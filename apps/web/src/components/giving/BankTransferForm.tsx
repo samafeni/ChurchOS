@@ -168,7 +168,7 @@ export function BankTransferForm() {
                 <Input name="title" label="Title (optional)" maxLength={4} placeholder="Mrs" />
                 <Input name="houseNameNumber" label="House name or number" required maxLength={60} />
               </div>
-              <PostcodeLookup line1Name="homeAddress" line1Label="Home address (first line)" required onFound={(a) => {
+              <PostcodeLookup line1Name="homeAddress" line1Label="Home address (first line)" required allowInternational={false} onFound={(a) => {
                 const house = document.querySelector<HTMLInputElement>('input[name="houseNameNumber"]');
                 const num = a.line1.match(/^(\d+[A-Z]?)\s/)?.[1];
                 if (house && !house.value) house.value = num ?? a.line1;

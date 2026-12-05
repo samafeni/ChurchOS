@@ -47,6 +47,7 @@ export default function ProfilePage() {
     }
   }
 
+  const reload = () => portalFetch<FullProfile>('/people/me').then(setProfile);
   useEffect(() => {
     portalFetch<FullProfile>('/people/me').then(setProfile);
   }, [portalFetch]);
@@ -71,7 +72,6 @@ export default function ProfilePage() {
           dateOfBirth: formData.get('dateOfBirth') || undefined,
           phone: formData.get('phone') || undefined,
           alternativePhone: formData.get('alternativePhone') || undefined,
-          address: formData.get('address') || undefined,
           occupation: formData.get('occupation') || undefined,
           joinedChurchOn: formData.get('joinedChurchOn') || undefined,
           inChurchDirectory: formData.get('inChurchDirectory') === 'on',
@@ -123,7 +123,13 @@ export default function ProfilePage() {
               </div>
               <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} defaultValue={profile.phone ?? ''} />
               <Input name="alternativePhone" label="Alternative phone" defaultValue={profile.alternativePhone ?? ''} />
-              <Input name="address" label="Address" defaultValue={profile.address ?? ''} />
+              <div className="flex flex-col gap-1">
+                <span className="text-[15px] font-medium text-midnight">Home address</span>
+                <p className="text-[16px] text-ink">{profile.address || 'Not added yet'}</p>
+                <a href="#household" className="w-fit text-[14px] font-medium text-forest hover:underline">
+                  {profile.address ? 'Change it in My household below' : 'Add it in My household below'}
+                </a>
+              </div>
               <Input name="occupation" label="Occupation" defaultValue={profile.occupation ?? ''} />
               <JoinedMonth label="Attending RCCG Carlisle Prayer Chapel since" defaultValue={profile.joinedChurchAt?.slice(0, 7) ?? null} />
               <label className="flex items-center gap-2 text-sm text-ink">
@@ -154,7 +160,9 @@ export default function ProfilePage() {
           </Card>
         )}
 
-        <MyHousehold surname={profile.lastName} />
+        <div id="household" className="scroll-mt-24">
+          <MyHousehold surname={profile.lastName} onSaved={reload} />
+        </div>
       </div>
     </Container>
   );

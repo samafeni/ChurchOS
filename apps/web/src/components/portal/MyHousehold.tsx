@@ -44,6 +44,8 @@ interface Household {
 interface HouseholdView {
   addressLine1: string | null;
   postcode: string | null;
+  townCity: string | null;
+  country: string | null;
   hasDateOfBirth: boolean;
   dateOfBirth: string | null;
   maritalStatus: string | null;
@@ -70,7 +72,7 @@ const errText = (err: unknown, fallback: string) => (err instanceof ApiError && 
 // My household: first "how many people live with you?", then a picture of
 // everyone added so far with a space for each person still to add. When
 // everyone is in, the family welcome gift code appears.
-export function MyHousehold({ surname }: { surname: string }) {
+export function MyHousehold({ surname, onSaved }: { surname: string; onSaved?: () => void }) {
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const [view, setView] = useState<HouseholdView | null>(null);
@@ -96,7 +98,7 @@ export function MyHousehold({ surname }: { surname: string }) {
   }
 
   const h = view.household;
-  const hasAddress = !!(view.addressLine1 && view.postcode && h);
+  const hasAddress = !!(view.addressLine1 && (view.postcode || view.country) && h);
   const expected = h?.expectedSize ?? null;
   const remaining = expected ? Math.max(0, expected - (h?.addedCount ?? 0)) : 0;
   const askSize = hasAddress && (expected === null || editingSize);
@@ -176,7 +178,14 @@ export function MyHousehold({ surname }: { surname: string }) {
         )}
 
         {/* 3. Address and personal details */}
-        <AddressForm view={view} size={size} onSaved={(v) => updated(v, 'Your household has been saved.')} />
+        <AddressForm
+          view={view}
+          size={size}
+          onSaved={(v) => {
+            updated(v, 'Your household has been saved.');
+            onSaved?.();
+          }}
+        />
       </CardBody>
     </Card>
   );
@@ -372,7 +381,9 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
           method: 'PUT',
           body: JSON.stringify({
             addressLine1: view.addressLine1,
-            postcode: view.postcode,
+            postcode: view.postcode || undefined,
+            townCity: view.townCity || undefined,
+            country: view.country || undefined,
             children: [{ firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth }],
             guardianConfirmed: true,
           }),
@@ -458,7 +469,7 @@ function AddressForm({ view, size, onSaved }: { view: HouseholdView; size: numbe
   const [marital, setMarital] = useState(view.maritalStatus ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const first = !(view.addressLine1 && view.postcode && view.household);
+  const first = !(view.addressLine1 && (view.postcode || view.country) && view.household);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -471,7 +482,9 @@ function AddressForm({ view, size, onSaved }: { view: HouseholdView; size: numbe
         method: 'PUT',
         body: JSON.stringify({
           addressLine1: f.get('addressLine1'),
-          postcode: f.get('postcode'),
+          postcode: (f.get('postcode') as string) || undefined,
+          townCity: (f.get('townCity') as string) || undefined,
+          country: (f.get('country') as string) || undefined,
           dateOfBirth: (f.get('dateOfBirth') as string) || undefined,
           maritalStatus: marital || undefined,
           weddingAnniversary: marital === 'MARRIED' ? (f.get('weddingAnniversary') as string) || '' : undefined,
@@ -489,8 +502,8 @@ function AddressForm({ view, size, onSaved }: { view: HouseholdView; size: numbe
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-[15px] font-semibold text-midnight">{first ? 'Your home address' : 'Address and personal details'}</p>
-      <PostcodeLookup required defaultLine1={view.addressLine1 ?? ''} defaultPostcode={view.postcode ?? ''} />
+      <p className="text-[15px] font-semibold text-midnight">{first ? 'Your home address' : 'Home address and personal details'}</p>
+      <PostcodeLookup required defaultLine1={view.addressLine1 ?? ''} defaultPostcode={view.postcode ?? ''} defaultCountry={view.country} defaultTown={view.townCity} />
       {!view.hasDateOfBirth && (
         <div className="sm:max-w-[240px]">
           <Input name="dateOfBirth" label="Your date of birth" type="date" max={today()} />

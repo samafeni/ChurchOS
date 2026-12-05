@@ -10,9 +10,22 @@ export class SaveMyHouseholdDto {
   @MaxLength(120)
   addressLine1!: string;
 
+  // Required for UK addresses (checked in the service).
+  @IsOptional()
   @IsString()
-  @MaxLength(10)
-  postcode!: string;
+  @MaxLength(12)
+  postcode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  townCity?: string;
+
+  // ISO country code for addresses outside the UK (e.g. "NG"); empty for the UK.
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  country?: string;
 
   // Only accepted when no date of birth is on record yet; changes after
   // that still go through the church office.

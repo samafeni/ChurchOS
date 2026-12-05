@@ -12,6 +12,7 @@ import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { AddPartnerDto, SaveMyHouseholdDto } from './dto/my-household.dto';
 import { joinedChurchData, parseJoinedMonth } from './joined';
+import { tidyAddress } from './address';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
 
 export interface PublicRegistrationResult {
@@ -68,7 +69,7 @@ export class PeopleService {
       // Returning person. Only act on their household when the address they
       // gave matches it — an email address alone is not proof of identity.
       const key =
-        dto.addressLine1 && dto.postcode ? householdMatchKey(existing.lastName, dto.postcode, dto.addressLine1) : null;
+        dto.addressLine1 ? householdMatchKey(existing.lastName, tidyAddress(dto, false).matchPostcode, dto.addressLine1) : null;
       const verified = !!key && existing.family?.matchKey === key;
       if (!verified) {
         return { firstName: dto.firstName, status: 'ALREADY_REGISTERED' };
@@ -101,8 +102,7 @@ export class PeopleService {
       referredByPersonId = referrer?.id;
     }
 
-    const addressLine1 = dto.addressLine1?.trim() || undefined;
-    const postcode = dto.postcode?.trim().toUpperCase() || undefined;
+    const addr = tidyAddress(dto, false);
 
     const visitor = await this.prisma.person.create({
       data: {
@@ -112,9 +112,11 @@ export class PeopleService {
         email: dto.email,
         phone: dto.phone,
         gender: dto.gender,
-        addressLine1,
-        postcode,
-        address: addressLine1 && postcode ? `${addressLine1}, ${postcode}` : undefined,
+        addressLine1: addr.addressLine1 ?? undefined,
+        postcode: addr.postcode ?? undefined,
+        townCity: addr.townCity,
+        country: addr.country,
+        address: addr.address ?? undefined,
         status: PersonStatus.VISITOR,
         lifecycleStage: LifecycleStage.VISITOR,
         referralCode,
@@ -127,7 +129,7 @@ export class PeopleService {
       },
     });
 
-    const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1, postcode });
+    const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1: addr.addressLine1 ?? undefined, postcode: addr.matchPostcode || undefined });
     if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
     await this.prisma.person.update({ where: { id: visitor.id }, data: { familyRole: 'HEAD' } }).catch(() => undefined);
     const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
@@ -363,6 +365,8 @@ export class PeopleService {
     return {
       addressLine1: person.addressLine1,
       postcode: person.postcode,
+      townCity: person.townCity,
+      country: person.country,
       pendingPartnerInvite: invites[0] ? `${invites[0].to.firstName} ${invites[0].to.lastName}` : null,
       hasDateOfBirth: !!person.dateOfBirth,
       dateOfBirth: person.dateOfBirth,
@@ -448,7 +452,7 @@ export class PeopleService {
   // and told by email; someone who already has an account is invited and
   // only joins if they agree.
   private async addAdults(
-    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; address: string | null },
+    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; townCity: string | null; country: string | null; address: string | null },
     familyId: string,
     adults: { firstName: string; lastName: string; email: string; phone: string; relationship: 'PARTNER' | 'OTHER' }[],
   ) {
@@ -463,7 +467,7 @@ export class PeopleService {
   }
 
   private async addAdultToFamily(
-    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; address: string | null },
+    me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; townCity: string | null; country: string | null; address: string | null },
     familyId: string,
     a: { firstName: string; lastName: string; email: string; phone: string; dateOfBirth?: string; relationship?: 'PARTNER' | 'OTHER' },
   ): Promise<'ADDED' | 'INVITED' | 'ALREADY'> {
@@ -495,6 +499,8 @@ export class PeopleService {
         dateOfBirth: a.dateOfBirth ? new Date(a.dateOfBirth) : undefined,
         addressLine1: me.addressLine1,
         postcode: me.postcode,
+        townCity: me.townCity,
+        country: me.country,
         address: me.address,
         familyId,
         familyRole: role,
@@ -519,16 +525,20 @@ export class PeopleService {
       include: { family: { include: { _count: { select: { members: true, children: true } } } } },
     });
 
-    const addressLine1 = dto.addressLine1.trim();
-    const postcode = dto.postcode.trim().toUpperCase();
-    const key = householdMatchKey(person.lastName, postcode, addressLine1);
+    const addr = tidyAddress(dto, true);
+    const addressLine1 = addr.addressLine1!;
+    const postcode = addr.postcode ?? '';
+    const key = householdMatchKey(person.lastName, addr.matchPostcode, addressLine1);
 
     await this.prisma.person.update({
       where: { id: personId },
       data: {
         addressLine1,
-        postcode,
-        address: person.address || `${addressLine1}, ${postcode}`,
+        postcode: addr.postcode,
+        townCity: addr.townCity,
+        country: addr.country,
+        // One address: the household address is the person's address.
+        address: addr.address,
         ...(dto.dateOfBirth ? { dateOfBirth: new Date(dto.dateOfBirth) } : {}),
         ...(dto.maritalStatus ? { maritalStatus: dto.maritalStatus } : {}),
         ...(dto.weddingAnniversary !== undefined ? { weddingAnniversary: dto.weddingAnniversary ? new Date(dto.weddingAnniversary) : null } : {}),
@@ -555,7 +565,7 @@ export class PeopleService {
     if (!familyId) {
       familyId = await this.familyRegistration.placeInHousehold(
         { id: person.id, parishId: person.parishId, lastName: person.lastName, familyId: null },
-        { addressLine1, postcode },
+        { addressLine1, postcode: addr.matchPostcode },
       );
     }
 
