@@ -183,7 +183,7 @@ Each one is off until its key is added, and the site works without it (texts are
 
 ```bash
 bash infrastructure/azure/connect-service.sh twilio    # text messages (Twilio account SID, auth token, sender)
-bash infrastructure/azure/connect-service.sh address   # postcode search (getAddress.io API key)
+bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes API key)
 bash infrastructure/azure/connect-service.sh xero      # Xero (client id and secret from developer.xero.com)
 ```
 

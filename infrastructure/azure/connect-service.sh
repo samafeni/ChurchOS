@@ -5,7 +5,7 @@
 #
 # Run in Azure Cloud Shell (Bash), from the repo root:
 #   bash infrastructure/azure/connect-service.sh twilio    # text messages
-#   bash infrastructure/azure/connect-service.sh address   # postcode search (getAddress.io)
+#   bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes)
 #   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
 #
 # If infrastructure/azure/deploy.sh is ever run again, run this again after
@@ -38,10 +38,10 @@ case "$SERVICE" in
       "TWILIO_ACCOUNT_SID=$SID" "TWILIO_PHONE_NUMBER=$FROM" "TWILIO_AUTH_TOKEN=secretref:twilio-auth-token"
     ;;
   address)
-    echo "Postcode search (getAddress.io). Find the API key in your getAddress dashboard."
+    echo "Postcode search (Ideal Postcodes). Find the API key (starts ak_) in your Ideal Postcodes dashboard."
     read -rsp "API key (hidden as you type): " KEY; echo
-    store getaddress-api-key "$KEY"
-    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "GETADDRESS_API_KEY=secretref:getaddress-api-key"
+    store ideal-postcodes-api-key "$KEY"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "IDEAL_POSTCODES_API_KEY=secretref:ideal-postcodes-api-key"
     ;;
   xero)
     echo "Xero. Find these on your app's Configuration page at developer.xero.com."

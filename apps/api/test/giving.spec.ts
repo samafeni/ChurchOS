@@ -53,8 +53,8 @@ describe('Xero import', () => {
 });
 
 describe('postcode search', () => {
-  it('turns getAddress results into a pick-list', () => {
-    const list = formatFound({ addresses: [{ line_1: '12 Victoria Road', line_2: 'Botcherby', town_or_city: 'Carlisle' }] }, 'CA1 2UE');
-    expect(list[0]).toEqual({ line1: '12 Victoria Road', line2: 'Botcherby', town: 'Carlisle', postcode: 'CA1 2UE', label: '12 Victoria Road, Botcherby, Carlisle' });
+  it('turns Ideal Postcodes results into a pick-list', () => {
+    const list = formatFound([{ line_1: '12 Victoria Road', line_2: 'Botcherby', post_town: 'CARLISLE' }], 'CA1 2UE');
+    expect(list[0]).toEqual({ line1: '12 Victoria Road', line2: 'Botcherby', town: 'CARLISLE', postcode: 'CA1 2UE', label: '12 Victoria Road, Botcherby, CARLISLE' });
   });
 });
