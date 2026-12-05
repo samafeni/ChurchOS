@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 import { CertificateDesign, CertificateType } from '@prisma/client';
 
 export class CreateCourseDto {
@@ -69,4 +69,11 @@ export class CreateLessonDto {
   @IsOptional()
   @IsString()
   reflectionQuestion?: string;
+}
+
+export class InviteToCourseDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  personIds!: string[];
 }

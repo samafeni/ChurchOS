@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { CertificatesService } from '../certificates/certificates.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 import { CreateCourseDto, UpdateCourseDto, CreateLessonDto } from './dto/admin-training.dto';
 
 @Injectable()
@@ -10,7 +12,45 @@ export class TrainingService {
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
     private readonly certificates: CertificatesService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  // Invitation-only courses: an admin picks who may take the course. Each
+  // person is enrolled (so it appears in their portal) and told by email
+  // and in the portal. People already on the course are skipped.
+  async invite(courseId: string, personIds: string[], actorPersonId: string) {
+    const course = await this.prisma.trainingCourse.findUnique({ where: { id: courseId } });
+    if (!course) throw new NotFoundException('Course not found');
+    const already = await this.prisma.enrollment.findMany({ where: { courseId, personId: { in: personIds } }, select: { personId: true } });
+    const skip = new Set(already.map((e) => e.personId));
+    const people = await this.prisma.person.findMany({
+      where: { id: { in: personIds.filter((id) => !skip.has(id)) } },
+      select: { id: true, firstName: true, email: true, notificationPreferences: true, parishId: true },
+    });
+    if (people.length) {
+      await this.prisma.enrollment.createMany({ data: people.map((p) => ({ personId: p.id, courseId })), skipDuplicates: true });
+      await this.prisma.auditLog.create({
+        data: { parishId: course.parishId, actorPersonId, action: 'training.invited', entityType: 'TrainingCourse', entityId: courseId, afterJson: { personIds: people.map((p) => p.id) } },
+      });
+      this.notifications.deliver(people, {
+        type: NotificationType.TRAINING,
+        subject: `You're invited: ${course.name}`,
+        body: `You have been invited to take ${course.name}. It is now waiting for you in your member portal under Training:\n${this.notifications.link('/portal/training')}`,
+        templateKey: 'training.invited',
+        respectPreferences: false,
+      });
+    }
+    return { invited: people.length, alreadyOnCourse: skip.size };
+  }
+
+  async listEnrolled(courseId: string) {
+    const rows = await this.prisma.enrollment.findMany({
+      where: { courseId },
+      orderBy: { enrolledAt: 'desc' },
+      include: { person: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    });
+    return rows.map((r) => ({ ...r.person, enrolledAt: r.enrolledAt, completedAt: r.completedAt }));
+  }
 
   // "Training NEVER appears on portal until (1) signed up, (2) admin
   // assigns, (3) HOD assigns" (§7.1). In practice that means: open-enrol

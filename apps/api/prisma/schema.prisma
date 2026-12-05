@@ -411,6 +411,8 @@ model Person {
   assignedTasks         InternalTask[]      @relation("TaskAssignee")
   createdTasks          InternalTask[]      @relation("TaskCreator")
   vulnerableFlag        VulnerableFlag?     @relation("VulnerablePerson")
+  householdInvitesSent  HouseholdInvite[]   @relation("InviteFrom")
+  householdInvitesGot   HouseholdInvite[]   @relation("InviteTo")
   vulnerableFlagsSet    VulnerableFlag[]    @relation("VulnerableSetBy")
 
   @@index([parishId])
@@ -489,6 +491,7 @@ model Family {
 
   members  Person[]
   children FamilyChild[]
+  invites  HouseholdInvite[]
 }
 
 // Under-14 dependents with no login capability — a lightweight record,
@@ -1161,4 +1164,21 @@ model DailyJobRun {
   createdAt DateTime @default(now())
 
   @@unique([job, runDate])
+}
+
+// "Add your partner": when the partner already has their own account, they
+// confirm by email before joining the household (nobody is moved without
+// agreeing). The token is single-use and lasts 14 days.
+model HouseholdInvite {
+  id         String    @id @default(uuid())
+  token      String    @unique
+  familyId   String
+  family     Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  fromId     String
+  from       Person    @relation("InviteFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId       String
+  to         Person    @relation("InviteTo", fields: [toId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
 }

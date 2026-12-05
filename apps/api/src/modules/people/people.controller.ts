@@ -11,7 +11,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { SetRolesDto, SetVulnerableDto } from './dto/set-roles.dto';
-import { SaveMyHouseholdDto } from './dto/my-household.dto';
+import { AddPartnerDto, JoinHouseholdDto, SaveMyHouseholdDto } from './dto/my-household.dto';
 
 @ApiTags('People')
 @Controller('people')
@@ -58,6 +58,18 @@ export class PeopleController {
   @Put('me/household')
   async saveMyHousehold(@Body() dto: SaveMyHouseholdDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.saveMyHousehold(person.sub, dto);
+  }
+
+  @Post('me/household/partner')
+  async addPartner(@Body() dto: AddPartnerDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.addPartner(person.sub, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('household/join')
+  async joinHousehold(@Body() dto: JoinHouseholdDto) {
+    return this.peopleService.joinHousehold(dto.token);
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')

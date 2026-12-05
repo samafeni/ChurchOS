@@ -182,3 +182,34 @@ If you didn't do this, please contact the church office straight away: hello@rcc
 
 RCCG Carlisle Prayer Chapel`,
 };
+
+export const PARTNER_ADDED_EMAIL: DefaultEmail = {
+  key: 'household.partner-added',
+  subject: '{{inviterName}} added you to your household at RCCG Carlisle Prayer Chapel',
+  body: `Hi {{firstName}},
+
+{{inviterName}} has added you as their partner on your household record at RCCG Carlisle Prayer Chapel, so the church can greet you both and keep in touch.
+
+To see your household, give, request prayer and join training, set up your own account here:
+{{setupLink}}
+Choose "I already attend", enter this email address, and we'll send you a link to pick a password.
+
+If this isn't right, reply to this email or contact hello@rccgcarlisle.org and we'll remove your details.
+
+RCCG Carlisle Prayer Chapel`,
+};
+
+export const PARTNER_INVITE_EMAIL: DefaultEmail = {
+  key: 'household.partner-invite',
+  subject: '{{inviterName}} would like to link your households',
+  body: `Hi {{firstName}},
+
+{{inviterName}} would like to add you as their partner in one household at RCCG Carlisle Prayer Chapel. This keeps your family details together, and the church can greet you both.
+
+To agree, use this link (it works for 14 days):
+{{joinLink}}
+
+If you don't want this, simply ignore this email and nothing will change.
+
+RCCG Carlisle Prayer Chapel`,
+};

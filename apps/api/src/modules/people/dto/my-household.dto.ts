@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { IsPhone } from '../../../common/validation/phone';
 import { RegisterChildDto } from './im-new.dto';
 
 // A signed-in member completing their household from their profile.
@@ -36,4 +37,31 @@ export class SaveMyHouseholdDto {
   @IsOptional()
   @IsBoolean()
   guardianConfirmed?: boolean;
+}
+
+// "Add your partner" from the member's household card.
+export class AddPartnerDto {
+  @IsString()
+  @MaxLength(60)
+  firstName!: string;
+
+  @IsString()
+  @MaxLength(60)
+  lastName!: string;
+
+  @IsEmail()
+  email!: string;
+
+  @IsPhone()
+  phone!: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+}
+
+export class JoinHouseholdDto {
+  @IsString()
+  @MaxLength(100)
+  token!: string;
 }

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Patch } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TrainingService } from './training.service';
-import { CreateCourseDto, UpdateCourseDto, CreateLessonDto } from './dto/admin-training.dto';
+import { CreateCourseDto, UpdateCourseDto, CreateLessonDto, InviteToCourseDto } from './dto/admin-training.dto';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
@@ -46,6 +46,18 @@ export class TrainingController {
   @Post('courses/:id/lessons')
   async addLesson(@Param('id') id: string, @Body() dto: CreateLessonDto) {
     return this.trainingService.addLesson(id, dto);
+  }
+
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Post('courses/:id/invite')
+  async invite(@Param('id') id: string, @Body() dto: InviteToCourseDto, @CurrentPerson() person: JwtPayload) {
+    return this.trainingService.invite(id, dto.personIds, person.sub);
+  }
+
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Get('courses/:id/enrolled')
+  async enrolled(@Param('id') id: string) {
+    return this.trainingService.listEnrolled(id);
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'TEAM_HOD')

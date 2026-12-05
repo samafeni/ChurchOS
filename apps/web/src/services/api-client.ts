@@ -5,6 +5,9 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    // The API's own explanation (e.g. "Please save your address first"),
+    // safe to show to the person.
+    public detail?: string,
   ) {
     super(message);
   }
@@ -21,7 +24,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   });
 
   if (!res.ok) {
-    throw new ApiError(res.status, `API request failed: ${res.status} ${res.statusText}`);
+    let detail: string | undefined;
+    try {
+      const body = await res.json();
+      detail = Array.isArray(body?.message) ? body.message[0] : typeof body?.message === 'string' ? body.message : undefined;
+    } catch {
+      detail = undefined;
+    }
+    throw new ApiError(res.status, `API request failed: ${res.status} ${res.statusText}`, detail);
   }
 
   // Some endpoints (password reset, forgot password) answer with no body.

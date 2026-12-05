@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Textarea, Button, Badge, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { CourseInvites } from '@/components/admin/CourseInvites';
 
 interface Lesson {
   id: string;
@@ -158,6 +159,8 @@ export default function AdminCourseDetailPage() {
           </form>
         </CardBody>
       </Card>
+
+      <CourseInvites courseId={course.id} inviteOnly={course.requiresInvitation} />
 
       <Card>
         <CardHeader>

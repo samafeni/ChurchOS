@@ -10,6 +10,8 @@ import {
   FAMILY_WELCOME_EMAIL,
   EMAIL_CHANGE_CONFIRM_EMAIL,
   EMAIL_CHANGED_NOTICE_EMAIL,
+  PARTNER_ADDED_EMAIL,
+  PARTNER_INVITE_EMAIL,
   BIRTHDAY_GREETING_EMAIL,
   ANNIVERSARY_GREETING_EMAIL,
   PASTORS_DIGEST_EMAIL,
@@ -66,6 +68,11 @@ export class NotificationsService {
     });
   }
 
+  // Full web address for a page on the site, for use in messages.
+  link(path: string): string {
+    return `${this.frontendUrl}${path}`;
+  }
+
   private get frontendUrl(): string {
     return (this.config.get<string>('frontendUrl') ?? '').replace(/\/$/, '');
   }
@@ -104,6 +111,14 @@ export class NotificationsService {
   async sendEmailChangeConfirmation(person: Recipient, newEmail: string, token: string): Promise<void> {
     const confirmLink = `${this.frontendUrl}/confirm-email?token=${encodeURIComponent(token)}`;
     await this.sendTemplate(EMAIL_CHANGE_CONFIRM_EMAIL, { ...person, email: newEmail }, { confirmLink });
+  }
+
+  async sendPartnerAdded(person: Recipient, inviterName: string): Promise<void> {
+    await this.sendTemplate(PARTNER_ADDED_EMAIL, person, { inviterName, setupLink: `${this.frontendUrl}/login` });
+  }
+
+  async sendPartnerInvite(person: Recipient, inviterName: string, token: string): Promise<void> {
+    await this.sendTemplate(PARTNER_INVITE_EMAIL, person, { inviterName, joinLink: `${this.frontendUrl}/join-household?token=${encodeURIComponent(token)}` });
   }
 
   async sendEmailChangedNotice(person: Recipient, newEmail: string): Promise<void> {

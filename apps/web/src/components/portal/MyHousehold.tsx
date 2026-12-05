@@ -6,6 +6,7 @@ import { Button, Card, CardBody, Input, Select, Spinner } from '@/components/ui'
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 import { useToast } from '@/components/ui/Toast';
+import { AddPartner } from '@/components/portal/AddPartner';
 
 interface Household {
   householdName: string;
@@ -18,6 +19,7 @@ interface Household {
 interface HouseholdView {
   addressLine1: string | null;
   postcode: string | null;
+  pendingPartnerInvite: string | null;
   hasDateOfBirth: boolean;
   dateOfBirth: string | null;
   maritalStatus: string | null;
@@ -43,7 +45,7 @@ const MARITAL = [
   { value: 'SEPARATED', label: 'Separated' },
 ];
 
-const ROLE_LABEL: Record<string, string> = { HEAD: 'Head of household', SPOUSE: 'Spouse', DEPENDENT: 'Dependant' };
+const ROLE_LABEL: Record<string, string> = { HEAD: 'Head of household', SPOUSE: 'Partner', DEPENDENT: 'Dependant' };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const isoDate = (d: string | null) => (d ? d.slice(0, 10) : '');
@@ -131,6 +133,7 @@ export function MyHousehold({ surname }: { surname: string }) {
   }
 
   const h = view.household;
+  const partner = h?.members.find((m) => !m.isYou && m.role === 'SPOUSE') ?? h?.members.find((m) => !m.isYou && m.role !== 'DEPENDENT');
   const complete = !!(view.addressLine1 && view.postcode);
 
   return (
@@ -201,6 +204,15 @@ export function MyHousehold({ surname }: { surname: string }) {
               <Input name="weddingAnniversary" label="Wedding anniversary" type="date" max={today()} defaultValue={isoDate(view.weddingAnniversary)} />
             )}
           </div>
+
+          {h && (
+            <AddPartner
+              surname={surname}
+              partnerName={partner ? `${partner.firstName} ${partner.lastName}` : null}
+              pendingInvite={view.pendingPartnerInvite}
+              onChanged={(v) => setView(v as HouseholdView)}
+            />
+          )}
 
           <fieldset className="flex flex-col gap-3">
             <legend className="text-[15px] font-medium text-midnight">Children under 18</legend>
