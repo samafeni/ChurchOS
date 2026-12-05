@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import { Button, Input, Select, Textarea, Card, CardBody, EmptyState } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { HandHeart } from 'lucide-react';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 const CATEGORIES = [
   { value: 'healing', label: 'Healing' },
@@ -25,6 +26,10 @@ export function PrayerRequestForm() {
     setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
+    if (!isValidPhone(formData.get('guestPhone'))) {
+      setIsSubmitting(false);
+      return setError(PHONE_ERROR);
+    }
     try {
       await apiFetch('/prayer/requests', {
         method: 'POST',
@@ -62,7 +67,7 @@ export function PrayerRequestForm() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input name="guestName" label="Name" required />
           <Input name="guestEmail" type="email" label="Email" required />
-          <Input name="guestPhone" type="tel" label="Phone (optional)" />
+          <Input name="guestPhone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
           <Select name="category" label="Category" required options={CATEGORIES} />
           <Textarea name="request" label="Your prayer request" required rows={5} />
 

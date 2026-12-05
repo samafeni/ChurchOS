@@ -1,10 +1,11 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { Gift, Home, Plus, Trash2, Users } from 'lucide-react';
+import { CheckCircle2, Gift, Home, Plus, Trash2, Users } from 'lucide-react';
 import { Button, Card, CardBody, Input, Select, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
+import { useToast } from '@/components/ui/Toast';
 
 interface Household {
   householdName: string;
@@ -58,6 +59,7 @@ export function MyHousehold({ surname }: { surname: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     portalFetch<HouseholdView>('/people/me/household').then((v) => {
@@ -101,16 +103,17 @@ export function MyHousehold({ surname }: { surname: string }) {
       setGuardian(false);
       const added = result.childrenAdded ?? [];
       const already = result.childrenAlreadyRegistered ?? [];
-      setMessage(
-        [
-          'Saved.',
-          added.length ? `Added ${added.join(', ')}.` : '',
-          already.length ? `${already.join(', ')} ${already.length > 1 ? 'were' : 'was'} already registered.` : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
+      const summary = [
+        'Your household has been saved.',
+        added.length ? `Added ${added.join(', ')}.` : '',
+        already.length ? `${already.join(', ')} ${already.length > 1 ? 'were' : 'was'} already registered.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      setMessage(summary);
+      toast(summary);
     } catch (err) {
+      toast('Your household was not saved.', 'error');
       setError(err instanceof ApiError && err.status === 400 ? 'Please check the details, including each date of birth.' : 'Something went wrong. Please try again.');
     } finally {
       setSaving(false);
@@ -230,7 +233,11 @@ export function MyHousehold({ surname }: { surname: string }) {
           </fieldset>
 
           {error && <p className="text-[15px] text-red-700">{error}</p>}
-          {message && <p className="text-[15px] text-green-700">{message}</p>}
+          {message && (
+            <p role="status" className="flex items-center gap-2 rounded-xl bg-forest/10 px-3 py-2 text-[16px] font-medium text-forest">
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {message}
+            </p>
+          )}
           <Button type="submit" intent="primary" disabled={saving}>
             {saving ? 'Saving…' : 'Save household'}
           </Button>

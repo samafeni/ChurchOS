@@ -20,3 +20,4 @@ apps/api/prisma/migrations/**/migration_lock.toml.bak
 .vscode/
 .idea/
 infrastructure/azure/.last-deploy-outputs.json
+apps/web/tsconfig.tsbuildinfo

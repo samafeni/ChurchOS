@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { Gender } from '@prisma/client';
@@ -36,9 +37,8 @@ export class ImNewDto {
   @IsEmail()
   email!: string;
 
-  @IsOptional()
-  @IsString()
-  phone?: string;
+  @IsPhone()
+  phone!: string;
 
   // Present on the online variant (rccgcarlisle.org/im-new)
   @IsOptional()

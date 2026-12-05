@@ -25,6 +25,7 @@ export interface SessionProfile {
   createdAt: string;
   trainingStreak: number;
   referralCode: string;
+  phone: string | null;
 }
 
 interface LoginResult {

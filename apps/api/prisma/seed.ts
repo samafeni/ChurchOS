@@ -169,8 +169,8 @@ async function main() {
   // A representative slice of communication templates — the full ~45-workflow
   // set from Phase 13 gets seeded when that phase's copy is finalized, not here.
   const templates = [
-    { key: 'visitor.welcome.email', channel: 'EMAIL', subject: "You're welcome at RCCG Carlisle", body: 'Hi {{firstName}}, ...' },
-    { key: 'visitor.welcome.sms', channel: 'SMS', subject: null, body: 'Welcome to RCCG Carlisle! Join our WhatsApp: {{whatsappLink}}' },
+    { key: 'visitor.welcome.email', channel: 'EMAIL', subject: "You're welcome at RCCG Carlisle Prayer Chapel", body: 'Hi {{firstName}}, ...' },
+    { key: 'visitor.welcome.sms', channel: 'SMS', subject: null, body: 'Welcome to RCCG Carlisle Prayer Chapel! Join our WhatsApp: {{whatsappLink}}' },
     { key: 'prayer.acknowledge.email', channel: 'EMAIL', subject: 'We received your prayer request', body: 'Hi {{firstName}}, we are praying with you...' },
     { key: 'giftaid.reminder.annual', channel: 'EMAIL', subject: 'Gift Aid declaration reminder', body: 'Hi {{firstName}}, please confirm your Gift Aid status...' },
   ] as const;

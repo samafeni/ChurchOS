@@ -67,7 +67,7 @@ export function TestimonyForm() {
 
           <label className="flex items-center gap-2 text-[15px] text-ink">
             <input type="checkbox" name="isAnonymous" className="h-4 w-4 rounded border-ink/30" />
-            Share anonymously as &ldquo;A member of RCCG Carlisle&rdquo;
+            Share anonymously as &ldquo;A member of RCCG Carlisle Prayer Chapel&rdquo;
           </label>
 
           {error && <p className="text-[15px] text-red-700">{error}</p>}

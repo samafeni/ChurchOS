@@ -10,10 +10,10 @@ export interface DefaultEmail {
 
 export const PASSWORD_RESET_EMAIL: DefaultEmail = {
   key: 'auth.password-reset.email',
-  subject: 'Reset your RCCG Carlisle password',
+  subject: 'Reset your RCCG Carlisle Prayer Chapel password',
   body: `Hi {{firstName}},
 
-We received a request to reset the password for your RCCG Carlisle account.
+We received a request to reset the password for your RCCG Carlisle Prayer Chapel account.
 
 Use this link to choose a new password. It works once and expires in 30 minutes:
 {{resetLink}}
@@ -25,7 +25,7 @@ RCCG Carlisle Prayer Chapel`,
 
 export const VISITOR_WELCOME_EMAIL: DefaultEmail = {
   key: 'visitor.welcome.email',
-  subject: "You're welcome at RCCG Carlisle",
+  subject: "You're welcome at RCCG Carlisle Prayer Chapel",
   body: `Hi {{firstName}},
 
 Thank you for visiting RCCG Carlisle Prayer Chapel — we're so glad you're here.
@@ -42,10 +42,10 @@ Pastor Samuel & Christabel Afeni`,
 
 export const ACCOUNT_SETUP_EMAIL: DefaultEmail = {
   key: 'auth.account-setup.email',
-  subject: 'Set up your RCCG Carlisle account',
+  subject: 'Set up your RCCG Carlisle Prayer Chapel account',
   body: `Hi {{firstName}},
 
-Welcome! To finish creating your RCCG Carlisle account, choose your password using this link. It works once and expires in 30 minutes:
+Welcome! To finish creating your RCCG Carlisle Prayer Chapel account, choose your password using this link. It works once and expires in 30 minutes:
 {{setupLink}}
 
 Once you're in, you can manage your details, give, request prayer and join training from your member portal.
@@ -57,7 +57,7 @@ RCCG Carlisle Prayer Chapel`,
 
 export const FAMILY_WELCOME_EMAIL: DefaultEmail = {
   key: 'family.welcome.email',
-  subject: 'Welcome to RCCG Carlisle, your family gift code is inside',
+  subject: 'Welcome to RCCG Carlisle Prayer Chapel, your family gift code is inside',
   body: `Hi {{firstName}},
 
 Thank you for registering with RCCG Carlisle Prayer Chapel. We're so glad you and your family are here.
@@ -158,10 +158,10 @@ RCCG Carlisle Prayer Chapel`,
 
 export const EMAIL_CHANGE_CONFIRM_EMAIL: DefaultEmail = {
   key: 'auth.email-change.confirm',
-  subject: 'Confirm your new email for RCCG Carlisle',
+  subject: 'Confirm your new email for RCCG Carlisle Prayer Chapel',
   body: `Hi {{firstName}},
 
-You asked to use this email address for your RCCG Carlisle account. Confirm it with this link (it works for 24 hours):
+You asked to use this email address for your RCCG Carlisle Prayer Chapel account. Confirm it with this link (it works for 24 hours):
 {{confirmLink}}
 
 After that, sign in with this new address.
@@ -173,10 +173,10 @@ RCCG Carlisle Prayer Chapel`,
 
 export const EMAIL_CHANGED_NOTICE_EMAIL: DefaultEmail = {
   key: 'auth.email-change.notice',
-  subject: 'Your RCCG Carlisle email address was changed',
+  subject: 'Your RCCG Carlisle Prayer Chapel email address was changed',
   body: `Hi {{firstName}},
 
-The email address for your RCCG Carlisle account was changed to {{newEmail}}. From now on, sign in with that address.
+The email address for your RCCG Carlisle Prayer Chapel account was changed to {{newEmail}}. From now on, sign in with that address.
 
 If you didn't do this, please contact the church office straight away: hello@rccgcarlisle.org
 

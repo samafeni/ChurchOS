@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Gender, PersonStatus, LifecycleStage, PastoralStatus, FamilyRole } from '@prisma/client';
 
@@ -12,7 +13,7 @@ export class CreatePersonAdminDto {
   email!: string;
 
   @IsOptional()
-  @IsString()
+  @IsPhone()
   phone?: string;
 
   @IsOptional()
@@ -46,7 +47,7 @@ export class UpdatePersonAdminDto {
   gender?: Gender;
 
   @IsOptional()
-  @IsString()
+  @IsPhone()
   phone?: string;
 
   @IsOptional()

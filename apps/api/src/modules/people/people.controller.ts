@@ -10,7 +10,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
-import { SetRolesDto } from './dto/set-roles.dto';
+import { SetRolesDto, SetVulnerableDto } from './dto/set-roles.dto';
 import { SaveMyHouseholdDto } from './dto/my-household.dto';
 
 @ApiTags('People')
@@ -104,6 +104,25 @@ export class PeopleController {
   @Put(':id/roles')
   async setRoles(@Param('id') id: string, @Body() dto: SetRolesDto, @CurrentPerson() actor: JwtPayload) {
     return this.peopleService.setRoles(id, dto.roles, actor.sub);
+  }
+
+  // Pastors-only safeguarding flag: Super Admins only.
+  @Roles('SUPER_ADMIN')
+  @Get('vulnerable')
+  async listVulnerable() {
+    return this.peopleService.listVulnerable();
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Get(':id/vulnerable')
+  async getVulnerable(@Param('id') id: string) {
+    return this.peopleService.getVulnerable(id);
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Put(':id/vulnerable')
+  async setVulnerable(@Param('id') id: string, @Body() dto: SetVulnerableDto, @CurrentPerson() actor: JwtPayload) {
+    return this.peopleService.setVulnerable(id, dto, actor.sub);
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')

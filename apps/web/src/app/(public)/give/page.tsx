@@ -36,7 +36,7 @@ export default function GivePage() {
           </>
         }
         image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
-        lede="All giving at RCCG Carlisle, including tithes, offerings and projects, goes through your own Stewardship account. Here is how to set it up."
+        lede="All giving at RCCG Carlisle Prayer Chapel, including tithes, offerings and projects, goes through your own Stewardship account. Here is how to set it up."
       />
 
       <section className="mx-auto max-w-7xl px-5 pt-14 md:px-8 md:pt-20">

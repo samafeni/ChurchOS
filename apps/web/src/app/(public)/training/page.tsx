@@ -62,7 +62,7 @@ export default function TrainingPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
           <p className="text-[17px] text-[#3E4456]">
-            New to RCCG Carlisle?{' '}
+            New to RCCG Carlisle Prayer Chapel?{' '}
             <Link href="/im-new" className="border-b border-brass pb-0.5 font-semibold text-midnight">Join us first</Link>, then sign in to start a course.
           </p>
         </div>

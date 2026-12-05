@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { NotificationType, PrayerStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
@@ -14,6 +14,10 @@ export class PrayerService {
   ) {}
 
   async create(dto: CreatePrayerRequestDto, personId?: string) {
+    // Guests must leave a phone number so the church can follow up.
+    if (!personId && !dto.guestPhone) {
+      throw new BadRequestException('Please add a phone number so we can follow up with you.');
+    }
     const prayerRequest = await this.prisma.prayerRequest.create({
       data: {
         personId,

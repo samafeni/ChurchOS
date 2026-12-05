@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, PlayCircle, HandHeart, Calendar as CalendarIcon, HandCoins, Share2 } from 'lucide-react';
+import { Flame, PlayCircle, HandHeart, Calendar as CalendarIcon, HandCoins, Share2, Phone } from 'lucide-react';
 import { Container, Card, CardBody, Badge, Button, buttonVariants, Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
@@ -75,7 +75,7 @@ export default function DashboardPage() {
   async function shareReferralLink() {
     if (!referrals) return;
     const url = `https://rccgcarlisle.org/im-new?ref=${referrals.referralCode}`;
-    const shareData = { title: 'Join me at RCCG Carlisle', url };
+    const shareData = { title: 'Join me at RCCG Carlisle Prayer Chapel', url };
     if (navigator.share) {
       await navigator.share(shareData).catch(() => {});
     } else {
@@ -96,6 +96,18 @@ export default function DashboardPage() {
           )}
         </p>
       </div>
+
+      {!profile.phone && (
+        <Link
+          href="/portal/profile"
+          className="flex items-center gap-3 rounded-2xl border border-brass/40 bg-brass/10 px-4 py-3 text-[16px] text-midnight hover:bg-brass/15"
+        >
+          <Phone className="h-5 w-5 shrink-0 text-brass" aria-hidden />
+          <span>
+            <strong>Add your phone number</strong> so the church can keep in touch with you.
+          </span>
+        </Link>
+      )}
 
       {/* Progress card — active course, or a Foundation Class prompt */}
       <Card>

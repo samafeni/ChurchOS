@@ -26,7 +26,7 @@ export default async function EventsPage() {
       <PageHero
         eyebrow="EVENTS"
         title={<>What&apos;s <Accent>coming up.</Accent></>}
-        lede="Everything happening at RCCG Carlisle, in person and online."
+        lede="Everything happening at RCCG Carlisle Prayer Chapel, in person and online."
         image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
       />
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">

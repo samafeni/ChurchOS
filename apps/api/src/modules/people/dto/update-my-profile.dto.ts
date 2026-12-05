@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { IsBoolean, IsDateString, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 // Members edit their own details freely (church decision, 03/12/2026);
@@ -21,7 +22,7 @@ export class UpdateMyProfileDto {
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsString()
+  @IsPhone()
   phone?: string;
 
   @IsOptional()

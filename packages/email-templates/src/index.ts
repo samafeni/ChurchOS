@@ -11,7 +11,7 @@ export interface EmailTemplate {
 
 export const visitorWelcomeEmail: EmailTemplate = {
   key: 'visitor.welcome.email',
-  subject: "You're welcome at RCCG Carlisle",
+  subject: "You're welcome at RCCG Carlisle Prayer Chapel",
   body: `Hi {{firstName}},
 
 Thank you for visiting RCCG Carlisle Prayer Chapel — we're so glad you're here.

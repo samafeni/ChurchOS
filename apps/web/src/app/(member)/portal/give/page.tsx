@@ -20,7 +20,7 @@ export default function MyGivingPage() {
             My Stewardship account <ArrowUpRight className="h-4 w-4" aria-hidden />
           </a>
           <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="btn-glow inline-flex items-center gap-2 bg-brass px-5 py-3 text-[16px] text-midnight">
-            Give to RCCG Carlisle <ArrowUpRight className="h-4 w-4" aria-hidden />
+            Give to RCCG Carlisle Prayer Chapel <ArrowUpRight className="h-4 w-4" aria-hidden />
           </a>
         </div>
       </div>

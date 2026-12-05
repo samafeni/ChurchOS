@@ -35,11 +35,11 @@ export class TestimoniesService {
       include: { person: { select: { firstName: true, lastName: true } } },
     });
 
-    // "Anonymous: 'A member of RCCG Carlisle' — identity never revealed"
+    // "Anonymous: 'A member of RCCG Carlisle Prayer Chapel' — identity never revealed"
     // (§6.9) — enforced here, not left to the frontend to remember.
     return testimonies.map(({ person, ...t }) => ({
       ...t,
-      displayName: t.isAnonymous || !person ? 'A member of RCCG Carlisle' : `${person.firstName} ${person.lastName}`,
+      displayName: t.isAnonymous || !person ? 'A member of RCCG Carlisle Prayer Chapel' : `${person.firstName} ${person.lastName}`,
     }));
   }
 

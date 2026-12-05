@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import { HeartHandshake } from 'lucide-react';
 import { Button, Input, Select, Textarea, Card, CardBody, EmptyState } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 // Clean Carlisle volunteer sign-up. Routed through the Feedback module
 // (type=GENERAL), the same inbox the Contact form uses, with a clear
@@ -21,6 +22,10 @@ export function VolunteerForm() {
     setIsSubmitting(true);
 
     const f = new FormData(event.currentTarget);
+    if (!isValidPhone(f.get('phone'))) {
+      setIsSubmitting(false);
+      return setError(PHONE_ERROR);
+    }
     const lines = [
       '[Clean Carlisle volunteer]',
       `Phone: ${f.get('phone') || 'not given'}`,
@@ -65,7 +70,7 @@ export function VolunteerForm() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input label="Your name" name="guestName" required autoComplete="name" />
           <Input label="Email" name="guestEmail" type="email" required autoComplete="email" />
-          <Input label="Phone (optional)" name="phone" type="tel" autoComplete="tel" />
+          <Input label="Phone" name="phone" type="tel" required autoComplete="tel" hint={PHONE_HINT} />
           <Select
             label="How many of you are coming?"
             name="groupSize"
@@ -86,7 +91,7 @@ export function VolunteerForm() {
             ]}
           />
           <Select
-            label="Are you part of RCCG Carlisle?"
+            label="Are you part of RCCG Carlisle Prayer Chapel?"
             name="member"
             options={[
               { value: 'No, I live or work locally', label: 'No, I live or work locally' },

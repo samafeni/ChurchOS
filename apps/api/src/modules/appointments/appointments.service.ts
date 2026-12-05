@@ -72,7 +72,8 @@ export class AppointmentsService {
     const parishId = await this.parishes.getActiveParishId();
     const venue = dto.mode === AppointmentMode.IN_PERSON ? (await this.parishes.getActiveSettings()).address : undefined;
     const email = dto.guestEmail.trim().toLowerCase();
-    const person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } });
+    const person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, phone: true } });
+    if (person && !person.phone) await this.prisma.person.update({ where: { id: person.id }, data: { phone: dto.guestPhone } });
 
     const appt = await this.prisma.appointment.create({
       data: {
@@ -182,13 +183,13 @@ export class AppointmentsService {
     return [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//RCCG Carlisle//Appointments//EN',
+      'PRODID:-//RCCG Carlisle Prayer Chapel//Appointments//EN',
       'BEGIN:VEVENT',
       `UID:${a.id}@rccgcarlisle.org`,
       `DTSTAMP:${fmt(new Date())}`,
       `DTSTART:${fmt(a.scheduledAt)}`,
       `DTEND:${fmt(end)}`,
-      'SUMMARY:Appointment with the pastor (RCCG Carlisle)',
+      'SUMMARY:Appointment with the pastor (RCCG Carlisle Prayer Chapel)',
       `LOCATION:${esc(location)}`,
       'END:VEVENT',
       'END:VCALENDAR',

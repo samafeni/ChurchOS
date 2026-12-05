@@ -160,6 +160,45 @@ export class PeopleService {
     return this.getRoles(personId);
   }
 
+  // Pastors-only safeguarding flag (Super Admins). Not the same as
+  // PastoralStatus.AT_RISK, which means at risk of drifting away.
+  async getVulnerable(personId: string) {
+    const flag = await this.prisma.vulnerableFlag.findUnique({
+      where: { personId },
+      include: { setBy: { select: { firstName: true, lastName: true } } },
+    });
+    return flag
+      ? { isVulnerable: true, note: flag.note, since: flag.createdAt, updatedAt: flag.updatedAt, setBy: flag.setBy ? `${flag.setBy.firstName} ${flag.setBy.lastName}` : null }
+      : { isVulnerable: false, note: null, since: null, updatedAt: null, setBy: null };
+  }
+
+  async setVulnerable(personId: string, dto: { isVulnerable: boolean; note?: string }, actorPersonId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { parishId: true } });
+    const note = dto.note?.trim() || null;
+    if (dto.isVulnerable) {
+      await this.prisma.vulnerableFlag.upsert({
+        where: { personId },
+        create: { personId, note, setById: actorPersonId },
+        update: { note, setById: actorPersonId },
+      });
+    } else {
+      await this.prisma.vulnerableFlag.deleteMany({ where: { personId } });
+    }
+    // The note itself stays out of the audit log; only that the flag changed.
+    await this.prisma.auditLog.create({
+      data: { parishId: person.parishId, actorPersonId, action: dto.isVulnerable ? 'person.vulnerable-set' : 'person.vulnerable-cleared', entityType: 'Person', entityId: personId },
+    });
+    return this.getVulnerable(personId);
+  }
+
+  async listVulnerable() {
+    const flags = await this.prisma.vulnerableFlag.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { person: { select: { id: true, firstName: true, lastName: true, phone: true, email: true } } },
+    });
+    return flags.map((f) => ({ ...f.person, note: f.note, since: f.createdAt }));
+  }
+
   // Super Admin: a staff member lost their phone. Turns two-step sign-in
   // off for them and signs them out everywhere; they set it up again at
   // their next sign-in.

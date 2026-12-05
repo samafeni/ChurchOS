@@ -5,6 +5,8 @@ import { Container, Card, CardBody, Input, Button, Spinner } from '@/components/
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
+import { useToast } from '@/components/ui/Toast';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 interface FullProfile {
   firstName: string;
@@ -26,6 +28,7 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailMsg, setEmailMsg] = useState<string | null>(null);
 
@@ -52,6 +55,10 @@ export default function ProfilePage() {
     setError(null);
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    if (!isValidPhone(formData.get('phone'))) {
+      setIsSubmitting(false);
+      return setError(PHONE_ERROR);
+    }
 
     try {
       const updated = await portalFetch<FullProfile>('/people/me', {
@@ -70,6 +77,7 @@ export default function ProfilePage() {
       setProfile(updated);
       await refreshProfile();
       setSaved(true);
+      toast('Your profile has been saved.');
     } catch {
       setError('Could not save. Please check your details and try again.');
     } finally {
@@ -110,7 +118,7 @@ export default function ProfilePage() {
                 )}
                 {emailMsg && <p className="mt-1.5 text-[14px] text-ink-soft">{emailMsg}</p>}
               </div>
-              <Input name="phone" label="Phone" defaultValue={profile.phone ?? ''} />
+              <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} defaultValue={profile.phone ?? ''} />
               <Input name="alternativePhone" label="Alternative phone" defaultValue={profile.alternativePhone ?? ''} />
               <Input name="address" label="Address" defaultValue={profile.address ?? ''} />
               <Input name="occupation" label="Occupation" defaultValue={profile.occupation ?? ''} />
@@ -118,7 +126,7 @@ export default function ProfilePage() {
                 <input type="checkbox" name="inChurchDirectory" defaultChecked={profile.inChurchDirectory} className="h-4 w-4 rounded border-ink/30" />
                 List my name and photo in the church directory
               </label>
-              {saved && <p className="text-sm text-green-700">Saved.</p>}
+              {saved && <p role="status" className="text-[15px] font-medium text-forest">Your profile has been saved.</p>}
               {error && <p className="text-sm text-red-700">{error}</p>}
               <Button type="submit" intent="primary" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving…' : 'Save Changes'}

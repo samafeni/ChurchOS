@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
@@ -13,4 +14,8 @@ export class RegisterDto {
 
   @IsEmail()
   email!: string;
+
+  // Every new account gives a phone number so the church can follow up.
+  @IsPhone()
+  phone!: string;
 }

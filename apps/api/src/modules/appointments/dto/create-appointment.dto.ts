@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested, ArrayMaxSize, IsArray } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AppointmentMode } from '@prisma/client';
@@ -16,10 +17,8 @@ export class CreateAppointmentDto {
   @IsEmail()
   guestEmail!: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(30)
-  guestPhone?: string;
+  @IsPhone()
+  guestPhone!: string;
 
   @IsOptional()
   @IsString()

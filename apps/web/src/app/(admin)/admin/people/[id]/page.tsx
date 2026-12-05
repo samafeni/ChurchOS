@@ -6,6 +6,7 @@ import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button,
 
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { AccessRoles } from '@/components/admin/AccessRoles';
+import { VulnerableFlag } from '@/components/admin/VulnerableFlag';
 import { formatDate } from '@/lib/format';
 
 interface AdminPerson {
@@ -38,7 +39,8 @@ interface AuditLogEntry {
   createdAt: string;
 }
 
-const STATUS_OPTIONS = ['VISITOR', 'FIRST_TIMER', 'MEMBER', 'WORKER', 'MINISTER', 'LEADER'].map((v) => ({ value: v, label: v }));
+const nice = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
+const STATUS_OPTIONS = ['VISITOR', 'FIRST_TIMER', 'MEMBER', 'WORKER', 'MINISTER', 'LEADER'].map((v) => ({ value: v, label: nice(v) }));
 const LIFECYCLE_OPTIONS = [
   'VISITOR',
   'FIRST_TIMER',
@@ -49,8 +51,13 @@ const LIFECYCLE_OPTIONS = [
   'MINISTERS_IN_TRAINING',
   'MINISTER',
   'LEADER',
-].map((v) => ({ value: v, label: v.replace(/_/g, ' ') }));
-const PASTORAL_OPTIONS = ['ENGAGED', 'NEW', 'NEEDS_ATTENTION', 'AT_RISK'].map((v) => ({ value: v, label: v.replace(/_/g, ' ') }));
+].map((v) => ({ value: v, label: nice(v) }));
+const PASTORAL_OPTIONS = [
+  { value: 'NEW', label: 'New' },
+  { value: 'ENGAGED', label: 'Engaged' },
+  { value: 'NEEDS_ATTENTION', label: 'Needs attention' },
+  { value: 'AT_RISK', label: 'At risk (drifting away)' },
+];
 
 export default function AdminPersonDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -184,6 +191,7 @@ export default function AdminPersonDetailPage() {
         </CardBody>
       </Card>
 
+      <VulnerableFlag personId={id} />
       <AccessRoles personId={id} />
 
       <Card>

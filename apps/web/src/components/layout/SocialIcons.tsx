@@ -43,7 +43,7 @@ export function SocialRow({ tone = 'dark', className = '' }: { tone?: 'dark' | '
             href={l.href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`RCCG Carlisle on ${BRAND[l.brand].label}`}
+            aria-label={`RCCG Carlisle Prayer Chapel on ${BRAND[l.brand].label}`}
             className={`group flex h-10 w-10 items-center justify-center rounded-full border transition duration-200 hover:[background:var(--brand)] ${base}`}
             style={{ ['--brand' as string]: BRAND[l.brand].hex }}
           >

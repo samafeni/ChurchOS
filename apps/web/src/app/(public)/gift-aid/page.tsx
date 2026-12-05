@@ -5,7 +5,7 @@ import { churchProfile } from '@/lib/church-profile';
 
 export const metadata = { title: 'Gift Aid — RCCG Carlisle Prayer Chapel' };
 
-// Gift Aid on gifts to RCCG Carlisle is claimed by Stewardship, from the
+// Gift Aid on gifts to RCCG Carlisle Prayer Chapel is claimed by Stewardship, from the
 // declaration in each giver's Stewardship account. The church can't claim
 // Gift Aid on payments it receives from Stewardship, so there is no church
 // declaration form any more.

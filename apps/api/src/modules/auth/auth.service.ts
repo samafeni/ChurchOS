@@ -173,7 +173,7 @@ export class AuthService {
   // "Create an account". Always answers the same way so nobody can tell
   // whether an email is registered. Ownership of the email is proved by the
   // set-password link it receives; no password is accepted here.
-  async register(dto: { firstName: string; lastName: string; email: string }): Promise<void> {
+  async register(dto: { firstName: string; lastName: string; email: string; phone?: string }): Promise<void> {
     const email = dto.email.trim().toLowerCase();
     let person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
     if (!person) {
@@ -185,10 +185,13 @@ export class AuthService {
           firstName: dto.firstName.trim(),
           lastName: dto.lastName.trim(),
           email,
+          phone: dto.phone,
           referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
           intakeNotes: { source: 'create-account' },
         },
       });
+    } else if (!person.phone && dto.phone) {
+      person = await this.prisma.person.update({ where: { id: person.id }, data: { phone: dto.phone } });
     }
     const token = await this.signPasswordToken(person);
     await this.notifications.sendAccountSetupEmail(person, token, !!person.passwordHash);

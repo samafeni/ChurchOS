@@ -125,7 +125,7 @@ export default function HomePage() {
           </p>
         </div>
         <figure className="relative aspect-[16/11] overflow-hidden rounded-2xl">
-          <Image src="/images/hero-lake.jpg" alt="The RCCG Carlisle church family together at a summer picnic in the Lake District" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_65%]" />
+          <Image src="/images/hero-lake.jpg" alt="The RCCG Carlisle Prayer Chapel church family together at a summer picnic in the Lake District" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_65%]" />
         </figure>
       </section>
 

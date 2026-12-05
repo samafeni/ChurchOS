@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Gift, Plus, Trash2, CheckCircle2, Info } from 'lucide-react';
 import { Button, Input, Select, Card, CardBody } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 // Smart family form. Two entry points (spec §4.2):
 // - Online (/im-new): name, contact, address, how heard, local to Carlisle?
@@ -54,6 +55,9 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
     setError(null);
 
     const formData = new FormData(event.currentTarget);
+    if (!isValidPhone(formData.get('phone'))) {
+      return setError(PHONE_ERROR);
+    }
     const kids = children.filter((c) => c.firstName.trim());
     for (const c of kids) {
       if (!c.dateOfBirth) return setError(`Please add ${c.firstName}'s date of birth.`);
@@ -113,7 +117,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
               <Input name="lastName" label="Surname" required autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
             </div>
             <Input name="email" type="email" label="Email" required autoComplete="email" />
-            <Input name="phone" type="tel" label="Phone (optional)" autoComplete="tel" />
+            <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
           </fieldset>
 
           <fieldset className="flex flex-col gap-4">

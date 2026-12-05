@@ -122,7 +122,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
         for (const r of batch) {
           const person = byId.get(r.personId);
           const ok = person?.email
-            ? await this.notifications.sendMessage(person, r.broadcast.subject || 'A message from RCCG Carlisle', r.broadcast.body, `broadcast.${r.broadcastId}`)
+            ? await this.notifications.sendMessage(person, r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel', r.broadcast.body, `broadcast.${r.broadcastId}`)
             : false;
           await this.prisma.communicationBroadcastRecipient.update({
             where: { id: r.id },

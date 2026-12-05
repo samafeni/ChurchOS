@@ -6,6 +6,7 @@ import { MailCheck } from 'lucide-react';
 import { Button, Input, Card, CardBody } from '@/components/ui';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { apiFetch } from '@/services/api-client';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 // Create an account: name + email only. We email a link to choose a
 // password, which proves the address is theirs. The reply is the same
@@ -21,11 +22,15 @@ export default function CreateAccountPage() {
     setError(null);
     setIsSubmitting(true);
     const f = new FormData(event.currentTarget);
+    if (!isValidPhone(f.get('phone'))) {
+      setIsSubmitting(false);
+      return setError(PHONE_ERROR);
+    }
     const email = String(f.get('email'));
     try {
       await apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email }),
+        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email, phone: f.get('phone') }),
       });
       setSentTo(email);
     } catch {
@@ -60,6 +65,7 @@ export default function CreateAccountPage() {
                   <Input name="lastName" label="Surname" required autoComplete="family-name" />
                 </div>
                 <Input name="email" type="email" label="Email" required autoComplete="email" />
+                <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
                 {error && <p className="text-[16px] text-red-700">{error}</p>}
                 <Button type="submit" intent="primary" size="lg" disabled={isSubmitting}>
                   {isSubmitting ? 'Sending…' : 'Email me a link'}

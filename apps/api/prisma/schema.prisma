@@ -410,10 +410,27 @@ model Person {
   referralMilestones    ReferralMilestone[]
   assignedTasks         InternalTask[]      @relation("TaskAssignee")
   createdTasks          InternalTask[]      @relation("TaskCreator")
+  vulnerableFlag        VulnerableFlag?     @relation("VulnerablePerson")
+  vulnerableFlagsSet    VulnerableFlag[]    @relation("VulnerableSetBy")
 
   @@index([parishId])
   @@index([status])
   @@index([pastoralStatus])
+}
+
+// Safeguarding: a member the pastors are looking after closely. Separate
+// from PastoralStatus.AT_RISK (at risk of drifting away). Kept in its own
+// table so it never travels with ordinary Person reads; only Super Admins
+// can see or change it.
+model VulnerableFlag {
+  id        String   @id @default(uuid())
+  personId  String   @unique
+  person    Person   @relation("VulnerablePerson", fields: [personId], references: [id], onDelete: Cascade)
+  note      String?
+  setById   String?
+  setBy     Person?  @relation("VulnerableSetBy", fields: [setById], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model PersonRole {

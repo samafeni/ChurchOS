@@ -40,7 +40,7 @@ export default function ReferralsPage() {
 
   async function share() {
     if (navigator.share) {
-      await navigator.share({ title: 'Join me at RCCG Carlisle', url: shareUrl }).catch(() => {});
+      await navigator.share({ title: 'Join me at RCCG Carlisle Prayer Chapel', url: shareUrl }).catch(() => {});
     } else {
       await navigator.clipboard.writeText(shareUrl);
     }

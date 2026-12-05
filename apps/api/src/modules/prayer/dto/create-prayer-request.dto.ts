@@ -1,3 +1,4 @@
+import { IsPhone } from '../../../common/validation/phone';
 import { IsBoolean, IsEmail, IsOptional, IsString } from 'class-validator';
 
 export class CreatePrayerRequestDto {
@@ -24,6 +25,6 @@ export class CreatePrayerRequestDto {
   guestEmail?: string;
 
   @IsOptional()
-  @IsString()
+  @IsPhone()
   guestPhone?: string;
 }

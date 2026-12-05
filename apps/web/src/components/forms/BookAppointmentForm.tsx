@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { Button, Input, Select, Card, CardBody, EmptyState, Textarea } from '@/components/ui';
 import { apiFetch, ApiError } from '@/services/api-client';
+import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 
 interface Slot {
   startsAt: string;
@@ -42,6 +43,10 @@ export function BookAppointmentForm() {
     setError(null);
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    if (!isValidPhone(formData.get('guestPhone'))) {
+      setIsSubmitting(false);
+      return setError(PHONE_ERROR);
+    }
     try {
       await apiFetch('/appointments', {
         method: 'POST',
@@ -112,7 +117,7 @@ export function BookAppointmentForm() {
           </div>
           <Input name="guestName" label="Your name" required />
           <Input name="guestEmail" type="email" label="Email" required />
-          <Input name="guestPhone" type="tel" label="Phone (optional)" />
+          <Input name="guestPhone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
           <Textarea name="reason" label="What would you like to talk about? (optional, kept private)" rows={3} maxLength={1000} />
           {error && <p className="text-[15px] text-red-700">{error}</p>}
           <Button type="submit" intent="secondary" disabled={isSubmitting || !slots}>

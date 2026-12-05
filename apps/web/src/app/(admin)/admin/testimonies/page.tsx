@@ -87,7 +87,7 @@ export default function AdminTestimoniesPage() {
                 <div>
                   <p className="font-medium text-ink">
                     {testimony.isAnonymous || !testimony.person
-                      ? 'A member of RCCG Carlisle'
+                      ? 'A member of RCCG Carlisle Prayer Chapel'
                       : `${testimony.person.firstName} ${testimony.person.lastName}`}
                   </p>
                   <p className="text-sm text-ink-soft">{testimony.type} · {formatDate(testimony.createdAt)}</p>
