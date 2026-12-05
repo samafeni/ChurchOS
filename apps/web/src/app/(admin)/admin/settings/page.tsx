@@ -23,6 +23,7 @@ interface ParishSettings {
   xeroReconciliationEnabled: boolean;
   whatsappBusinessApiEnabled: boolean;
   requireStaffTwoFactor: boolean;
+  followUpEnabled: boolean;
 }
 
 export default function AdminSettingsPage() {
@@ -70,6 +71,7 @@ export default function AdminSettingsPage() {
         xeroReconciliationEnabled: formData.get('xeroReconciliationEnabled') === 'on',
         whatsappBusinessApiEnabled: formData.get('whatsappBusinessApiEnabled') === 'on',
         requireStaffTwoFactor: formData.get('requireStaffTwoFactor') === 'on',
+        followUpEnabled: formData.get('followUpEnabled') === 'on',
       }),
     });
     setSaved(true);
@@ -115,6 +117,17 @@ export default function AdminSettingsPage() {
             </div>
 
             <Input name="whatsappCommunityLink" label="WhatsApp community link" defaultValue={settings.whatsappCommunityLink ?? ''} />
+
+            <p className="mt-2 text-sm font-medium text-ink">Follow-up</p>
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="checkbox" name="followUpEnabled" defaultChecked={settings.followUpEnabled} className="mt-0.5 h-4 w-4 rounded border-ink/20" />
+              <span>
+                Automatic follow-up is on
+                <span className="block text-ink-soft">
+                  New members get a caring message each Saturday for 12 weeks and invitations to Foundation Class, then Baptism Class, then Workers in Training. People who asked for prayer get a monthly check-in, and an invitation to share their testimony once it is answered. Sent by email, portal and text, from 9am.
+                </span>
+              </span>
+            </label>
 
             <p className="mt-2 text-sm font-medium text-ink">Security</p>
             <label className="flex items-start gap-2 text-sm text-ink">

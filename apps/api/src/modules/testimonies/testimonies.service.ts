@@ -12,6 +12,16 @@ export class TestimoniesService {
   // Goes into the moderation queue (status defaults to PENDING) — never
   // live until an admin approves/features it (§11.10).
   async create(dto: CreateTestimonyDto, personId?: string) {
+    // Only link to a prayer request the person really made (or holds the
+    // emailed link for); that link stops the "share your testimony" reminders.
+    let sourcePrayerRequestId: string | undefined;
+    if (dto.sourcePrayerRequestId && personId) {
+      const own = await this.prisma.prayerRequest.findFirst({ where: { id: dto.sourcePrayerRequestId, personId }, select: { id: true } });
+      sourcePrayerRequestId = own?.id;
+    } else if (dto.prayerToken) {
+      const byToken = await this.prisma.prayerRequest.findUnique({ where: { updateToken: dto.prayerToken }, select: { id: true } });
+      sourcePrayerRequestId = byToken?.id;
+    }
     return this.prisma.testimony.create({
       data: {
         personId,
@@ -19,7 +29,7 @@ export class TestimoniesService {
         content: dto.content,
         videoUrl: dto.videoUrl,
         isAnonymous: dto.isAnonymous ?? false,
-        sourcePrayerRequestId: dto.sourcePrayerRequestId,
+        sourcePrayerRequestId,
       },
     });
   }

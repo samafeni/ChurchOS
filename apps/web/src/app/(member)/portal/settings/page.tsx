@@ -8,12 +8,13 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 
-const NOTIFICATION_TYPES = ['TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
+const NOTIFICATION_TYPES = ['FOLLOW_UP', 'TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
 
 const TYPE_LABEL: Record<(typeof NOTIFICATION_TYPES)[number], string> = {
+  FOLLOW_UP: 'Keeping in touch from the pastors',
   TRAINING: 'Training',
-  PRAYER: 'Prayer',
+  PRAYER: 'Prayer (including check-ins on my requests)',
   GIVING: 'Giving',
   EVENT: 'Events',
   ANNOUNCEMENT: 'Announcements',
@@ -170,7 +171,7 @@ export default function SettingsPage() {
                   <th className="pb-2 text-left font-medium text-ink-soft">Type</th>
                   {CHANNELS.map((channel) => (
                     <th key={channel} className="pb-2 text-center font-medium text-ink-soft">
-                      {channel}
+                      {channel === 'SMS' ? 'Text' : channel === 'EMAIL' ? 'Email' : 'Portal'}
                     </th>
                   ))}
                 </tr>

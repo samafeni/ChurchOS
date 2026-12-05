@@ -160,6 +160,11 @@ export class PeopleService {
     return this.getRoles(personId);
   }
 
+  // What the automatic follow-up has sent this person, newest first.
+  async followUps(personId: string) {
+    return this.prisma.followUpLog.findMany({ where: { personId }, orderBy: { sentAt: 'desc' }, take: 50, select: { key: true, summary: true, sentAt: true } });
+  }
+
   // Pastors-only safeguarding flag (Super Admins). Not the same as
   // PastoralStatus.AT_RISK, which means at risk of drifting away.
   async getVulnerable(personId: string) {

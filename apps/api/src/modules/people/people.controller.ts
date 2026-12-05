@@ -125,6 +125,12 @@ export class PeopleController {
     return this.peopleService.listVulnerable();
   }
 
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Get(':id/follow-ups')
+  async followUps(@Param('id') id: string) {
+    return this.peopleService.followUps(id);
+  }
+
   @Roles('SUPER_ADMIN')
   @Get(':id/vulnerable')
   async getVulnerable(@Param('id') id: string) {

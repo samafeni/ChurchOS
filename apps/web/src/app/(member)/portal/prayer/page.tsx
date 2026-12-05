@@ -6,6 +6,7 @@ import { HandHeart } from 'lucide-react';
 import { Container, Card, CardBody, Badge, Input, Select, Textarea, Button, EmptyState, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
+import { PrayerUpdate } from '@/components/portal/PrayerUpdate';
 
 interface PrayerRequestItem {
   id: string;
@@ -13,10 +14,12 @@ interface PrayerRequestItem {
   request: string;
   status: 'RECEIVED' | 'PRAYING' | 'ANSWERED' | 'CLOSED';
   isStillStanding: boolean;
+  requesterUpdate: string | null;
   createdAt: string;
 }
 
 const STATUS_TONE = { RECEIVED: 'neutral', PRAYING: 'gold', ANSWERED: 'green', CLOSED: 'neutral' } as const;
+const STATUS_LABEL = { RECEIVED: 'Received', PRAYING: 'Praying', ANSWERED: 'Answered', CLOSED: 'Closed' } as const;
 
 const CATEGORIES = [
   { value: 'healing', label: 'Healing' },
@@ -63,6 +66,11 @@ export default function MyPrayerPage() {
     }
   }
 
+  async function sendUpdate(id: string, state: 'STILL_PRAYING' | 'NEWS' | 'ANSWERED', note?: string) {
+    await portalFetch(`/prayer/requests/${id}/update`, { method: 'POST', body: JSON.stringify({ state, note }) });
+    await reload();
+  }
+
   async function markStillStanding(id: string) {
     await portalFetch(`/prayer/requests/${id}/still-standing`, { method: 'POST' });
     await reload();
@@ -107,24 +115,30 @@ export default function MyPrayerPage() {
           <div className="flex flex-col gap-3">
             {requests.map((request) => (
               <Card key={request.id}>
-                <CardBody className="flex items-center justify-between gap-4">
+                <CardBody className="flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-ink">{request.request}</p>
                     <p className="mt-1 text-xs text-ink-faint">{new Date(request.createdAt).toLocaleDateString('en-GB')}</p>
+                    {request.requesterUpdate && <p className="mt-2 text-[15px] text-ink-soft">Your update: {request.requesterUpdate}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <Badge tone={STATUS_TONE[request.status]}>{request.status}</Badge>
+                    <Badge tone={STATUS_TONE[request.status]}>{STATUS_LABEL[request.status]}</Badge>
                     {request.status === 'ANSWERED' && !request.isStillStanding && (
                       <button onClick={() => markStillStanding(request.id)} className="text-xs font-medium text-navy hover:underline">
                         Still Standing
                       </button>
                     )}
                     {request.status === 'ANSWERED' && (
-                      <Link href="/portal/testimony" className="text-xs font-medium text-gold-700 hover:underline">
-                        Share as Testimony
+                      <Link href={`/portal/testimony?prayer=${request.id}`} className="text-sm font-semibold text-gold-700 hover:underline">
+                        Share your testimony
                       </Link>
                     )}
                   </div>
+                  </div>
+                  {(request.status === 'RECEIVED' || request.status === 'PRAYING') && (
+                    <PrayerUpdate onSend={(state, note) => sendUpdate(request.id, state, note)} />
+                  )}
                 </CardBody>
               </Card>
             ))}

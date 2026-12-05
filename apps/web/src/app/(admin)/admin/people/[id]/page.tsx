@@ -7,6 +7,7 @@ import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button,
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { AccessRoles } from '@/components/admin/AccessRoles';
 import { VulnerableFlag } from '@/components/admin/VulnerableFlag';
+import { FollowUpHistory } from '@/components/admin/FollowUpHistory';
 import { formatDate } from '@/lib/format';
 
 interface AdminPerson {
@@ -191,6 +192,7 @@ export default function AdminPersonDetailPage() {
         </CardBody>
       </Card>
 
+      <FollowUpHistory personId={id} />
       <VulnerableFlag personId={id} />
       <AccessRoles personId={id} />
 

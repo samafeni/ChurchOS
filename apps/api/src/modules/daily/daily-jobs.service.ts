@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { EventsService } from '../events/events.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { YoutubeSyncService } from '../sermons/youtube/youtube-sync.service';
+import { FollowUpService } from '../followup/follow-up.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 
@@ -39,7 +40,8 @@ const ukDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 //  - moves weekly services on to their next date;
 //  - sends birthday and wedding anniversary greetings (email and/or portal,
 //    as each member has chosen; on by default);
-//  - emails the pastors a list of today's celebrations.
+//  - emails the pastors a list of today's celebrations;
+//  - from 9am, sends the automatic follow-up (see FollowUpService).
 // Checked every 10 minutes, so a restart or a quiet night never loses a day.
 @Injectable()
 export class DailyJobsService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -53,6 +55,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly config: ConfigService,
     private readonly appointments: AppointmentsService,
     private readonly youtube: YoutubeSyncService,
+    private readonly followUp: FollowUpService,
   ) {}
 
   onApplicationBootstrap() {
@@ -81,6 +84,12 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (await this.claim('greetings', today.date)) {
         const summary = await this.sendGreetings(today);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'greetings', runDate: today.date } }, data: { summary } });
+      }
+      // From 9am, so follow-up messages don't land too early on a Saturday.
+      if (today.hour >= 9 && (await this.claim('follow-up', today.date))) {
+        const summary = await this.followUp.run(now);
+        await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'follow-up', runDate: today.date } }, data: { summary } });
+        this.logger.log(`Follow-up ${today.date}: ${summary}`);
       }
     } catch (err) {
       this.logger.error(`Daily jobs failed: ${(err as Error).message}`, (err as Error).stack);

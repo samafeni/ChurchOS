@@ -16,6 +16,10 @@ interface PrayerRequestRow {
   status: PrayerStatus;
   isStillStanding: boolean;
   sharedToPrayerTeamAt: string | null;
+  requesterUpdate: string | null;
+  requesterUpdatedAt: string | null;
+  checkInCount: number;
+  testimonyPromptCount: number;
   guestName: string | null;
   guestEmail: string | null;
   createdAt: string;
@@ -90,6 +94,18 @@ export default function AdminPrayerPage() {
                 <Badge>{request.status}</Badge>
               </div>
               <p className="text-sm text-ink">{request.request}</p>
+              {request.requesterUpdate && (
+                <p className="rounded-lg bg-ivory px-3 py-2 text-sm text-ink">
+                  <span className="font-semibold">Their update{request.requesterUpdatedAt ? ` (${formatDate(request.requesterUpdatedAt)})` : ''}:</span> {request.requesterUpdate}
+                </p>
+              )}
+              {(request.checkInCount > 0 || request.testimonyPromptCount > 0) && (
+                <p className="text-xs text-ink-soft">
+                  {request.checkInCount > 0 && `${request.checkInCount} check-in${request.checkInCount > 1 ? 's' : ''} sent`}
+                  {request.checkInCount > 0 && request.testimonyPromptCount > 0 && ' · '}
+                  {request.testimonyPromptCount > 0 && `${request.testimonyPromptCount} testimony invitation${request.testimonyPromptCount > 1 ? 's' : ''} sent`}
+                </p>
+              )}
               <div className="flex items-center gap-2 border-t border-ink/10 pt-3">
                 <select
                   defaultValue={request.status}

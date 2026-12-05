@@ -185,6 +185,7 @@ enum NotificationType {
   EVENT
   ANNOUNCEMENT
   BIRTHDAY_ANNIVERSARY
+  FOLLOW_UP
 }
 
 enum NotificationChannel {
@@ -271,6 +272,10 @@ model ParishSettings {
   // two-step sign-in before their admin access works. Off until the church
   // switches it on in Admin > Settings.
   requireStaffTwoFactor Boolean @default(false)
+
+  // Automatic follow-up of new members and prayer requests. On by default;
+  // a Super Admin can pause it in Admin > Settings.
+  followUpEnabled Boolean @default(true)
 
   updatedAt DateTime @updatedAt
 }
@@ -413,6 +418,7 @@ model Person {
   vulnerableFlag        VulnerableFlag?     @relation("VulnerablePerson")
   householdInvitesSent  HouseholdInvite[]   @relation("InviteFrom")
   householdInvitesGot   HouseholdInvite[]   @relation("InviteTo")
+  followUps             FollowUpLog[]
   vulnerableFlagsSet    VulnerableFlag[]    @relation("VulnerableSetBy")
 
   @@index([parishId])
@@ -705,6 +711,17 @@ model PrayerRequest {
   sharedToPrayerTeamAt DateTime?
   answeredAt           DateTime?
   closedAt             DateTime?
+
+  // Follow-up with the person who asked: a monthly check-in until the
+  // prayer is answered, then a few invitations to share a testimony.
+  // updateToken lets a guest (no account) answer from the email link.
+  updateToken           String?   @unique
+  lastCheckInAt         DateTime?
+  checkInCount          Int       @default(0)
+  requesterUpdate       String?
+  requesterUpdatedAt    DateTime?
+  testimonyPromptCount  Int       @default(0)
+  lastTestimonyPromptAt DateTime?
 
   createdAt DateTime @default(now())
 }
@@ -1181,4 +1198,18 @@ model HouseholdInvite {
   expiresAt  DateTime
   acceptedAt DateTime?
   createdAt  DateTime  @default(now())
+}
+
+// One row per follow-up message sent, so each step goes out once only and
+// the pastors can see what a person has been sent.
+model FollowUpLog {
+  id       String   @id @default(uuid())
+  personId String
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  key      String
+  summary  String
+  sentAt   DateTime @default(now())
+
+  @@unique([personId, key])
+  @@index([sentAt])
 }

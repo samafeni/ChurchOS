@@ -27,7 +27,7 @@ describe('daily greetings', () => {
       greetingText: jest.fn(async () => ({ title: 't', body: 'b' })),
       sendPastorsDigest: jest.fn(),
     };
-    const svc = new DailyJobsService(prisma as any, {} as any, notifications as any, { get: () => undefined } as any, {} as any, {} as any);
+    const svc = new DailyJobsService(prisma as any, {} as any, notifications as any, { get: () => undefined } as any, {} as any, {} as any, {} as any);
     const result = await svc.sendGreetings({ date: '2026-12-03', month: 12, day: 3 });
 
     expect(result).toEqual({ celebrations: 2, emails: 1, portal: 1 });
@@ -55,7 +55,7 @@ describe('broadcast messages', () => {
       communicationBroadcastRecipient: { findMany: jest.fn(async () => []) },
     };
     const notifications = { notifyPortal: jest.fn() };
-    const svc = new CommunicationsService(prisma as any, { findLeanForBroadcast: jest.fn(async () => people) } as any, {} as any, notifications as any);
+    const svc = new CommunicationsService(prisma as any, { findLeanForBroadcast: jest.fn(async () => people) } as any, {} as any, notifications as any, { isConfigured: false } as any);
 
     await expect(svc.createBroadcast({ scope: 'EVERYONE', channel: 'SMS', body: 'hi' } as any)).rejects.toThrow();
     await svc.createBroadcast({ scope: 'EVERYONE', channel: 'ALL', subject: 'S', body: 'hi' } as any);

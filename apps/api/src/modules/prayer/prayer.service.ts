@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { NotificationType, PrayerStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { CreatePrayerRequestDto } from './dto/create-prayer-request.dto';
+import { CreatePrayerRequestDto, PrayerUpdateDto } from './dto/create-prayer-request.dto';
+import { FollowUpService } from '../followup/follow-up.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -11,7 +12,60 @@ export class PrayerService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly followUp: FollowUpService,
   ) {}
+
+  // ---- The person who asked gives an update ----------------------------
+
+  async updateMine(id: string, personId: string, dto: PrayerUpdateDto) {
+    const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException('Prayer request not found');
+    if (request.personId !== personId) throw new ForbiddenException('Not your prayer request');
+    return this.applyUpdate(request.id, dto);
+  }
+
+  async findByToken(token: string) {
+    const r = await this.prisma.prayerRequest.findUnique({ where: { updateToken: token } });
+    if (!r) throw new NotFoundException('This link is not valid any more.');
+    return { category: r.category, request: r.request.length > 160 ? `${r.request.slice(0, 157)}…` : r.request, status: r.status, firstName: r.guestName?.split(' ')[0] ?? null };
+  }
+
+  async updateByToken(token: string, dto: PrayerUpdateDto) {
+    const r = await this.prisma.prayerRequest.findUnique({ where: { updateToken: token } });
+    if (!r) throw new NotFoundException('This link is not valid any more.');
+    return this.applyUpdate(r.id, dto);
+  }
+
+  private async applyUpdate(id: string, dto: PrayerUpdateDto) {
+    const request = await this.prisma.prayerRequest.findUniqueOrThrow({ where: { id }, include: { person: { select: { firstName: true, lastName: true } } } });
+    if (request.status === PrayerStatus.CLOSED) throw new BadRequestException('This prayer request has been closed.');
+    const now = new Date();
+    const answered = dto.state === 'ANSWERED';
+    const updated = await this.prisma.prayerRequest.update({
+      where: { id },
+      data: {
+        status: answered ? PrayerStatus.ANSWERED : request.status === PrayerStatus.RECEIVED ? PrayerStatus.PRAYING : request.status,
+        answeredAt: answered ? (request.answeredAt ?? now) : request.answeredAt,
+        requesterUpdate: dto.note?.trim() || request.requesterUpdate,
+        requesterUpdatedAt: now,
+        lastCheckInAt: now, // the next check-in is a month from now
+      },
+    });
+
+    // Let the pastors know (portal only, no extra emails).
+    const who = request.shareAnonymously ? 'Someone' : request.person ? `${request.person.firstName} ${request.person.lastName}` : request.guestName || 'A visitor';
+    const what = answered ? 'says God has answered their prayer' : dto.state === 'NEWS' ? 'has news about their prayer request' : 'is still praying about their request';
+    const admins = await this.notifications.superAdmins();
+    await this.notifications.notifyPortal(
+      admins.map((a) => a.id),
+      NotificationType.PRAYER,
+      `${who} ${what}`,
+      `${request.category}${dto.note?.trim() ? `: "${dto.note.trim()}"` : ''}`,
+    );
+
+    if (answered && request.status !== PrayerStatus.ANSWERED) await this.followUp.promptTestimony(id);
+    return updated;
+  }
 
   async create(dto: CreatePrayerRequestDto, personId?: string) {
     // Guests must leave a phone number so the church can follow up.
@@ -90,7 +144,7 @@ export class PrayerService {
     const request = await this.prisma.prayerRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException('Prayer request not found');
 
-    return this.prisma.prayerRequest.update({
+    const updated = await this.prisma.prayerRequest.update({
       where: { id },
       data: {
         status,
@@ -98,6 +152,11 @@ export class PrayerService {
         closedAt: status === PrayerStatus.CLOSED ? new Date() : request.closedAt,
       },
     });
+    // Marked answered by the pastors: invite the person to share a testimony.
+    if (status === PrayerStatus.ANSWERED && request.status !== PrayerStatus.ANSWERED && request.testimonyPromptCount === 0) {
+      await this.followUp.promptTestimony(id);
+    }
+    return updated;
   }
 
   // "Share with prayer team": for now this goes to the Super Admins only

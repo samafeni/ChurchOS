@@ -27,6 +27,9 @@ export default function MyTestimonyPage() {
   const [testimonies, setTestimonies] = useState<TestimonyItem[] | null>(null);
   const [type, setType] = useState<'WRITTEN' | 'VIDEO'>('WRITTEN');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Opened from "share your testimony" for an answered prayer.
+  const [prayerId, setPrayerId] = useState<string | null>(null);
+  useEffect(() => setPrayerId(new URLSearchParams(window.location.search).get('prayer')), []);
 
   async function reload() {
     const data = await portalFetch<TestimonyItem[]>('/testimonies/me');
@@ -50,8 +53,10 @@ export default function MyTestimonyPage() {
           content: type === 'WRITTEN' ? formData.get('content') : undefined,
           videoUrl: type === 'VIDEO' ? formData.get('videoUrl') : undefined,
           isAnonymous: formData.get('isAnonymous') === 'on',
+          sourcePrayerRequestId: prayerId ?? undefined,
         }),
       });
+      setPrayerId(null);
       await reload();
       event.currentTarget.reset();
     } finally {
@@ -70,6 +75,11 @@ export default function MyTestimonyPage() {
   return (
     <Container className="flex flex-col gap-8 py-8">
       <h1 className="font-display text-2xl font-semibold text-ink">Testimony</h1>
+      {prayerId && (
+        <p className="rounded-2xl bg-forest/10 px-4 py-3 text-[16px] text-forest">
+          Praise God for your answered prayer! Share what He has done below.
+        </p>
+      )}
 
       <Card>
         <CardBody>

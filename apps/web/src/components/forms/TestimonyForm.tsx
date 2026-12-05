@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Button, Input, Textarea, Select, Card, CardBody, EmptyState } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { Sparkles } from 'lucide-react';
@@ -10,6 +10,9 @@ export function TestimonyForm() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // From the "share your testimony" email for an answered prayer.
+  const [prayerToken, setPrayerToken] = useState<string | null>(null);
+  useEffect(() => setPrayerToken(new URLSearchParams(window.location.search).get('prayer')), []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,6 +28,7 @@ export function TestimonyForm() {
           content: type === 'WRITTEN' ? formData.get('content') : undefined,
           videoUrl: type === 'VIDEO' ? formData.get('videoUrl') : undefined,
           isAnonymous: formData.get('isAnonymous') === 'on',
+          prayerToken: prayerToken ?? undefined,
         }),
       });
       setSubmitted(true);

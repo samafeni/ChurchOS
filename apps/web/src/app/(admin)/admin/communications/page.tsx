@@ -5,6 +5,8 @@ import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button,
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { formatDate } from '@/lib/format';
 import type { PersonSummary } from '@churchos/shared-types';
+import { useToast } from '@/components/ui/Toast';
+import { ApiError } from '@/services/api-client';
 
 type Scope = 'EVERYONE' | 'TEAM' | 'SEGMENT' | 'INDIVIDUAL';
 
@@ -41,7 +43,8 @@ const SCOPE_OPTIONS = [
 const CHANNEL_OPTIONS = [
   { value: 'PORTAL', label: 'Portal (in-app)' },
   { value: 'EMAIL', label: 'Email' },
-  { value: 'ALL', label: 'Email + portal' },
+  { value: 'SMS', label: 'Text message (once Twilio is set up)' },
+  { value: 'ALL', label: 'Everything: email, portal and text' },
 ];
 
 const STATUS_SEGMENT_OPTIONS = [
@@ -63,6 +66,7 @@ const PASTORAL_SEGMENT_OPTIONS = [
 ];
 
 export default function AdminCommunicationsPage() {
+  const toast = useToast();
   const { portalFetch } = usePortalApi();
   const [broadcasts, setBroadcasts] = useState<BroadcastRow[] | null>(null);
   const [templates, setTemplates] = useState<Template[] | null>(null);
@@ -126,7 +130,13 @@ export default function AdminCommunicationsPage() {
     }
     if (scope === 'INDIVIDUAL') body.personIds = selectedPeople.map((p) => p.id);
 
-    await portalFetch('/communications/broadcasts', { method: 'POST', body: JSON.stringify(body) });
+    try {
+      await portalFetch('/communications/broadcasts', { method: 'POST', body: JSON.stringify(body) });
+    } catch (err) {
+      toast(err instanceof ApiError && err.detail ? err.detail : 'The message was not sent. Please try again.', 'error');
+      return;
+    }
+    toast('Message sent.');
     form.reset();
     setSelectedPeople([]);
     setSent(true);

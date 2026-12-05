@@ -11,6 +11,10 @@ export class UpdateParishSettingsDto {
   requireStaffTwoFactor?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  followUpEnabled?: boolean;
+
+  @IsOptional()
   @IsString()
   legalName?: string;
 

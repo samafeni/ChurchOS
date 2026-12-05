@@ -20,4 +20,9 @@ export class CreateTestimonyDto {
   @IsOptional()
   @IsString()
   sourcePrayerRequestId?: string;
+
+  // From a guest's email link: links the testimony to their prayer request.
+  @IsOptional()
+  @IsString()
+  prayerToken?: string;
 }

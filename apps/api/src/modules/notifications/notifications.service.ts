@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { SmsService } from '../mail/sms.service';
 import { staffDomain } from '../../common/auth/staff-roles';
 import {
   ACCOUNT_SETUP_EMAIL,
@@ -27,12 +28,28 @@ interface Recipient {
   firstName?: string | null;
 }
 
+type DeliverTo = Recipient & { id: string; notificationPreferences?: unknown; phone?: string | null };
+interface DeliverMessage {
+  type: NotificationType;
+  subject: string;
+  body: string;
+  templateKey: string;
+  respectPreferences: boolean;
+  // A short version for a text message; leave it out for email and portal only.
+  sms?: string;
+}
+
 // Microsoft 365 allows about 30 emails a minute from one mailbox.
 export const SEND_SPACING_MS = 2500;
 
+// What a member gets until they choose otherwise. Follow-up and prayer
+// check-ins also go by text once SMS is switched on.
 export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
   ANNOUNCEMENT: ['EMAIL', 'PORTAL'],
   BIRTHDAY_ANNIVERSARY: ['EMAIL', 'PORTAL'],
+  FOLLOW_UP: ['EMAIL', 'PORTAL', 'SMS'],
+  PRAYER: ['EMAIL', 'PORTAL', 'SMS'],
+  TRAINING: ['EMAIL', 'PORTAL'],
 };
 
 @Injectable()
@@ -43,6 +60,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly config: ConfigService,
+    private readonly sms: SmsService,
   ) {}
 
   // Admin-edited wording (isDefault = false) wins; otherwise the built-in text.
@@ -201,8 +219,9 @@ export class NotificationsService {
 
   /** Does this member want this kind of message on this channel? */
   static wants(prefs: unknown, type: string, channel: 'EMAIL' | 'PORTAL' | 'SMS'): boolean {
+    // A type the member has never set (e.g. one added later) uses the default.
     const p = (prefs as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
-    return (p[type] ?? []).includes(channel);
+    return (p[type] ?? DEFAULT_NOTIFICATION_PREFERENCES[type] ?? []).includes(channel);
   }
 
   get portalUrl(): string {
@@ -219,6 +238,11 @@ export class NotificationsService {
       subject,
       body: MailService.render(text, { firstName: to.firstName || 'friend' }),
     });
+  }
+
+  /** A single text message (when SMS is switched on). */
+  async sendText(phone: string | null | undefined, text: string, firstName: string | null | undefined, templateKey: string, personId?: string): Promise<boolean> {
+    return this.sms.send({ to: phone, personId: personId ?? null, templateKey, body: MailService.render(text, { firstName: firstName || 'friend' }) });
   }
 
   /** A note to the pastoral alert mailbox (PASTORAL_ALERT_EMAIL). */
@@ -244,26 +268,28 @@ export class NotificationsService {
    * so the admin's click returns at once. Spaced out to stay inside
    * Microsoft 365's sending limits.
    */
-  deliver(
-    people: (Recipient & { id: string; notificationPreferences?: unknown })[],
-    message: { type: NotificationType; subject: string; body: string; templateKey: string; respectPreferences: boolean },
-  ): void {
-    void (async () => {
-      try {
-        const portalIds = people
-          .filter((p) => !message.respectPreferences || NotificationsService.wants(p.notificationPreferences, message.type, 'PORTAL'))
-          .map((p) => p.id);
-        await this.notifyPortal(portalIds, message.type, message.subject, message.body);
-        for (const p of people) {
-          if (!p.email || p.email.endsWith('@deleted.invalid')) continue;
-          if (message.respectPreferences && !NotificationsService.wants(p.notificationPreferences, message.type, 'EMAIL')) continue;
-          await this.sendMessage(p, message.subject, message.body, message.templateKey);
-          await new Promise((r) => setTimeout(r, SEND_SPACING_MS));
-        }
-      } catch (err) {
-        this.logger.error(`Delivering "${message.templateKey}" failed: ${(err as Error).message}`);
+  deliver(people: DeliverTo[], message: DeliverMessage): void {
+    void this.deliverNow(people, message).catch((err) => this.logger.error(`Delivering "${message.templateKey}" failed: ${(err as Error).message}`));
+  }
+
+  /** Same as deliver(), but waits until everything is sent (for daily jobs). */
+  async deliverNow(people: DeliverTo[], message: DeliverMessage): Promise<{ email: number; sms: number; portal: number }> {
+    const counts = { email: 0, sms: 0, portal: 0 };
+    const portalIds = people
+      .filter((p) => !message.respectPreferences || NotificationsService.wants(p.notificationPreferences, message.type, 'PORTAL'))
+      .map((p) => p.id);
+    await this.notifyPortal(portalIds, message.type, message.subject, message.body);
+    counts.portal = portalIds.length;
+    for (const p of people) {
+      if (message.sms && p.phone && (!message.respectPreferences || NotificationsService.wants(p.notificationPreferences, message.type, 'SMS'))) {
+        if (await this.sms.send({ to: p.phone, personId: p.id, templateKey: message.templateKey, body: MailService.render(message.sms, { firstName: p.firstName || 'friend' }) })) counts.sms++;
       }
-    })();
+      if (!p.email || p.email.endsWith('@deleted.invalid')) continue;
+      if (message.respectPreferences && !NotificationsService.wants(p.notificationPreferences, message.type, 'EMAIL')) continue;
+      if (await this.sendMessage(p, message.subject, message.body, message.templateKey)) counts.email++;
+      await new Promise((r) => setTimeout(r, SEND_SPACING_MS));
+    }
+    return counts;
   }
 
   async getPreferences(personId: string) {
@@ -271,7 +297,7 @@ export class NotificationsService {
     // New members start with announcements and birthday / wedding
     // anniversary greetings switched on (email and portal) until they
     // choose otherwise.
-    return person.notificationPreferences ?? DEFAULT_NOTIFICATION_PREFERENCES;
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES, ...((person.notificationPreferences as Record<string, string[]> | null) ?? {}) };
   }
 
   async updatePreferences(personId: string, preferences: Record<string, string[]>) {

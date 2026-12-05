@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PeopleService } from '../people/people.service';
 import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
 import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto';
+import { SmsService } from '../mail/sms.service';
 import { NotificationsService, SEND_SPACING_MS } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 
@@ -16,6 +17,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
     private readonly people: PeopleService,
     private readonly ministryTeams: MinistryTeamsService,
     private readonly notifications: NotificationsService,
+    private readonly sms: SmsService,
   ) {}
 
   private draining = false;
@@ -49,23 +51,27 @@ export class CommunicationsService implements OnApplicationBootstrap {
   // "Send to Everyone / Teams / Filtered segment / Individual" (§11.12).
   // PORTAL is delivered at once as in-app notifications. EMAIL is queued and
   // sent in the background through the church's Microsoft 365 mailbox,
-  // spaced to stay inside its sending limits. Text messages (SMS) aren't set
-  // up yet. Messages to everyone or a segment respect each member's
+  // spaced to stay inside its sending limits. Text messages (SMS) are sent
+  // the same way once Twilio is set up; "All" then means email, portal and
+  // text. Messages to everyone or a segment respect each member's
   // Announcements setting; team and individual messages always go.
   async createBroadcast(dto: CreateBroadcastDto) {
-    if (dto.channel === 'SMS') {
-      throw new BadRequestException("Text messages aren't set up yet. Send by email or portal.");
+    if (dto.channel === 'SMS' && !this.sms.isConfigured) {
+      throw new BadRequestException("Text messages aren't switched on yet (the Twilio details need adding). Send by email or portal for now.");
     }
     const everyone = await this.resolveRecipients(dto);
     const recipients = everyone.filter((r) => !r.email?.endsWith('@deleted.invalid'));
     const respectPrefs = dto.scope === 'EVERYONE' || dto.scope === 'SEGMENT';
     const channels: NotificationChannel[] =
-      dto.channel === 'ALL' ? [NotificationChannel.EMAIL, NotificationChannel.PORTAL] : [dto.channel as NotificationChannel];
+      dto.channel === 'ALL'
+        ? [NotificationChannel.EMAIL, NotificationChannel.PORTAL, ...(this.sms.isConfigured ? [NotificationChannel.SMS] : [])]
+        : [dto.channel as NotificationChannel];
 
     const broadcasts = [];
     for (const channel of channels) {
       const audience = recipients.filter((r) => {
         if (channel === NotificationChannel.EMAIL && !r.email) return false;
+        if (channel === NotificationChannel.SMS && !r.phone) return false;
         return !respectPrefs || NotificationsService.wants(r.notificationPreferences, NotificationType.ANNOUNCEMENT, channel);
       });
       const isPortal = channel === NotificationChannel.PORTAL;
@@ -104,7 +110,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
     return this.createBroadcast({ scope: 'EVERYONE', channel: 'ALL', subject, body } as CreateBroadcastDto);
   }
 
-  // Sends queued broadcast emails one at a time. Safe to call any time; only
+  // Sends queued broadcast emails (and texts) one at a time. Safe to call any time; only
   // one run is active, and a restart resumes where it stopped.
   async drainEmailQueue(): Promise<void> {
     if (this.draining) return;
@@ -112,7 +118,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
     try {
       for (;;) {
         const batch = await this.prisma.communicationBroadcastRecipient.findMany({
-          where: { status: MessageStatus.QUEUED, broadcast: { channel: NotificationChannel.EMAIL } },
+          where: { status: MessageStatus.QUEUED, broadcast: { channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS] } } },
           include: { broadcast: true },
           take: 20,
         });
@@ -121,9 +127,13 @@ export class CommunicationsService implements OnApplicationBootstrap {
         const byId = new Map(people.map((p) => [p.id, p]));
         for (const r of batch) {
           const person = byId.get(r.personId);
-          const ok = person?.email
-            ? await this.notifications.sendMessage(person, r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel', r.broadcast.body, `broadcast.${r.broadcastId}`)
-            : false;
+          const subject = r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel';
+          const ok =
+            r.broadcast.channel === NotificationChannel.SMS
+              ? await this.notifications.sendText(person?.phone, `${subject}: ${r.broadcast.body} - RCCG CPC`, person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
+              : person?.email
+                ? await this.notifications.sendMessage(person, subject, r.broadcast.body, `broadcast.${r.broadcastId}`)
+                : false;
           await this.prisma.communicationBroadcastRecipient.update({
             where: { id: r.id },
             data: { status: ok ? MessageStatus.SENT : MessageStatus.FAILED },
