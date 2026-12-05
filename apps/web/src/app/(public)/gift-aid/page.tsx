@@ -5,10 +5,8 @@ import { churchProfile } from '@/lib/church-profile';
 
 export const metadata = { title: 'Gift Aid — RCCG Carlisle Prayer Chapel' };
 
-// Gift Aid on gifts to RCCG Carlisle Prayer Chapel is claimed by Stewardship, from the
-// declaration in each giver's Stewardship account. The church can't claim
-// Gift Aid on payments it receives from Stewardship, so there is no church
-// declaration form any more.
+// Gift Aid: Stewardship claims it on gifts made through Stewardship; the
+// church claims it from HMRC on bank transfers declared on the Give page.
 export default function GiftAidPage() {
   return (
     <main className="bg-ivory">
@@ -16,14 +14,20 @@ export default function GiftAidPage() {
         eyebrow="GIFT AID"
         title={<>Make your gift <Accent>go further.</Accent></>}
         image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
-        lede="If you pay UK tax, Gift Aid adds 25p to every £1 you give, at no cost to you. It is all done in your Stewardship account."
+        lede="If you pay UK tax, Gift Aid adds 25p to every £1 you give, at no cost to you."
       />
       <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
         <div className="max-w-3xl rounded-2xl border border-ivory-line bg-white p-8 md:p-10">
           <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">HOW GIFT AID WORKS HERE</p>
           <p className="mt-3 text-[18px] text-[#3E4456]">
-            We receive all gifts through Stewardship, so Stewardship claims the Gift Aid for us. You sign one Gift Aid declaration in your Stewardship account and it is added to every eligible gift automatically. There is no separate church form to fill in.
+            <strong className="text-midnight">Giving through Stewardship:</strong> sign the Gift Aid declaration once in your Stewardship account. Stewardship adds it to every eligible gift.
           </p>
+          <p className="mt-3 text-[18px] text-[#3E4456]">
+            <strong className="text-midnight">Giving by bank transfer:</strong> after you give, fill in the short form on our Give page and tick Gift Aid. The church claims it from HMRC for you.
+          </p>
+          <a href="/give#bank" className="mt-4 inline-block border-b border-brass pb-0.5 text-[17px] font-semibold text-midnight">
+            Bank transfer and Gift Aid form
+          </a>
           <a
             href={churchProfile.stewardshipAccountUrl}
             target="_blank"

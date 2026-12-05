@@ -3,6 +3,8 @@ import { PageHero, Accent } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
 import { GlowCard } from '@/components/ui/GlowCard';
 import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
+import { BankDetails, BankTransferForm } from '@/components/giving/BankTransferForm';
+import { Landmark, HandHeart } from 'lucide-react';
 
 export const metadata = { title: 'Give — RCCG Carlisle Prayer Chapel' };
 
@@ -36,11 +38,29 @@ export default function GivePage() {
           </>
         }
         image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
-        lede="All giving at RCCG Carlisle Prayer Chapel, including tithes, offerings and projects, goes through your own Stewardship account. Here is how to set it up."
+        lede="Give your tithes, offerings and gifts in the way that suits you: through Stewardship, or straight to our bank account."
       />
 
       <section className="mx-auto max-w-7xl px-5 pt-14 md:px-8 md:pt-20">
-        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">HOW TO GIVE</p>
+        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">TWO WAYS TO GIVE</p>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <a href="#stewardship" className="group flex flex-col gap-3 rounded-2xl border border-ivory-line bg-white p-7 hover:border-brass">
+            <HandHeart className="h-8 w-8 text-brass-dark" aria-hidden />
+            <p className="font-display text-[26px] font-semibold uppercase leading-tight text-midnight">1. Through Stewardship</p>
+            <p className="text-[16px] text-[#3E4456]">Card, Direct Debit, Apple Pay or Google Pay. Stewardship keeps your giving history and claims Gift Aid for you.</p>
+            <span className="mt-auto text-[16px] font-semibold text-forest group-hover:underline">How to set it up ↓</span>
+          </a>
+          <a href="#bank" className="group flex flex-col gap-3 rounded-2xl bg-midnight p-7 text-ivory">
+            <Landmark className="h-8 w-8 text-brass-light" aria-hidden />
+            <p className="font-display text-[26px] font-semibold uppercase leading-tight">2. By bank transfer</p>
+            <p className="text-[16px] text-ivory/75">Pay straight into the church account from your banking app, then tell us about it so we can add Gift Aid.</p>
+            <span className="mt-auto text-[16px] font-semibold text-brass-light group-hover:underline">Bank details ↓</span>
+          </a>
+        </div>
+      </section>
+
+      <section id="stewardship" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-14 md:px-8 md:pt-20">
+        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">OPTION 1 · STEWARDSHIP</p>
         <h2 className="mt-2 font-display text-[34px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[44px]">Three simple steps</h2>
         <div className="mt-8">
           <GivingSteps />
@@ -61,6 +81,19 @@ export default function GivePage() {
             </span>
           </GlowCard>
         ))}
+      </section>
+
+      <section id="bank" className="mx-auto max-w-7xl scroll-mt-24 px-5 pb-14 md:px-8 md:pb-20">
+        <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">OPTION 2 · BANK TRANSFER</p>
+        <h2 className="mt-2 font-display text-[34px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[44px]">Give from your bank</h2>
+        <div className="mt-8 grid gap-6 lg:grid-cols-[2fr_3fr]">
+          <div className="flex flex-col gap-4 self-start rounded-2xl bg-midnight p-7 text-ivory">
+            <p className="text-[17px] text-ivory/80">Pay into this account from your banking app. Use your name and the fund (for example &ldquo;SMITH TITHE&rdquo;) as the reference.</p>
+            <BankDetails />
+            <p className="text-[15px] text-ivory/70">Then fill in the form so we can match your gift and, if you pay UK tax, claim Gift Aid on it.</p>
+          </div>
+          <BankTransferForm />
+        </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">

@@ -88,6 +88,9 @@ export class GivingService {
         amount: dto.amount,
         source: dto.source ?? DonationSource.MANUAL_BANK_TRANSFER,
         specialProjectId: dto.specialProjectId,
+        // Keyed in by Finance, so already checked.
+        confirmedAt: new Date(),
+        giftDate: new Date(),
       },
     });
   }

@@ -2,9 +2,10 @@ import { ArrowUpRight } from 'lucide-react';
 import { Container } from '@/components/ui';
 import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
 import { churchProfile } from '@/lib/church-profile';
+import { BankDetails, BankTransferForm } from '@/components/giving/BankTransferForm';
 
-// Giving happens in each member's own Stewardship account, which also holds
-// their giving history and Gift Aid. This page shows them how.
+// Two ways to give: the member's own Stewardship account (which also holds
+// their history and Gift Aid), or a bank transfer they then tell us about.
 export default function MyGivingPage() {
   return (
     <Container className="flex flex-col gap-8 py-8">
@@ -12,7 +13,7 @@ export default function MyGivingPage() {
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Giving</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            Tithes, offerings and project gifts all go through your own Stewardship account, where you can also see your giving history and Gift Aid.
+            Give through your Stewardship account, or by bank transfer straight to the church.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -26,6 +27,15 @@ export default function MyGivingPage() {
       </div>
 
       <GivingSteps compact />
+
+      <section className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+        <div className="flex flex-col gap-4 self-start rounded-2xl bg-midnight p-6 text-ivory">
+          <h2 className="font-display text-xl font-semibold uppercase">Or by bank transfer</h2>
+          <BankDetails />
+          <p className="text-[15px] text-ivory/70">Then tell us about your gift, so we can match it and claim Gift Aid if you pay UK tax.</p>
+        </div>
+        <BankTransferForm />
+      </section>
 
       <section className="rounded-2xl border border-ivory-line bg-white p-6 md:p-8">
         <h2 className="font-display text-lg font-semibold text-ink">Good to know</h2>

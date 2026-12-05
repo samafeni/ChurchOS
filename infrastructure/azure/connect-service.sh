@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Switches on an outside service for the ChurchOS API by storing its key in
+# Key Vault and pointing the API at it. You type the secret yourself; it is
+# never shown or saved anywhere else. Safe to re-run (e.g. a new key).
+#
+# Run in Azure Cloud Shell (Bash), from the repo root:
+#   bash infrastructure/azure/connect-service.sh twilio    # text messages
+#   bash infrastructure/azure/connect-service.sh address   # postcode search (getAddress.io)
+#   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
+#
+# If infrastructure/azure/deploy.sh is ever run again, run this again after
+# it for each service, as deploy.sh resets the API's settings.
+set -euo pipefail
+
+SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
+RG="${RESOURCE_GROUP:-rg-churchos-prod}"
+APP="ca-churchos-api"
+SERVICE="${1:-}"
+
+az account set --subscription "$SUBSCRIPTION_ID"
+VAULT="$(az keyvault list -g "$RG" --query "[0].name" -o tsv)"
+IDENTITY="$(az identity list -g "$RG" --query "[?contains(name, 'churchos')].id | [0]" -o tsv)"
+
+store() { # name, value: Key Vault, then a Key Vault reference on the API
+  az keyvault secret set --vault-name "$VAULT" -n "$1" --value "$2" -o none
+  az containerapp secret set -g "$RG" -n "$APP" \
+    --secrets "$1=keyvaultref:https://${VAULT}.vault.azure.net/secrets/$1,identityref:${IDENTITY}" -o none
+}
+
+case "$SERVICE" in
+  twilio)
+    echo "Text messages (Twilio). Find these on the Twilio console home page."
+    read -rp "Account SID (starts AC): " SID
+    read -rsp "Auth token (hidden as you type): " TOKEN; echo
+    read -rp "Sender: your Twilio number (+44...) or an approved sender name: " FROM
+    store twilio-auth-token "$TOKEN"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
+      "TWILIO_ACCOUNT_SID=$SID" "TWILIO_PHONE_NUMBER=$FROM" "TWILIO_AUTH_TOKEN=secretref:twilio-auth-token"
+    ;;
+  address)
+    echo "Postcode search (getAddress.io). Find the API key in your getAddress dashboard."
+    read -rsp "API key (hidden as you type): " KEY; echo
+    store getaddress-api-key "$KEY"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "GETADDRESS_API_KEY=secretref:getaddress-api-key"
+    ;;
+  xero)
+    echo "Xero. Find these on your app's Configuration page at developer.xero.com."
+    read -rp "Client id: " CLIENT_ID
+    read -rsp "Client secret (hidden as you type): " CLIENT_SECRET; echo
+    store xero-client-secret "$CLIENT_SECRET"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
+      "XERO_CLIENT_ID=$CLIENT_ID" "XERO_CLIENT_SECRET=secretref:xero-client-secret"
+    ;;
+  *)
+    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero"; exit 1 ;;
+esac
+
+echo "Done. The API restarts with $SERVICE switched on in about a minute."

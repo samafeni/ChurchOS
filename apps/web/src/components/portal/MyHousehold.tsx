@@ -7,6 +7,7 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 import { useToast } from '@/components/ui/Toast';
 import { AddPartner } from '@/components/portal/AddPartner';
+import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
 
 interface Household {
   householdName: string;
@@ -187,10 +188,7 @@ export function MyHousehold({ surname }: { surname: string }) {
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-            <Input name="addressLine1" label="First line of address" defaultValue={view.addressLine1 ?? ''} required autoComplete="address-line1" />
-            <Input name="postcode" label="Postcode" defaultValue={view.postcode ?? ''} required autoComplete="postal-code" />
-          </div>
+          <PostcodeLookup required defaultLine1={view.addressLine1 ?? ''} defaultPostcode={view.postcode ?? ''} />
 
           {view.hasDateOfBirth ? null : (
             <div className="sm:max-w-[240px]">

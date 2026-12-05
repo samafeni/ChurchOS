@@ -177,7 +177,21 @@ Two layers, both email the Super Admins:
 
 ---
 
-## 8. Yearly checklist (each December)
+## 8. Outside services: text messages, postcode search, Xero
+
+Each one is off until its key is added, and the site works without it (texts are skipped, addresses are typed, giving reports use what is recorded here). To switch one on, in Azure Cloud Shell from the repo root:
+
+```bash
+bash infrastructure/azure/connect-service.sh twilio    # text messages (Twilio account SID, auth token, sender)
+bash infrastructure/azure/connect-service.sh address   # postcode search (getAddress.io API key)
+bash infrastructure/azure/connect-service.sh xero      # Xero (client id and secret from developer.xero.com)
+```
+
+You type the secret; it goes straight into Key Vault. Re-run the same line to change a key. **If `deploy.sh` is ever run again, re-run these afterwards.**
+
+Xero: the app at developer.xero.com must have the redirect address shown in Admin → Giving → Xero (`https://<website>/api/giving/xero/callback`). After the script, open that tab and press **Connect Xero**. Money received into accounts 4000–4005 and 4009 is brought in every morning (read-only).
+
+## 9. Yearly checklist (each December)
 
 - [ ] Renew the ChurchOS Mail secret (5.3) if it expires within 3 months.
 - [ ] Rotate sign-in keys (5.1) and the database password (5.2).

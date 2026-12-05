@@ -57,6 +57,7 @@ export const GIVING_FAQ: [string, string][] = [
   ['Is it safe?', 'Stewardship is a UK Christian charity that has handled church giving for decades. Your bank details stay with them, never with us.'],
   ['Is there a fee?', 'Stewardship takes a small fee (about 3.5%) to run the service. With Gift Aid added, your gift still goes further than giving by cash.'],
   ['Can I see what I have given?', 'Yes. Your full giving history and Gift Aid are in your Stewardship account and app.'],
-  ['I live outside the UK.', 'Regular giving through Stewardship needs a UK bank account. Speak to the church office about other ways to give.'],
-  ['Do I still fill in a church Gift Aid form?', 'No. Gift Aid is declared once in your Stewardship account, and Stewardship claims it for you.'],
+  ['Can I give by bank transfer instead?', 'Yes. Use the church bank details on this page, then fill in the short form so we can match your gift.'],
+  ['I live outside the UK.', 'Regular giving through Stewardship needs a UK bank account. You can give by bank transfer from anywhere.'],
+  ['How does Gift Aid work?', 'Giving through Stewardship: tick Gift Aid in your Stewardship account and Stewardship claims it. Giving by bank transfer: tick Gift Aid on our form and the church claims it from HMRC.'],
 ];

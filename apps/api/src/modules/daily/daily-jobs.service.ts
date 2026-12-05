@@ -6,6 +6,7 @@ import { EventsService } from '../events/events.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { YoutubeSyncService } from '../sermons/youtube/youtube-sync.service';
 import { FollowUpService } from '../followup/follow-up.service';
+import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 
@@ -56,6 +57,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly appointments: AppointmentsService,
     private readonly youtube: YoutubeSyncService,
     private readonly followUp: FollowUpService,
+    private readonly xero: XeroService,
   ) {}
 
   onApplicationBootstrap() {
@@ -85,6 +87,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
         const summary = await this.sendGreetings(today);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'greetings', runDate: today.date } }, data: { summary } });
       }
+      if (await this.claim('xero-sync', today.date)) await this.xero.sync();
       // From 9am, so follow-up messages don't land too early on a Saturday.
       if (today.hour >= 9 && (await this.claim('follow-up', today.date))) {
         const summary = await this.followUp.run(now);

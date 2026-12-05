@@ -5,6 +5,8 @@ import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button,
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { formatCurrency, formatDate } from '@/lib/format';
 import type { PersonSummary } from '@churchos/shared-types';
+import { GivingTools } from '@/components/admin/GivingTools';
+import { FUNDS } from '@/components/giving/BankTransferForm';
 
 interface DonationRow {
   id: string;
@@ -26,10 +28,7 @@ interface SpecialProjectRow {
   isClosed: boolean;
 }
 
-const CATEGORY_OPTIONS = ['TITHE', 'OFFERING', 'THANKSGIVING', 'BUILDING_FUND', 'MISSION_GIVING', 'SPECIAL_PROJECT'].map((v) => ({
-  value: v,
-  label: v.replace(/_/g, ' '),
-}));
+const CATEGORY_OPTIONS = [...FUNDS, { value: 'SPECIAL_PROJECT', label: 'Special project' }];
 
 export default function AdminGivingPage() {
   const { portalFetch } = usePortalApi();
@@ -107,6 +106,10 @@ export default function AdminGivingPage() {
   return (
     <Container className="flex flex-col gap-6 py-8">
       <h1 className="font-display text-2xl font-semibold text-ink">Giving</h1>
+
+      <GivingTools />
+
+      <h2 className="mt-4 font-display text-xl font-semibold text-ink">All gifts</h2>
 
       {donations.length === 0 ? (
         <EmptyState title="No donations recorded yet" description="Manually recorded transfers will show up here." />

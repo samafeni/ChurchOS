@@ -6,6 +6,7 @@ import { Gift, Plus, Trash2, CheckCircle2, Info } from 'lucide-react';
 import { Button, Input, Select, Card, CardBody } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
+import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
 
 // Smart family form. Two entry points (spec §4.2):
 // - Online (/im-new): name, contact, address, how heard, local to Carlisle?
@@ -122,10 +123,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
 
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">Your address</legend>
-            <Input name="addressLine1" label="First line of address" required autoComplete="address-line1" placeholder="e.g. 12 Victoria Road" />
-            <div className="sm:max-w-[220px]">
-              <Input name="postcode" label="Postcode" required autoComplete="postal-code" placeholder="e.g. CA1 2UE" />
-            </div>
+            <PostcodeLookup required />
             <p className="flex gap-2 text-[15px] leading-snug text-[#3E4456]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
               We use this to keep your household together, so family members who register separately are linked automatically.

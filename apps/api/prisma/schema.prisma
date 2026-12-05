@@ -121,6 +121,11 @@ enum DonationCategory {
   BUILDING_FUND
   MISSION_GIVING
   SPECIAL_PROJECT
+  SEED_OF_FAITH
+  SPECIAL_GIVING
+  GOOD_WOMEN
+  GENERAL
+  WELFARE
 }
 
 enum DonationSource {
@@ -761,11 +766,30 @@ model Donation {
   specialProject   SpecialProject? @relation(fields: [specialProjectId], references: [id])
 
   stewardshipReference String?
-  xeroReference        String?
+  xeroReference        String?  @unique
   matchedByEmail       Boolean @default(false)
+
+  // Bank transfers the giver tells us about on the Give page. Finance
+  // confirms each one against the bank statement before it counts (and
+  // before Gift Aid can be claimed on it).
+  giverName       String?
+  giverEmail      String?
+  giverPhone      String?
+  giftDate        DateTime?
+  bankReference   String?
+  ukResident      Boolean?
+  giftAid         Boolean   @default(false)
+  giftAidDeclarationId String?
+  giftAidDeclaration   GiftAidDeclaration? @relation(fields: [giftAidDeclarationId], references: [id])
+  confirmedAt     DateTime?
+  confirmedById   String?
+  rejectedAt      DateTime?
+  giftAidClaimedAt DateTime?
 
   receiptSentAt DateTime?
   createdAt     DateTime @default(now())
+
+  @@index([giftDate])
 }
 
 model GiftAidDeclaration {
@@ -782,6 +806,29 @@ model GiftAidDeclaration {
   homeAddress  String
   postcode     String
   email        String?
+
+  // What HMRC needs on a Gift Aid claim.
+  title           String?
+  firstName       String?
+  lastName        String?
+  houseNameNumber String?
+  // "All gifts from now on" (an enduring declaration) or this gift only.
+  coversFutureGifts Boolean   @default(true)
+  cancelledAt       DateTime?
+
+  donations Donation[]
+}
+
+// The church's Xero connection (one organisation). The refresh token is
+// stored encrypted.
+model XeroConnection {
+  id               String    @id @default(uuid())
+  tenantId         String    @unique
+  tenantName       String
+  refreshTokenEnc  String
+  connectedAt      DateTime  @default(now())
+  lastSyncAt       DateTime?
+  lastSyncSummary  String?
 }
 
 model SpecialProject {
