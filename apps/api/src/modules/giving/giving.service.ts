@@ -68,7 +68,8 @@ export class GivingService {
 
   async findAllDonationsAdmin() {
     return this.prisma.donation.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ giftDate: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
       include: {
         person: { select: { id: true, firstName: true, lastName: true, email: true } },
         specialProject: { select: { id: true, name: true } },

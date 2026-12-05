@@ -138,10 +138,18 @@ export class XeroService {
     return { connected: false };
   }
 
-  // Copies the last 60 days of money received into the giving accounts.
-  async sync(days = 60): Promise<string> {
+  // Copies money received into the giving accounts: the last 60 days each
+  // morning, and back to 6 April last year the first time (so reports and
+  // year-to-date totals are complete).
+  async sync(days?: number): Promise<string> {
     const c = await this.prisma.xeroConnection.findFirst();
     if (!c || !this.isConfigured) return 'Xero is not connected.';
+    if (days === undefined) {
+      const imported = await this.prisma.donation.count({ where: { source: DonationSource.XERO_IMPORT, giftDate: { lt: new Date(Date.now() - 61 * 86_400_000) } } });
+      const now = new Date();
+      const taxYearStart = Date.UTC(now.getUTCFullYear() - (now.getUTCMonth() < 3 || (now.getUTCMonth() === 3 && now.getUTCDate() < 6) ? 2 : 1), 3, 6);
+      days = imported ? 60 : Math.ceil((Date.now() - taxYearStart) / 86_400_000);
+    }
     let summary: string;
     try {
       const tokens = await this.token({ grant_type: 'refresh_token', refresh_token: this.decrypt(c.refreshTokenEnc) });
@@ -150,7 +158,7 @@ export class XeroService {
       const since = new Date(Date.now() - days * 86_400_000);
       const where = `Type=="RECEIVE"&&Date>=DateTime(${since.getUTCFullYear()},${since.getUTCMonth() + 1},${since.getUTCDate()})`;
       const all: XeroBankTransaction[] = [];
-      for (let page = 1; page <= 20; page++) {
+      for (let page = 1; page <= 100; page++) {
         const res = await fetch(`https://api.xero.com/api.xro/2.0/BankTransactions?where=${encodeURIComponent(where)}&page=${page}`, {
           headers: { Authorization: `Bearer ${tokens.access_token}`, 'xero-tenant-id': c.tenantId, Accept: 'application/json' },
         });

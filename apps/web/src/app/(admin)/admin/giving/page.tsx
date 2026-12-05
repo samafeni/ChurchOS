@@ -14,6 +14,8 @@ interface DonationRow {
   amount: string;
   source: string;
   createdAt: string;
+  giftDate: string | null;
+  giverName: string | null;
   person: { id: string; firstName: string; lastName: string; email: string } | null;
   specialProject: { id: string; name: string } | null;
 }
@@ -128,14 +130,14 @@ export default function AdminGivingPage() {
             <tbody>
               {donations.map((donation) => (
                 <tr key={donation.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-3">{donation.person ? `${donation.person.firstName} ${donation.person.lastName}` : 'Anonymous'}</td>
+                  <td className="px-4 py-3">{donation.person ? `${donation.person.firstName} ${donation.person.lastName}` : donation.giverName || 'Anonymous'}</td>
                   <td className="px-4 py-3 text-ink-soft">
                     {donation.category.replace(/_/g, ' ')}
                     {donation.specialProject && ` · ${donation.specialProject.name}`}
                   </td>
                   <td className="px-4 py-3 font-medium text-ink">{formatCurrency(Number(donation.amount))}</td>
                   <td className="px-4 py-3 text-ink-soft">{donation.source.replace(/_/g, ' ')}</td>
-                  <td className="px-4 py-3 text-ink-soft">{formatDate(donation.createdAt)}</td>
+                  <td className="px-4 py-3 text-ink-soft">{formatDate(donation.giftDate ?? donation.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
