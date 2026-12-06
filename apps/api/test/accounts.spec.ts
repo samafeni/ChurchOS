@@ -6,6 +6,8 @@ import { effectiveRoles, isChurchEmail } from '../src/common/auth/staff-roles';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { PeopleService } from '../src/modules/people/people.service';
 
+jest.mock('../src/common/member-number', () => ({ assignMemberNumber: jest.fn(async () => 'RCCG-CPC-0020'), backfillMemberNumbers: jest.fn(async () => 0) }));
+
 describe('Super Admin only on church email accounts; other admin roles on any email', () => {
   it('recognises @rccgcarlisle.org addresses, case-insensitively', () => {
     expect(isChurchEmail('Pastor@RCCGCarlisle.org')).toBe(true);

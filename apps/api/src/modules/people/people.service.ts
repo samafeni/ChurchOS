@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { assignMemberNumber } from '../../common/member-number';
 import { randomBytes } from 'crypto';
 import { Gender, PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -128,6 +129,7 @@ export class PeopleService {
         },
       },
     });
+    await assignMemberNumber(this.prisma, visitor.id);
 
     const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1: addr.addressLine1 ?? undefined, postcode: addr.matchPostcode || undefined });
     if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
@@ -245,17 +247,11 @@ export class PeopleService {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: dto.personId } });
     const parishId = person.parishId;
 
-    const sequence = await this.prisma.numberSequence.update({
-      where: { parishId_type: { parishId, type: 'MEMBER' } },
-      data: { nextValue: { increment: 1 } },
-    });
-    const assignedNumber = sequence.nextValue - 1;
-    const memberNumber = `RCCG-CPC-${String(assignedNumber).padStart(4, '0')}`;
+    await assignMemberNumber(this.prisma, dto.personId);
 
     return this.prisma.person.update({
       where: { id: dto.personId },
       data: {
-        memberNumber,
         status: PersonStatus.MEMBER,
         lifecycleStage: LifecycleStage.MEMBER,
         dateOfBirth: new Date(dto.dateOfBirth),
@@ -546,6 +542,7 @@ export class PeopleService {
         intakeNotes: { source: 'added-by-household', addedBy: me.id, relationship: a.relationship ?? 'PARTNER' },
       },
     });
+    await assignMemberNumber(this.prisma, adult.id);
     await this.prisma.auditLog.create({
       data: { parishId: me.parishId, actorPersonId: me.id, action: 'family.adult-added', entityType: 'Family', entityId: familyId, afterJson: { personId: adult.id, role } },
     });
@@ -770,6 +767,7 @@ export class PeopleService {
         referralCode,
       },
     });
+    await assignMemberNumber(this.prisma, person.id);
     // "Auto-sends welcome email on creation" (§11.3) is Phase 13 (n8n/SMTP),
     // not built here.
     return this.omitSensitive(person);

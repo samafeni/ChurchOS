@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { backfillMemberNumbers } from '../../common/member-number';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -79,6 +80,15 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (await this.claim('youtube-sync', `${today.date}T${Math.floor(today.hour / 3)}`)) await this.youtube.sync();
     } catch (err) {
       this.logger.warn(`YouTube sync failed: ${(err as Error).message}`);
+    }
+    // Everyone gets a member number (RCCG-CPC-0020…); catches anyone missed.
+    try {
+      if (await this.claim('member-numbers', `${today.date}T${today.hour}`)) {
+        const given = await backfillMemberNumbers(this.prisma);
+        if (given) this.logger.log(`Gave ${given} member number(s)`);
+      }
+    } catch (err) {
+      this.logger.warn(`Member numbers failed: ${(err as Error).message}`);
     }
     if (today.hour < RUN_FROM_HOUR) return;
     try {

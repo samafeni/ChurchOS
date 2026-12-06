@@ -1,4 +1,5 @@
 import { joinedChurchData, parseJoinedMonth } from '../people/joined';
+import { assignMemberNumber } from '../../common/member-number';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -191,6 +192,7 @@ export class AuthService {
           intakeNotes: { source: 'create-account' },
         },
       });
+      await assignMemberNumber(this.prisma, person.id);
     } else if (!person.phone && dto.phone) {
       person = await this.prisma.person.update({ where: { id: person.id }, data: { phone: dto.phone } });
     }

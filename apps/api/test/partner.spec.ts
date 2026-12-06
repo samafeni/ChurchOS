@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { PeopleService } from '../src/modules/people/people.service';
 
+jest.mock('../src/common/member-number', () => ({ assignMemberNumber: jest.fn(async () => 'RCCG-CPC-0020'), backfillMemberNumbers: jest.fn(async () => 0) }));
+
 const me = { id: 'me', parishId: 'p', firstName: 'Ada', lastName: 'Okafor', email: 'ada@example.com', familyId: 'f1', familyRole: 'HEAD', addressLine1: '1 Road', postcode: 'CA1 1AA', address: '1 Road, CA1 1AA' };
 const dto = { firstName: 'Ben', lastName: 'Okafor', email: 'Ben@Example.com', phone: '+447700900123' };
 
