@@ -13,7 +13,7 @@ const ROLE_OPTIONS = [
   { role: 'FINANCE_ADMIN', label: 'Finance admin', note: 'Admin dashboard: giving and Gift Aid', staff: true },
   { role: 'ADMIN', label: 'Administrator', note: 'Admin dashboard', staff: true },
   { role: 'MINISTER_IN_CHARGE', label: 'Minister in charge', note: 'Admin dashboard, pastoral', staff: true },
-  { role: 'SUPER_ADMIN', label: 'Super Admin', note: 'Everything, including who has access', staff: true },
+  { role: 'SUPER_ADMIN', label: 'Super Admin', note: 'Everything, including who has access. Church email only', staff: true },
 ] as const;
 
 interface RolesState {
@@ -22,8 +22,8 @@ interface RolesState {
   staffDomain: string;
 }
 
-// Who can do what. Only a Super Admin can change it, and admin roles are
-// only available on church (@rccgcarlisle.org) accounts.
+// Who can do what. Only a Super Admin can change it. Admin roles can go on
+// any account; Super Admin only on a church (@rccgcarlisle.org) account.
 export function AccessRoles({ personId }: { personId: string }) {
   const { portalFetch } = usePortalApi();
   const { person } = useAuth();
@@ -55,7 +55,7 @@ export function AccessRoles({ personId }: { personId: string }) {
       setSelected(s.roles);
       setMessage('Access updated. It takes effect the next time they sign in.');
     } catch (err) {
-      setMessage(err instanceof ApiError && err.status === 400 ? 'That change is not allowed. Admin roles need a church email, and you cannot remove your own Super Admin role.' : 'Could not save. Please try again.');
+      setMessage(err instanceof ApiError && err.status === 400 ? 'That change is not allowed. Super Admin needs a church email, and you cannot remove your own Super Admin role.' : 'Could not save. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -85,14 +85,9 @@ export function AccessRoles({ personId }: { personId: string }) {
         <h2 className="font-display text-lg font-semibold text-ink">Access</h2>
       </CardHeader>
       <CardBody className="flex flex-col gap-3">
-        {!state.churchAccount && (
-          <p className="rounded-xl bg-ivory px-4 py-3 text-[15px] text-[#3E4456]">
-            Admin roles are only available on @{state.staffDomain} accounts. Give them a church email first if they need the admin dashboard.
-          </p>
-        )}
         <ul className="grid gap-2 sm:grid-cols-2">
           {ROLE_OPTIONS.map((o) => {
-            const disabled = !canEdit || (o.staff && !state.churchAccount);
+            const disabled = !canEdit || (o.role === 'SUPER_ADMIN' && !state.churchAccount && !selected.includes('SUPER_ADMIN'));
             return (
               <li key={o.role}>
                 <label className={`flex items-start gap-3 rounded-xl border border-ivory-line p-3 ${disabled ? 'opacity-55' : 'cursor-pointer hover:border-brass'}`}>

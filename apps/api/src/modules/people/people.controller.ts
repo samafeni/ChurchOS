@@ -124,7 +124,7 @@ export class PeopleController {
   }
 
   // Access rights. Admins can see them; only a Super Admin can change them,
-  // and staff (admin) roles can only go to @rccgcarlisle.org accounts.
+  // and Super Admin can only go to @rccgcarlisle.org accounts.
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/roles')
   async getRoles(@Param('id') id: string) {

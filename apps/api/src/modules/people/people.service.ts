@@ -161,9 +161,8 @@ export class PeopleService {
 
   async setRoles(personId: string, roles: RoleName[], actorPersonId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
-    const wantsStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
-    if (wantsStaff && !isChurchEmail(person.email)) {
-      throw new BadRequestException(`Admin roles can only be given to @${staffDomain()} accounts.`);
+    if (roles.includes(RoleName.SUPER_ADMIN) && !isChurchEmail(person.email)) {
+      throw new BadRequestException(`Super Admin can only be given to @${staffDomain()} accounts.`);
     }
     if (personId === actorPersonId && !roles.includes(RoleName.SUPER_ADMIN)) {
       throw new BadRequestException('You cannot remove your own Super Admin role.');
@@ -786,24 +785,39 @@ export class PeopleService {
 
   // GDPR right-to-erasure (§14.2) — anonymises rather than deletes, so
   // history/relations stay consistent.
+  // Delete (anonymise) a person: personal details wiped, all access removed
+  // and every signed-in session ended. Giving records stay for the accounts.
   async anonymizeAdmin(id: string) {
     const anonymizedEmail = `anonymized-${id}@deleted.invalid`;
-    return this.prisma.person.update({
-      where: { id },
-      data: {
-        firstName: 'Anonymized',
-        lastName: 'Member',
-        email: anonymizedEmail,
-        phone: null,
-        alternativePhone: null,
-        address: null,
-        photoUrl: null,
-        emergencyContact: Prisma.JsonNull,
-        passwordHash: null,
-        twoFactorSecret: null,
-        twoFactorEnabled: false,
-      },
-    });
+    const [, , person] = await this.prisma.$transaction([
+      this.prisma.personRole.deleteMany({ where: { personId: id } }),
+      this.prisma.refreshToken.deleteMany({ where: { personId: id } }),
+      this.prisma.person.update({
+        where: { id },
+        data: {
+          firstName: 'Anonymized',
+          lastName: 'Member',
+          email: anonymizedEmail,
+          phone: null,
+          alternativePhone: null,
+          address: null,
+          addressLine1: null,
+          postcode: null,
+          townCity: null,
+          country: null,
+          dateOfBirth: null,
+          occupation: null,
+          photoUrl: null,
+          emergencyContact: Prisma.JsonNull,
+          passwordHash: null,
+          twoFactorSecret: null,
+          twoFactorEnabled: false,
+          familyId: null,
+          familyRole: null,
+        },
+      }),
+    ]);
+    return person;
   }
 
   async listPastoralNotes(personId: string) {

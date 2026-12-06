@@ -6,7 +6,7 @@ import { effectiveRoles, isChurchEmail } from '../src/common/auth/staff-roles';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { PeopleService } from '../src/modules/people/people.service';
 
-describe('admin rights only on church email accounts', () => {
+describe('Super Admin only on church email accounts; other admin roles on any email', () => {
   it('recognises @rccgcarlisle.org addresses, case-insensitively', () => {
     expect(isChurchEmail('Pastor@RCCGCarlisle.org')).toBe(true);
     expect(isChurchEmail('someone@gmail.com')).toBe(false);
@@ -14,14 +14,14 @@ describe('admin rights only on church email accounts', () => {
   });
 
   it('drops staff roles from personal emails but keeps member and worker', () => {
-    expect(effectiveRoles('a@gmail.com', ['SUPER_ADMIN', 'ADMIN', 'WORKER', 'MEMBER'])).toEqual(['WORKER', 'MEMBER']);
+    expect(effectiveRoles('a@gmail.com', ['SUPER_ADMIN', 'ADMIN', 'WORKER', 'MEMBER'])).toEqual(['ADMIN', 'WORKER', 'MEMBER']);
     expect(effectiveRoles('a@rccgcarlisle.org', ['ADMIN', 'MEMBER'])).toEqual(['ADMIN', 'MEMBER']);
   });
 
-  it('refuses to grant admin to a personal email', async () => {
+  it('refuses to make a personal email a Super Admin', async () => {
     const prisma = { person: { findUniqueOrThrow: jest.fn(async () => ({ id: 'p2', email: 'x@gmail.com', parishId: 'par' })) } };
     const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any);
-    await expect(svc.setRoles('p2', ['ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.setRoles('p2', ['SUPER_ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('stops a Super Admin removing their own Super Admin role', async () => {
