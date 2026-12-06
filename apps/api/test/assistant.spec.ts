@@ -158,6 +158,18 @@ describe('Pastor\'s Assistant', () => {
     expect(h.handovers[0].reason).toBe('OTHER');
   });
 
+  it('shows the AI its own past actions so it never denies a real booking', async () => {
+    const h = harness({ noticeSentAt: new Date() });
+    h.messages.push(
+      { author: 'USER', body: 'Book me Tuesday 2pm online, Samuel Ejeh' },
+      { author: 'ASSISTANT', body: 'Done, held until Pastor Sam confirms.', actions: [{ tool: 'request_appointment', result: 'Held (status REQUESTED) for Tuesday 8 December, 2:00pm' }] },
+    );
+    await h.svc.handleInbound(msg('Thanks! Can I see the finance report?'));
+    const sent = h.claude.create.mock.calls[0][1];
+    const assistantTurn = sent.find((m: any) => m.role === 'assistant');
+    expect(assistantTurn.content).toContain('[Actions you took in this reply: request_appointment → Held (status REQUESTED)');
+  });
+
   it('the system prompt carries the church facts and rules', () => {
     const h = harness();
     const p = h.svc.systemPrompt('WhatsApp name: Ada.', '+447700900123');

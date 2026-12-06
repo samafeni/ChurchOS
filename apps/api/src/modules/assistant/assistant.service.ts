@@ -154,7 +154,11 @@ export class AssistantService {
     const messages: ChatMessage[] = [];
     for (const m of rows.reverse()) {
       const role = m.author === WaAuthor.USER ? 'user' : 'assistant';
-      const content = m.author === WaAuthor.STAFF ? `[Church staff replied] ${m.body}` : m.body;
+      // What the assistant actually did is kept with its reply, so on later
+      // turns it can see (and trust) its own past actions, not just its words.
+      const done = Array.isArray(m.actions) ? (m.actions as { tool: string; result: string }[]) : [];
+      const record = done.length ? `\n[Actions you took in this reply: ${done.map((a) => `${a.tool} → ${a.result}`).join(' | ')}]` : '';
+      const content = m.author === WaAuthor.STAFF ? `[Church staff replied] ${m.body}` : `${m.body}${record}`;
       const last = messages[messages.length - 1];
       if (last && last.role === role) last.content = `${last.content as string}\n${content}`;
       else messages.push({ role, content });
@@ -224,6 +228,11 @@ NEVER
 - Share anyone else's personal details, or confirm whether someone attends the church.
 - Ask for card numbers, bank logins or passwords. Take no payments.
 - Discuss politics, or criticise other churches or faiths. Stay kind if someone is rude; you may end with a blessing.
+
+ACTIONS
+- Only say something is booked, sent or passed on after the tool for it has succeeded in this conversation.
+- Lines like "[Actions you took in this reply: …]" under your earlier messages are the real record of what you did. Trust them; never tell someone an action didn't happen when the record shows it did. If they ask, a held appointment is in the pastor's list waiting for confirmation.
+- Never write "[Actions you took…]" lines yourself.
 
 CONTEXT
 - Now (UK): ${now}. Their WhatsApp number: ${phone} (already known; don't ask for it).
