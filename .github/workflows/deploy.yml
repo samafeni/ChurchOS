@@ -127,7 +127,10 @@ jobs:
           for _ in $(seq 1 18); do curl -fsS -o /dev/null "https://$WEB_FQDN/" && break; sleep 10; done
           for page in / /watch /give /im-new /about /events /training /contact /prayer-request /clean-carlisle; do
             curl -fsS "https://$WEB_FQDN$page" | grep -oE '/_next/image\?url=[^" ,]+' | sed 's/&amp;/\&/g' | sort -u
-          done | sort -u | while read -r img; do
-            curl -fsS -o /dev/null -H 'Accept: image/webp,*/*' "https://$WEB_FQDN$img" || true
-          done
-          echo "Website warmed up"
+          done | sort -u > /tmp/images.txt
+          FAILED=0
+          while read -r img; do
+            curl -fsS -o /dev/null -H 'Accept: image/webp,*/*' "https://$WEB_FQDN$img" || FAILED=$((FAILED+1))
+          done < /tmp/images.txt
+          echo "Website warmed up: $(wc -l < /tmp/images.txt) images, $FAILED failed"
+          if [ "$FAILED" -gt 0 ]; then echo "::warning::$FAILED website images failed to load"; fi

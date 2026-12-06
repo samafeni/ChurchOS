@@ -26,6 +26,9 @@ ENV API_INTERNAL_URL=${API_PROXY_TARGET}
 COPY --from=build /repo/apps/web/.next ./.next
 COPY --from=build /repo/apps/web/public ./public
 COPY --from=build /repo/apps/web/package.json ./package.json
+# next start reads image sizes (and other settings) from here at runtime.
+# Without it, every resized photo is refused with a 400.
+COPY --from=build /repo/apps/web/next.config.js ./next.config.js
 COPY --from=build /repo/node_modules ./node_modules
 EXPOSE 3002
 CMD ["npm", "run", "start"]
