@@ -54,6 +54,18 @@ export class AssistantController {
   }
 
   @Roles(...STAFF)
+  @Post('test')
+  test(@Body() dto: StaffReplyDto, @CurrentPerson() me: { sub: string }) {
+    return this.assistant.testChat(me.sub, dto.text);
+  }
+
+  @Roles(...STAFF)
+  @Post('test/reset')
+  resetTest(@CurrentPerson() me: { sub: string }) {
+    return this.assistant.resetTest(me.sub);
+  }
+
+  @Roles(...STAFF)
   @Get('conversations')
   list(@Query('filter') filter?: 'NEEDS_HUMAN' | 'ALL') {
     return this.assistant.list(filter);

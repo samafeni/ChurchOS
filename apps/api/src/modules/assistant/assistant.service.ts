@@ -335,16 +335,49 @@ ${churchKnowledge(this.site)}`;
   }
 
   private async reply(conversationId: string, phone: string, text: string, actions?: { tool: string; result: string }[]) {
-    const sids = await this.whatsapp.send(phone, text);
+    // Staff test chats (Admin > Pastor's Assistant > Try it) never go to WhatsApp.
+    const sids = phone.startsWith('test-') ? [] : await this.whatsapp.send(phone, text);
     await this.prisma.waMessage.create({
       data: { conversationId, author: WaAuthor.ASSISTANT, body: text, twilioSid: sids[0], actions: actions?.length ? (actions as unknown as Prisma.InputJsonValue) : undefined },
     });
   }
 
+  // Staff try the assistant from the admin inbox, without WhatsApp. It is the
+  // real assistant: actions (appointments, prayer requests) are real too.
+  async testChat(staffId: string, text: string) {
+    const phone = `test-${staffId}`;
+    const convo = await this.prisma.waConversation.upsert({
+      where: { phone },
+      create: { phone, profileName: 'Staff test', personId: staffId, lastInboundAt: new Date(), noticeSentAt: new Date() },
+      update: { lastInboundAt: new Date(), status: WaConversationStatus.OPEN },
+    });
+    await this.prisma.waMessage.create({ data: { conversationId: convo.id, author: WaAuthor.USER, body: text } });
+    const ctx = { conversationId: convo.id, phone, personId: staffId };
+    if (looksLikeRisk(text)) {
+      await this.reply(convo.id, phone, `${CRISIS_MESSAGE}\n\n_(Test: in real use pastors would be alerted now. No alert was sent.)_`);
+      return this.get(convo.id);
+    }
+    try {
+      const { answer, actions } = await this.think(ctx);
+      await this.reply(convo.id, phone, answer, actions);
+    } catch (err) {
+      await this.reply(convo.id, phone, `The assistant could not answer: ${(err as Error).message}`);
+    }
+    return this.get(convo.id);
+  }
+
+  async resetTest(staffId: string) {
+    await this.prisma.waConversation.deleteMany({ where: { phone: `test-${staffId}` } });
+    return { ok: true };
+  }
+
   // Admin inbox
   async list(filter?: 'NEEDS_HUMAN' | 'ALL') {
     return this.prisma.waConversation.findMany({
-      where: filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {},
+      where: {
+        phone: { not: { startsWith: 'test-' } },
+        ...(filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {}),
+      },
       orderBy: { updatedAt: 'desc' },
       take: 200,
       include: {

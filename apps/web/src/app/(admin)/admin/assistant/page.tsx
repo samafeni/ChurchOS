@@ -6,6 +6,7 @@ import { MessageCircle, ShieldAlert } from 'lucide-react';
 import { Badge, Card, CardBody, Container, EmptyState, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ConvoStatus, Reason, REASON, STATUS, whenLabel } from './shared';
+import { TryAssistant } from './TryAssistant';
 
 interface Row {
   id: string;
@@ -59,6 +60,8 @@ export default function AssistantInboxPage() {
           ))}
         </div>
       </div>
+
+      <TryAssistant />
 
       {!sorted ? (
         <Spinner label="Loading conversations" />
