@@ -3,8 +3,13 @@ import { PrismaService } from '../../database/prisma.service';
 
 function startOfMonth(): Date {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
+
+// People who haven't been deleted (anonymised).
+const LIVE = { NOT: { email: { endsWith: '@deleted.invalid' } } };
+// Gifts that count: confirmed by finance and not rejected.
+const COUNTED = { confirmedAt: { not: null }, rejectedAt: null };
 
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -16,11 +21,15 @@ export class ReportsService {
 
   async peopleGrowth() {
     const [total, byStatus, byLifecycleStage, byPastoralStatus, newLast30Days] = await Promise.all([
-      this.prisma.person.count(),
-      this.prisma.person.groupBy({ by: ['status'], _count: true }),
-      this.prisma.person.groupBy({ by: ['lifecycleStage'], _count: true }),
-      this.prisma.person.groupBy({ by: ['pastoralStatus'], _count: true }),
-      this.prisma.person.count({ where: { createdAt: { gte: daysAgo(30) } } }),
+      this.prisma.person.count({ where: LIVE }),
+      this.prisma.person.groupBy({ by: ['status'], where: LIVE, _count: true }),
+      this.prisma.person.groupBy({ by: ['lifecycleStage'], where: LIVE, _count: true }),
+      this.prisma.person.groupBy({ by: ['pastoralStatus'], where: LIVE, _count: true }),
+      // New = started attending in the last 30 days (the month they told us),
+      // or, if they didn't say, signed up in the last 30 days.
+      this.prisma.person.count({
+        where: { ...LIVE, OR: [{ joinedChurchAt: { gte: daysAgo(30) } }, { joinedChurchAt: null, createdAt: { gte: daysAgo(30) } }] },
+      }),
     ]);
 
     return { total, byStatus, byLifecycleStage, byPastoralStatus, newLast30Days };
@@ -47,9 +56,14 @@ export class ReportsService {
 
   async giving() {
     const [totalThisMonth, byCategory, bySource, giftAidEligibleCount, declarationCount] = await Promise.all([
-      this.prisma.donation.aggregate({ _sum: { amount: true }, where: { createdAt: { gte: startOfMonth() } } }),
-      this.prisma.donation.groupBy({ by: ['category'], _sum: { amount: true } }),
-      this.prisma.donation.groupBy({ by: ['source'], _sum: { amount: true } }),
+      // By the date the gift was made (not when it was imported from Xero),
+      // and only gifts finance has confirmed.
+      this.prisma.donation.aggregate({
+        _sum: { amount: true },
+        where: { ...COUNTED, OR: [{ giftDate: { gte: startOfMonth() } }, { giftDate: null, createdAt: { gte: startOfMonth() } }] },
+      }),
+      this.prisma.donation.groupBy({ by: ['category'], where: COUNTED, _sum: { amount: true } }),
+      this.prisma.donation.groupBy({ by: ['source'], where: COUNTED, _sum: { amount: true } }),
       this.prisma.person.count({ where: { giftAidEligible: true } }),
       this.prisma.giftAidDeclaration.count(),
     ]);
