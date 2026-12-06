@@ -10,6 +10,7 @@ import { SermonsService } from '../sermons/sermons.service';
 import { PeopleService } from '../people/people.service';
 import { SmsService } from '../mail/sms.service';
 import { londonLabel } from '../../common/time/london';
+import { normalisePhone } from '../../common/validation/phone';
 import { ChatMessage, ClaudeClient, Block } from './claude.client';
 import { WhatsAppService } from './whatsapp.service';
 import { churchKnowledge } from './knowledge';
@@ -23,6 +24,11 @@ export interface InboundWhatsApp {
   MessageSid?: string;
   NumMedia?: string;
 }
+
+// Channels share one conversation table, told apart by the "phone" key:
+// +44… WhatsApp, web-<id> website chat, test-<staffId> staff test chat.
+export const isWeb = (key: string) => key.startsWith('web-');
+const onWhatsApp = (key: string) => key.startsWith('+');
 
 const HISTORY = 20; // messages of context given to the AI
 const MAX_STEPS = 6; // tool rounds per reply
@@ -235,7 +241,14 @@ ACTIONS
 - Never write "[Actions you took…]" lines yourself.
 
 CONTEXT
-- Now (UK): ${now}. Their WhatsApp number: ${phone} (already known; don't ask for it).
+- Now (UK): ${now}.
+- ${
+      phone.startsWith('+')
+        ? `Channel: WhatsApp. Their number: ${phone} (already known; don't ask for it).`
+        : phone.startsWith('web-')
+          ? 'Channel: the chat on the church website. You do not know their phone number: before request_appointment, send_prayer_request or plan_a_visit, ask for their UK mobile number and pass it as "phone". For an appointment also ask for their email: that is how the pastor’s confirmation reaches them. If they mention WhatsApp, the church number is on the website.'
+          : 'Channel: a staff member testing you from the admin page.'
+    }
 - ${who}
 
 CHURCH FACTS
@@ -244,6 +257,10 @@ ${churchKnowledge(this.site)}`;
 
   // ── Tools ──────────────────────────────────────────────────────────────
   async runTool(name: string, input: ToolInput, ctx: ToolContext): Promise<string> {
+    const needsPhone = ['request_appointment', 'send_prayer_request', 'plan_a_visit'].includes(name);
+    const phone = onWhatsApp(ctx.phone) ? ctx.phone : normalisePhone(str(input.phone, 30));
+    if (needsPhone && !phone && !ctx.phone.startsWith('test-')) return 'Not done: ask for their mobile number first, then try again with "phone".';
+    const contact = phone ?? '+447700900000'; // staff tests only
     switch (name) {
       case 'get_upcoming_events': {
         const list = await this.events.findUpcomingPublic(6);
@@ -272,12 +289,12 @@ ${churchKnowledge(this.site)}`;
             mode: asMode(input.mode),
             guestName: str(input.fullName, 120),
             guestEmail: str(input.email, 254) || undefined,
-            guestPhone: ctx.phone,
+            guestPhone: contact,
             reason: str(input.reason, 500) || undefined,
           },
-          'WHATSAPP',
+          onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEB',
         );
-        return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. Pastor Sam will confirm; they'll be told on WhatsApp.`;
+        return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. Pastor Sam will confirm; they'll be told ${onWhatsApp(ctx.phone) ? 'on WhatsApp' : 'by email'}.`;
       }
       case 'send_prayer_request': {
         const pr = await this.prayer.create(
@@ -287,7 +304,7 @@ ${churchKnowledge(this.site)}`;
             isUrgent: Boolean(input.urgent),
             shareAnonymously: Boolean(input.shareWithTeam),
             guestName: str(input.name, 120) || undefined,
-            guestPhone: ctx.phone,
+            guestPhone: contact,
           },
           ctx.personId ?? undefined,
         );
@@ -300,7 +317,7 @@ ${churchKnowledge(this.site)}`;
           firstName: str(input.firstName, 60),
           lastName: str(input.lastName, 60),
           email,
-          phone: ctx.phone,
+          phone: contact,
           howHeard: `WhatsApp assistant${input.note ? `: ${str(input.note, 200)}` : ''}`,
         } as never);
         return 'Registered as a visitor; a welcome email is on its way and the welcome team will expect them.';
@@ -321,7 +338,8 @@ ${churchKnowledge(this.site)}`;
       this.prisma.waConversation.update({ where: { id: ctx.conversationId }, data: { status: WaConversationStatus.NEEDS_HUMAN } }),
     ]);
     const urgent = reason === WaHandoverReason.SAFEGUARDING;
-    await this.alertStaff(ctx.conversationId, `${urgent ? '🔴 ' : ''}WhatsApp: ${HANDOVER_LABEL[reason]}`, `${summary}\n\nFrom: ${ctx.phone}`, urgent);
+    const from = onWhatsApp(ctx.phone) ? `WhatsApp ${ctx.phone}` : isWeb(ctx.phone) ? 'the website chat (reply from the inbox while they are on the page)' : 'a staff test';
+    await this.alertStaff(ctx.conversationId, `${urgent ? '🔴 ' : ''}Assistant: ${HANDOVER_LABEL[reason]}`, `${summary}\n\nFrom: ${from}`, urgent);
   }
 
   private async alertStaff(conversationId: string, subject: string, body: string, urgent: boolean) {
@@ -344,11 +362,55 @@ ${churchKnowledge(this.site)}`;
   }
 
   private async reply(conversationId: string, phone: string, text: string, actions?: { tool: string; result: string }[]) {
-    // Staff test chats (Admin > Pastor's Assistant > Try it) never go to WhatsApp.
-    const sids = phone.startsWith('test-') ? [] : await this.whatsapp.send(phone, text);
+    // Website and staff test chats are read on the page; only WhatsApp is sent.
+    const sids = onWhatsApp(phone) ? await this.whatsapp.send(phone, text) : [];
     await this.prisma.waMessage.create({
       data: { conversationId, author: WaAuthor.ASSISTANT, body: text, twilioSid: sids[0], actions: actions?.length ? (actions as unknown as Prisma.InputJsonValue) : undefined },
     });
+  }
+
+  // ── Website chat ───────────────────────────────────────────────────────
+  // Visitors chat from any public page. The session id lives in their browser;
+  // staff replies from the inbox appear in the chat while it is open.
+  async webChat(sessionId: string, text: string) {
+    const key = `web-${sessionId}`;
+    const convo = await this.prisma.waConversation.upsert({
+      where: { phone: key },
+      create: { phone: key, profileName: 'Website visitor', lastInboundAt: new Date(), noticeSentAt: new Date() },
+      update: { lastInboundAt: new Date() },
+    });
+    if (convo.status === WaConversationStatus.OPTED_OUT) return this.webMessages(sessionId);
+    const lastHour = await this.prisma.waMessage.count({ where: { conversationId: convo.id, author: WaAuthor.USER, createdAt: { gte: new Date(Date.now() - 3_600_000) } } });
+    await this.prisma.waMessage.create({ data: { conversationId: convo.id, author: WaAuthor.USER, body: text } });
+    const ctx = { conversationId: convo.id, phone: key, personId: convo.personId };
+
+    if (looksLikeRisk(text)) {
+      await this.handover(ctx, WaHandoverReason.SAFEGUARDING, `Website chat may indicate risk: "${text.slice(0, 300)}"`);
+      await this.reply(convo.id, key, CRISIS_MESSAGE);
+    } else if (convo.status === WaConversationStatus.HUMAN) {
+      await this.alertStaff(convo.id, 'New website chat message', text.slice(0, 500), false);
+    } else if (lastHour >= HOURLY_LIMIT) {
+      if (lastHour === HOURLY_LIMIT) await this.reply(convo.id, key, "Thanks for all your messages! I'll pause here. Please email hello@rccgcarlisle.org and someone will get back to you.");
+    } else {
+      try {
+        const { answer, actions } = await this.think(ctx);
+        await this.reply(convo.id, key, answer, actions);
+      } catch (err) {
+        this.logger.error(`Website chat failed for ${convo.id}: ${(err as Error).message}`);
+        await this.handover(ctx, WaHandoverReason.OTHER, `The assistant could not answer: "${text.slice(0, 300)}"`);
+        await this.reply(convo.id, key, "Sorry, I'm having trouble answering right now. I've passed your message to the church office; you can also email hello@rccgcarlisle.org.");
+      }
+    }
+    return this.webMessages(sessionId);
+  }
+
+  // What the visitor sees: their messages and replies (no internal actions).
+  async webMessages(sessionId: string) {
+    const c = await this.prisma.waConversation.findUnique({
+      where: { phone: `web-${sessionId}` },
+      include: { messages: { orderBy: { createdAt: 'asc' }, select: { id: true, author: true, body: true, createdAt: true } } },
+    });
+    return { messages: c?.messages ?? [], staffReplying: c?.status === WaConversationStatus.HUMAN };
   }
 
   // Staff try the assistant from the admin inbox, without WhatsApp. It is the
@@ -384,7 +446,7 @@ ${churchKnowledge(this.site)}`;
   async list(filter?: 'NEEDS_HUMAN' | 'ALL') {
     return this.prisma.waConversation.findMany({
       where: {
-        phone: { not: { startsWith: 'test-' } },
+        NOT: { phone: { startsWith: 'test-' } },
         ...(filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {}),
       },
       orderBy: { updatedAt: 'desc' },
@@ -417,7 +479,7 @@ ${churchKnowledge(this.site)}`;
     if (!c.windowOpen) throw new NotFoundException('WhatsApp only allows replies within 24 hours of their last message. Please call or email them instead.');
     const staff = await this.prisma.person.findUnique({ where: { id: staffId }, select: { firstName: true } });
     const body = `${text.trim()}\n\n— ${staff?.firstName ?? 'Church office'}, RCCG CPC`;
-    const sids = await this.whatsapp.send(c.phone, body);
+    const sids = onWhatsApp(c.phone) ? await this.whatsapp.send(c.phone, body) : [];
     await this.prisma.$transaction([
       this.prisma.waMessage.create({ data: { conversationId: id, author: WaAuthor.STAFF, body, staffId, twilioSid: sids[0] } }),
       this.prisma.waConversation.update({ where: { id }, data: { status: WaConversationStatus.HUMAN } }),

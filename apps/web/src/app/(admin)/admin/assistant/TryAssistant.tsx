@@ -28,7 +28,9 @@ export function TryAssistant() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [msgs.length, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [msgs.length, busy]);
 
   async function send(e: FormEvent) {
     e.preventDefault();

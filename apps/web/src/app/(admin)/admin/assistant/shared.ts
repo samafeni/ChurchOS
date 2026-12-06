@@ -33,3 +33,6 @@ export function whenLabel(iso: string): string {
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   return today ? time : `${d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/London' })} ${time}`;
 }
+
+// Where a conversation happens: WhatsApp numbers start with +, website chats with web-.
+export const channelLabel = (phone: string) => (phone.startsWith('web-') ? 'Website chat' : phone.startsWith('+') ? `WhatsApp ${phone}` : 'Staff test');

@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
@@ -14,6 +15,16 @@ class StaffReplyDto {
   @IsString()
   @MinLength(1)
   @MaxLength(1400)
+  text!: string;
+}
+
+class WebChatDto {
+  @Matches(/^[a-zA-Z0-9-]{16,64}$/)
+  sessionId!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
   text!: string;
 }
 
@@ -51,6 +62,22 @@ export class AssistantController {
     }
     setImmediate(() => void this.assistant.handleInbound(body as InboundWhatsApp).catch((err) => this.logger.error(`Inbound WhatsApp failed: ${(err as Error).message}`)));
     return '<Response></Response>';
+  }
+
+  // Website chat (public). Tight rate limit: it costs money per message.
+  @Public()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Post('web')
+  web(@Body() dto: WebChatDto) {
+    return this.assistant.webChat(dto.sessionId, dto.text.trim());
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('web/:sessionId')
+  webMessages(@Param('sessionId') sessionId: string) {
+    if (!/^[a-zA-Z0-9-]{16,64}$/.test(sessionId)) throw new BadRequestException();
+    return this.assistant.webMessages(sessionId);
   }
 
   @Roles(...STAFF)

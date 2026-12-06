@@ -41,6 +41,7 @@ function harness(opts: { status?: string; noticeSentAt?: Date | null; claudeRepl
       upsert: jest.fn(async () => convo),
       update: jest.fn(async ({ data }: any) => Object.assign(convo, data)),
       findUniqueOrThrow: jest.fn(async () => ({ ...convo, person: null })),
+      findUnique: jest.fn(async () => ({ ...convo, messages: messages.map((m, i) => ({ id: String(i), ...m })) })),
     },
     waMessage: {
       create: jest.fn(async ({ data }: any) => {
@@ -168,6 +169,29 @@ describe('Pastor\'s Assistant', () => {
     const sent = h.claude.create.mock.calls[0][1];
     const assistantTurn = sent.find((m: any) => m.role === 'assistant');
     expect(assistantTurn.content).toContain('[Actions you took in this reply: request_appointment → Held (status REQUESTED)');
+  });
+
+  it('website chat: replies on the page, never on WhatsApp', async () => {
+    const h = harness();
+    h.convo.phone = 'web-abcdefghijklmnop';
+    const res = await h.svc.webChat('abcdefghijklmnop', 'What time is church?');
+    expect(h.claude.create).toHaveBeenCalled();
+    expect(res.messages.some((m: any) => m.body.includes('Services are at 10am'))).toBe(true);
+  });
+
+  it('website chat: asks for a mobile number before booking', async () => {
+    const h = harness();
+    const ctx = { conversationId: 'c1', phone: 'web-abcdefghijklmnop', personId: null };
+    expect(await h.svc.runTool('request_appointment', { startsAt: '2026-12-08T10:00:00.000Z', mode: 'ONLINE', fullName: 'Ada Obi' }, ctx)).toContain('ask for their mobile number');
+    expect(h.appointments.book).not.toHaveBeenCalled();
+    await h.svc.runTool('request_appointment', { startsAt: '2026-12-08T10:00:00.000Z', mode: 'ONLINE', fullName: 'Ada Obi', phone: '07700 900123' }, ctx);
+    expect(h.appointments.book).toHaveBeenCalledWith(expect.objectContaining({ guestPhone: '+447700900123' }), 'WEB');
+  });
+
+  it('website chat prompt tells the AI to ask for a phone', () => {
+    const h = harness();
+    expect(h.svc.systemPrompt('x', 'web-abc')).toContain('ask for their UK mobile number');
+    expect(h.svc.systemPrompt('x', '+447700900123')).toContain("already known; don't ask");
   });
 
   it('the system prompt carries the church facts and rules', () => {

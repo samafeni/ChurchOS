@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MessageCircle, ShieldAlert } from 'lucide-react';
 import { Badge, Card, CardBody, Container, EmptyState, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
-import { ConvoStatus, Reason, REASON, STATUS, whenLabel } from './shared';
+import { channelLabel, ConvoStatus, Reason, REASON, STATUS, whenLabel } from './shared';
 import { TryAssistant } from './TryAssistant';
 
 interface Row {
@@ -45,7 +45,7 @@ export default function AssistantInboxPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Pastor&apos;s Assistant</h1>
-          <p className="text-[15px] text-ink-soft">WhatsApp conversations. The assistant answers; anything it hands over appears here first.</p>
+          <p className="text-[15px] text-ink-soft">WhatsApp and website chats. The assistant answers; anything it hands over appears here first.</p>
         </div>
         <div className="flex rounded-xl bg-white p-1 ring-1 ring-ivory-line">
           {(['NEEDS_HUMAN', 'ALL'] as const).map((f) => (
@@ -88,7 +88,7 @@ export default function AssistantInboxPage() {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-midnight">{name}</span>
-                          <span className="text-[13px] text-ink-soft">{r.phone}</span>
+                          <span className="text-[13px] text-ink-soft">{channelLabel(r.phone)}</span>
                           <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
                         </span>
                         {r.handovers.map((h) => (

@@ -8,7 +8,7 @@ import { Badge, Button, Card, CardBody, Container, Spinner } from '@/components/
 import { useToast } from '@/components/ui/Toast';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
-import { ConvoStatus, Reason, REASON, STATUS, TOOL_LABEL, whenLabel } from '../shared';
+import { channelLabel, ConvoStatus, Reason, REASON, STATUS, TOOL_LABEL, whenLabel } from '../shared';
 
 interface Message {
   id: string;
@@ -50,7 +50,9 @@ export default function AssistantConversationPage() {
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [c?.messages.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [c?.messages.length]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -86,7 +88,7 @@ export default function AssistantConversationPage() {
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">{name}</h1>
           <p className="text-[15px] text-ink-soft">
-            {c.phone}
+            {channelLabel(c.phone)}
             {c.person && (
               <>
                 {' · '}
@@ -151,7 +153,9 @@ export default function AssistantConversationPage() {
         <p className="text-[15px] text-ink-soft">They sent STOP, so no messages can be sent here. Call or email them if needed.</p>
       ) : c.windowOpen ? (
         <form onSubmit={send} className="flex flex-col gap-2">
-          <label htmlFor="reply" className="text-[15px] font-medium text-midnight">Reply on WhatsApp as the church</label>
+          <label htmlFor="reply" className="text-[15px] font-medium text-midnight">
+            {c.phone.startsWith('web-') ? 'Reply in the website chat (they see it while the chat is open)' : 'Reply on WhatsApp as the church'}
+          </label>
           <textarea
             id="reply"
             rows={3}
@@ -167,8 +171,9 @@ export default function AssistantConversationPage() {
         </form>
       ) : (
         <p className="rounded-xl bg-white p-4 text-[15px] text-ink-soft ring-1 ring-ivory-line">
-          WhatsApp only allows replies within 24 hours of their last message. Please call them on {c.phone}
-          {c.person?.email ? ` or email ${c.person.email}` : ''}.
+          {c.phone.startsWith('web-')
+            ? 'This website visitor has not written for over 24 hours, so they are unlikely to see a reply here. Use any contact details they gave in the chat.'
+            : `WhatsApp only allows replies within 24 hours of their last message. Please call them on ${c.phone}${c.person?.email ? ` or email ${c.person.email}` : ''}.`}
         </p>
       )}
     </Container>

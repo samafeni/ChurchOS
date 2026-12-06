@@ -14,6 +14,9 @@ export const churchProfile = {
   email: 'hello@rccgcarlisle.org',
   facebookUrl: 'https://www.facebook.com/rccgcarlisle',
   whatsappCommunityLink: 'https://chat.whatsapp.com/EvqeSAnlJ6mCsoXNFLmHEj',
+  // The Pastor's Assistant on WhatsApp (digits only, no +). Empty until the
+  // number is bought and approved by Meta; the green button appears once set.
+  assistantWhatsapp: '',
   socialHandle: '@rccgcarlisle',
   socialPlatforms: ['YouTube', 'Facebook', 'Instagram', 'TikTok'],
   serviceTimes: [
