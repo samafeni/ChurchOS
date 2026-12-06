@@ -13,6 +13,13 @@ interface Msg {
   actions: { tool: string; result: string }[] | null;
 }
 
+// WhatsApp formatting: *bold* and _italic_, shown as they look on a phone.
+function waText(t: string) {
+  return t.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part, i) =>
+    /^\*[^*]+\*$/.test(part) ? <strong key={i}>{part.slice(1, -1)}</strong> : /^_[^_]+_$/.test(part) ? <em key={i}>{part.slice(1, -1)}</em> : part,
+  );
+}
+
 // Chat with the real assistant here, without WhatsApp. Anything it does
 // (holding an appointment, sending a prayer request) really happens.
 export function TryAssistant() {
@@ -63,7 +70,7 @@ export function TryAssistant() {
           {!msgs.length && <p className="m-auto text-[14px] text-ink-soft">Try: &quot;What time is church on Sunday?&quot; or &quot;Can I book to see the pastor?&quot;</p>}
           {msgs.map((m) => (
             <div key={m.id} className={`flex flex-col ${m.author === 'USER' ? 'items-end' : 'items-start'}`}>
-              <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[15px] shadow-sm ${m.author === 'USER' ? 'bg-[#D9FDD3]' : 'bg-white'}`}>{m.body}</div>
+              <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[15px] shadow-sm ${m.author === 'USER' ? 'bg-[#D9FDD3]' : 'bg-white'}`}>{waText(m.body)}</div>
               {m.actions?.length ? (
                 <span className="mt-1 flex flex-wrap gap-1">
                   {m.actions.map((a, i) => (
