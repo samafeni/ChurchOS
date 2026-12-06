@@ -148,7 +148,7 @@ function SignIn() {
         <Link href="/create-account" className="font-semibold text-midnight underline">Set up your account</Link>
       </p>
       <p className="rounded-xl bg-white/70 px-4 py-3 text-center text-[15px] text-[#3E4456] ring-1 ring-ivory-line">
-        Church staff: sign in with your <strong className="font-semibold text-midnight">@rccgcarlisle.org</strong> email to reach the admin dashboard.
+        Church staff and heads of department: sign in with your usual account. The admin dashboard appears once a pastor has given you access.
       </p>
     </div>
   );
