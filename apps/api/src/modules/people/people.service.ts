@@ -714,6 +714,9 @@ export class PeopleService {
     const limit = Math.min(params.limit ?? 25, 100);
 
     const where: Prisma.PersonWhereInput = {
+      // Deleted people stay as anonymised records (so giving totals still add
+      // up) but don't belong in the people list.
+      NOT: { email: { endsWith: '@deleted.invalid' } },
       ...(params.status ? { status: params.status as PersonStatus } : {}),
       ...(params.pastoralStatus ? { pastoralStatus: params.pastoralStatus as never } : {}),
       ...(params.teamId ? { teamMemberships: { some: { teamId: params.teamId } } } : {}),
