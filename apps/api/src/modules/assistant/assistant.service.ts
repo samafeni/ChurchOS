@@ -1,0 +1,402 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NotificationType, Prisma, WaAuthor, WaConversationStatus, WaHandoverReason } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { AppointmentsService } from '../appointments/appointments.service';
+import { PrayerService } from '../prayer/prayer.service';
+import { EventsService } from '../events/events.service';
+import { SermonsService } from '../sermons/sermons.service';
+import { PeopleService } from '../people/people.service';
+import { SmsService } from '../mail/sms.service';
+import { londonLabel } from '../../common/time/london';
+import { ChatMessage, ClaudeClient, Block } from './claude.client';
+import { WhatsAppService } from './whatsapp.service';
+import { churchKnowledge } from './knowledge';
+import { CRISIS_MESSAGE, looksLikeRisk } from './safety';
+import { TOOLS, ToolContext, ToolInput, asMode, asReason, str } from './assistant.tools';
+
+export interface InboundWhatsApp {
+  From?: string;
+  Body?: string;
+  ProfileName?: string;
+  MessageSid?: string;
+  NumMedia?: string;
+}
+
+const HISTORY = 20; // messages of context given to the AI
+const MAX_STEPS = 6; // tool rounds per reply
+const HOURLY_LIMIT = 30; // messages per number per hour, to cap cost and abuse
+const HANDOVER_LABEL: Record<WaHandoverReason, string> = {
+  SAFEGUARDING: 'URGENT pastoral / safeguarding',
+  ASKED_FOR_PERSON: 'Asked to speak to a person',
+  MONEY: 'Money / giving',
+  COMPLAINT: 'Complaint',
+  ENQUIRY: 'Enquiry',
+  OTHER: 'Needs a person',
+};
+
+// The Pastor's Assistant: the church's front door on WhatsApp. Answers
+// questions, books appointments (held for the pastor to confirm), takes
+// prayer requests, registers visitors and hands anything sensitive to people.
+@Injectable()
+export class AssistantService {
+  private readonly logger = new Logger(AssistantService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    private readonly claude: ClaudeClient,
+    private readonly whatsapp: WhatsAppService,
+    private readonly notifications: NotificationsService,
+    private readonly sms: SmsService,
+    private readonly appointments: AppointmentsService,
+    private readonly prayer: PrayerService,
+    private readonly events: EventsService,
+    private readonly sermons: SermonsService,
+    private readonly people: PeopleService,
+  ) {}
+
+  private get site(): string {
+    return (this.config.get<string>('frontendUrl') ?? 'https://rccgcarlisle.org').replace(/\/$/, '');
+  }
+
+  // ── Inbound ────────────────────────────────────────────────────────────
+  async handleInbound(msg: InboundWhatsApp): Promise<void> {
+    const phone = (msg.From ?? '').replace(/^whatsapp:/, '').trim();
+    const text = (msg.Body ?? '').trim();
+    if (!/^\+\d{8,15}$/.test(phone)) return;
+
+    const person = await this.prisma.person.findFirst({ where: { phone }, select: { id: true } });
+    const convo = await this.prisma.waConversation.upsert({
+      where: { phone },
+      create: { phone, profileName: msg.ProfileName?.slice(0, 80), personId: person?.id, lastInboundAt: new Date() },
+      update: { profileName: msg.ProfileName?.slice(0, 80) || undefined, lastInboundAt: new Date(), ...(person ? { personId: person.id } : {}) },
+    });
+
+    // Twilio retries webhooks: the message id makes each one count once.
+    try {
+      await this.prisma.waMessage.create({
+        data: { conversationId: convo.id, author: WaAuthor.USER, body: text || (Number(msg.NumMedia) > 0 ? '[photo or file]' : ''), twilioSid: msg.MessageSid },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return;
+      throw err;
+    }
+
+    // Opt out / back in.
+    if (/^(stop|unsubscribe|stop all)$/i.test(text)) {
+      await this.prisma.waConversation.update({ where: { id: convo.id }, data: { status: WaConversationStatus.OPTED_OUT } });
+      await this.reply(convo.id, phone, "You won't get any more messages from us here. If you ever want to talk again, just send START. God bless you.");
+      return;
+    }
+    if (convo.status === WaConversationStatus.OPTED_OUT) {
+      if (!/^start$/i.test(text)) return;
+      await this.prisma.waConversation.update({ where: { id: convo.id }, data: { status: WaConversationStatus.OPEN } });
+    }
+
+    // Safety first, before any AI.
+    if (looksLikeRisk(text)) {
+      await this.handover({ conversationId: convo.id, phone, personId: convo.personId }, WaHandoverReason.SAFEGUARDING, `Message may indicate risk: "${text.slice(0, 300)}"`);
+      await this.reply(convo.id, phone, CRISIS_MESSAGE);
+      return;
+    }
+
+    // A member of staff has taken over: stay quiet, but let them know.
+    if (convo.status === WaConversationStatus.HUMAN) {
+      await this.alertStaff(convo.id, `New WhatsApp message from ${convo.profileName ?? phone}`, text.slice(0, 500), false);
+      return;
+    }
+
+    const lastHour = await this.prisma.waMessage.count({ where: { conversationId: convo.id, author: WaAuthor.USER, createdAt: { gte: new Date(Date.now() - 3_600_000) } } });
+    if (lastHour > HOURLY_LIMIT) {
+      if (lastHour === HOURLY_LIMIT + 1) await this.reply(convo.id, phone, "Thanks for all your messages! I'll pause here; someone from the church will get back to you.");
+      return;
+    }
+
+    if (!text) {
+      await this.reply(convo.id, phone, "Thanks! I can only read text messages for now. Could you type what you'd like help with?");
+      return;
+    }
+
+    let answer: string;
+    let actions: { tool: string; result: string }[] = [];
+    try {
+      ({ answer, actions } = await this.think({ conversationId: convo.id, phone, personId: convo.personId }));
+    } catch (err) {
+      this.logger.error(`Assistant failed for ${convo.id}: ${(err as Error).message}`);
+      await this.handover({ conversationId: convo.id, phone, personId: convo.personId }, WaHandoverReason.OTHER, `The assistant could not answer: "${text.slice(0, 300)}"`);
+      answer = "Sorry, I'm having trouble answering right now. I've passed your message to the church office and someone will get back to you soon.";
+    }
+
+    if (!convo.noticeSentAt) {
+      answer +=
+        `\n\n_I'm the church's AI assistant. Messages are kept for 12 months to help us care for you, and some are read by church staff. ` +
+        `Privacy: ${this.site}/privacy-policy · Reply STOP to stop._`;
+      await this.prisma.waConversation.update({ where: { id: convo.id }, data: { noticeSentAt: new Date() } });
+    }
+    await this.reply(convo.id, phone, answer, actions);
+  }
+
+  // ── The AI loop ────────────────────────────────────────────────────────
+  async think(ctx: ToolContext): Promise<{ answer: string; actions: { tool: string; result: string }[] }> {
+    if (!this.claude.isConfigured) throw new Error('ANTHROPIC_API_KEY not set');
+
+    const [rows, convo] = await Promise.all([
+      this.prisma.waMessage.findMany({ where: { conversationId: ctx.conversationId }, orderBy: { createdAt: 'desc' }, take: HISTORY }),
+      this.prisma.waConversation.findUniqueOrThrow({
+        where: { id: ctx.conversationId },
+        include: { person: { select: { firstName: true, lastName: true, email: true } } },
+      }),
+    ]);
+
+    // Oldest first; merge same-side turns (the API wants user/assistant alternating).
+    const messages: ChatMessage[] = [];
+    for (const m of rows.reverse()) {
+      const role = m.author === WaAuthor.USER ? 'user' : 'assistant';
+      const content = m.author === WaAuthor.STAFF ? `[Church staff replied] ${m.body}` : m.body;
+      const last = messages[messages.length - 1];
+      if (last && last.role === role) last.content = `${last.content as string}\n${content}`;
+      else messages.push({ role, content });
+    }
+    while (messages.length && messages[0].role !== 'user') messages.shift();
+
+    const who = convo.person
+      ? `This is ${convo.person.firstName} ${convo.person.lastName}, who is on the church's records${convo.person.email ? ` (email ${convo.person.email})` : ''}.`
+      : `WhatsApp name: ${convo.profileName ?? 'unknown'}. Not yet linked to a church record.`;
+    const system = this.systemPrompt(who, ctx.phone);
+
+    const actions: { tool: string; result: string }[] = [];
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const reply = await this.claude.create(system, messages, TOOLS);
+      const uses = reply.content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
+      if (!uses.length || reply.stop_reason !== 'tool_use') {
+        const answer = reply.content
+          .filter((b): b is Extract<Block, { type: 'text' }> => b.type === 'text')
+          .map((b) => b.text)
+          .join('\n')
+          .trim();
+        return { answer: answer || 'Sorry, could you say that another way?', actions };
+      }
+      messages.push({ role: 'assistant', content: reply.content });
+      const results: Block[] = [];
+      for (const u of uses) {
+        let result: string;
+        let isError = false;
+        try {
+          result = await this.runTool(u.name, u.input ?? {}, ctx);
+        } catch (err) {
+          result = `Failed: ${(err as Error).message}`;
+          isError = true;
+        }
+        actions.push({ tool: u.name, result: result.slice(0, 300) });
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: result, ...(isError ? { is_error: true } : {}) });
+      }
+      messages.push({ role: 'user', content: results });
+    }
+    return { answer: "Thanks for your patience. I've noted everything; someone from the church will follow up if anything's still outstanding.", actions };
+  }
+
+  systemPrompt(who: string, phone: string): string {
+    const now = londonLabel(new Date());
+    return `You are the Pastor's Assistant for RCCG Carlisle Prayer Chapel, answering on WhatsApp on behalf of the church office. You keep the church's front door open: warm, welcoming, prayerful, and practical.
+
+HOW TO WRITE
+- WhatsApp style: short, friendly messages (usually under 80 words). Plain text; *bold* sparingly; no markdown headings or tables. British English. Dates as "Sunday 13 December, 10:00am" (UK time).
+- Greet people warmly; use their first name once you know it. It's fine to say "God bless".
+- Be honest that you are an AI assistant if asked. Never pretend to be Pastor Sam or a human.
+
+WHAT YOU DO
+- Answer questions about the church from CHURCH FACTS below and your tools. If you don't know, say so and offer to pass it to the office (hand_over_to_person, reason ENQUIRY). Never invent times, people, prices or policies.
+- Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until Pastor Sam confirms*, and they'll hear back here.
+- Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
+- Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
+- Direct people to the right page or resource with a link from CHURCH FACTS.
+
+ALWAYS HAND TO A PERSON (hand_over_to_person) and tell them someone will be in touch, usually within one working day:
+- They ask for a person, a pastor or a call back (ASKED_FOR_PERSON).
+- Money: giving problems, refunds, Gift Aid records, financial hardship (MONEY). You may still share the public giving details.
+- Complaints or anything about how someone was treated (COMPLAINT).
+- Any sign of danger, abuse, self-harm, a child at risk, or a crisis (SAFEGUARDING): be gentle, give 999 for immediate danger and Samaritans 116 123, and hand over at once.
+
+NEVER
+- Give medical, legal, immigration or financial advice; suggest a professional and offer a pastor.
+- Share anyone else's personal details, or confirm whether someone attends the church.
+- Ask for card numbers, bank logins or passwords. Take no payments.
+- Discuss politics, or criticise other churches or faiths. Stay kind if someone is rude; you may end with a blessing.
+
+CONTEXT
+- Now (UK): ${now}. Their WhatsApp number: ${phone} (already known; don't ask for it).
+- ${who}
+
+CHURCH FACTS
+${churchKnowledge(this.site)}`;
+  }
+
+  // ── Tools ──────────────────────────────────────────────────────────────
+  async runTool(name: string, input: ToolInput, ctx: ToolContext): Promise<string> {
+    switch (name) {
+      case 'get_upcoming_events': {
+        const list = await this.events.findUpcomingPublic(6);
+        if (!list.length) return 'No upcoming events are published.';
+        return list
+          .map((e) => `- ${e.title}: ${londonLabel(e.startsAt)}${e.venue ? `, ${e.venue}` : ''}${e.onlineJoinLink ? ` (online: ${e.onlineJoinLink})` : ''} — ${this.site}/events/${e.id}`)
+          .join('\n');
+      }
+      case 'get_latest_sermons': {
+        const list = await this.sermons.findPublishedPublic(3);
+        if (!list.length) return `No sermons are online yet. Archive: ${this.site}/watch`;
+        return list.map((s) => `- "${s.title}"${s.speaker ? ` by ${s.speaker.name}` : ''} — ${this.site}/watch/${s.id}`).join('\n');
+      }
+      case 'get_free_appointment_slots': {
+        const slots = await this.appointments.freeSlots();
+        if (!slots.length) return 'No free times in the next four weeks. Offer to pass a request to the office instead.';
+        return slots
+          .slice(0, 20)
+          .map((s) => `startsAt=${s.startsAt} | ${s.label}`)
+          .join('\n');
+      }
+      case 'request_appointment': {
+        const appt = await this.appointments.book(
+          {
+            scheduledAt: str(input.startsAt, 40),
+            mode: asMode(input.mode),
+            guestName: str(input.fullName, 120),
+            guestEmail: str(input.email, 254) || undefined,
+            guestPhone: ctx.phone,
+            reason: str(input.reason, 500) || undefined,
+          },
+          'WHATSAPP',
+        );
+        return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. Pastor Sam will confirm; they'll be told on WhatsApp.`;
+      }
+      case 'send_prayer_request': {
+        const pr = await this.prayer.create(
+          {
+            category: str(input.category, 40) || 'Other',
+            request: str(input.request, 2000),
+            isUrgent: Boolean(input.urgent),
+            shareAnonymously: Boolean(input.shareWithTeam),
+            guestName: str(input.name, 120) || undefined,
+            guestPhone: ctx.phone,
+          },
+          ctx.personId ?? undefined,
+        );
+        return `Prayer request received (ref ${pr.id.slice(0, 8)}).${pr.isUrgent ? ' Pastors alerted as urgent.' : ''}`;
+      }
+      case 'plan_a_visit': {
+        const email = str(input.email, 254);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'That email does not look right; ask them to check it.';
+        await this.people.createVisitor({
+          firstName: str(input.firstName, 60),
+          lastName: str(input.lastName, 60),
+          email,
+          phone: ctx.phone,
+          howHeard: `WhatsApp assistant${input.note ? `: ${str(input.note, 200)}` : ''}`,
+        } as never);
+        return 'Registered as a visitor; a welcome email is on its way and the welcome team will expect them.';
+      }
+      case 'hand_over_to_person': {
+        await this.handover(ctx, asReason(input.reason), str(input.summary, 600) || 'Needs a person');
+        return 'Handed over. Staff have been told and will reply here or call, usually within one working day.';
+      }
+      default:
+        return `Unknown tool ${name}`;
+    }
+  }
+
+  // ── Handover & staff ───────────────────────────────────────────────────
+  async handover(ctx: ToolContext, reason: WaHandoverReason, summary: string) {
+    await this.prisma.$transaction([
+      this.prisma.waHandover.create({ data: { conversationId: ctx.conversationId, reason, summary } }),
+      this.prisma.waConversation.update({ where: { id: ctx.conversationId }, data: { status: WaConversationStatus.NEEDS_HUMAN } }),
+    ]);
+    const urgent = reason === WaHandoverReason.SAFEGUARDING;
+    await this.alertStaff(ctx.conversationId, `${urgent ? '🔴 ' : ''}WhatsApp: ${HANDOVER_LABEL[reason]}`, `${summary}\n\nFrom: ${ctx.phone}`, urgent);
+  }
+
+  private async alertStaff(conversationId: string, subject: string, body: string, urgent: boolean) {
+    const link = `${this.site}/admin/assistant/${conversationId}`;
+    const admins = await this.notifications.superAdmins();
+    this.notifications.deliver(
+      admins.map((a) => ({ ...a })),
+      {
+        type: NotificationType.PRAYER,
+        subject,
+        body: `${body}\n\nOpen the conversation: ${link}`,
+        templateKey: urgent ? 'assistant.urgent' : 'assistant.handover',
+        respectPreferences: false,
+      },
+    );
+    if (urgent) {
+      const phones = await this.prisma.person.findMany({ where: { id: { in: admins.map((a) => a.id) }, phone: { not: null } }, select: { id: true, phone: true } });
+      for (const p of phones) await this.sms.send({ to: p.phone, personId: p.id, templateKey: 'assistant.urgent', body: `URGENT from the WhatsApp assistant: someone may need help now. ${link}` });
+    }
+  }
+
+  private async reply(conversationId: string, phone: string, text: string, actions?: { tool: string; result: string }[]) {
+    const sids = await this.whatsapp.send(phone, text);
+    await this.prisma.waMessage.create({
+      data: { conversationId, author: WaAuthor.ASSISTANT, body: text, twilioSid: sids[0], actions: actions?.length ? (actions as unknown as Prisma.InputJsonValue) : undefined },
+    });
+  }
+
+  // Admin inbox
+  async list(filter?: 'NEEDS_HUMAN' | 'ALL') {
+    return this.prisma.waConversation.findMany({
+      where: filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {},
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+      include: {
+        person: { select: { id: true, firstName: true, lastName: true } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, author: true, createdAt: true } },
+        handovers: { where: { resolvedAt: null }, select: { id: true, reason: true, summary: true, createdAt: true } },
+      },
+    });
+  }
+
+  async get(id: string) {
+    const c = await this.prisma.waConversation.findUnique({
+      where: { id },
+      include: {
+        person: { select: { id: true, firstName: true, lastName: true, email: true } },
+        messages: { orderBy: { createdAt: 'asc' } },
+        handovers: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+    if (!c) throw new NotFoundException('Conversation not found');
+    const windowOpen = !!c.lastInboundAt && Date.now() - c.lastInboundAt.getTime() < 24 * 3_600_000;
+    return { ...c, windowOpen };
+  }
+
+  // Staff reply: the assistant goes quiet until handed back.
+  async staffReply(id: string, staffId: string, text: string) {
+    const c = await this.get(id);
+    if (!c.windowOpen) throw new NotFoundException('WhatsApp only allows replies within 24 hours of their last message. Please call or email them instead.');
+    const staff = await this.prisma.person.findUnique({ where: { id: staffId }, select: { firstName: true } });
+    const body = `${text.trim()}\n\n— ${staff?.firstName ?? 'Church office'}, RCCG CPC`;
+    const sids = await this.whatsapp.send(c.phone, body);
+    await this.prisma.$transaction([
+      this.prisma.waMessage.create({ data: { conversationId: id, author: WaAuthor.STAFF, body, staffId, twilioSid: sids[0] } }),
+      this.prisma.waConversation.update({ where: { id }, data: { status: WaConversationStatus.HUMAN } }),
+    ]);
+    return this.get(id);
+  }
+
+  async setMode(id: string, staffId: string, mode: 'HUMAN' | 'ASSISTANT') {
+    await this.get(id);
+    await this.prisma.waConversation.update({ where: { id }, data: { status: mode === 'HUMAN' ? WaConversationStatus.HUMAN : WaConversationStatus.OPEN } });
+    if (mode === 'ASSISTANT') {
+      await this.prisma.waHandover.updateMany({ where: { conversationId: id, resolvedAt: null }, data: { resolvedAt: new Date(), resolvedById: staffId } });
+    }
+    return this.get(id);
+  }
+
+  // GDPR: messages older than 12 months are deleted (daily job).
+  async purgeOld(now = new Date()) {
+    const cutoff = new Date(now.getTime() - 365 * 86_400_000);
+    const { count } = await this.prisma.waMessage.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    await this.prisma.waConversation.deleteMany({ where: { updatedAt: { lt: cutoff }, messages: { none: {} } } });
+    return count;
+  }
+}

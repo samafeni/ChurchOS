@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { londonDate, londonLabel, londonToUtc } from '../../common/time/london';
+import { WhatsAppService } from '../assistant/whatsapp.service';
 import { CreateAppointmentDto, RespondAppointmentDto, SetAvailabilityDto } from './dto/create-appointment.dto';
 
 const BOOK_AHEAD_DAYS = 28;
@@ -20,6 +21,7 @@ export class AppointmentsService {
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
     private readonly notifications: NotificationsService,
+    private readonly whatsapp: WhatsAppService,
   ) {}
 
   async findAvailability() {
@@ -62,7 +64,9 @@ export class AppointmentsService {
     return slots;
   }
 
-  async book(dto: CreateAppointmentDto) {
+  // source WHATSAPP: booked by the Pastor's Assistant; email is optional and
+  // updates go back to the person on WhatsApp.
+  async book(dto: Omit<CreateAppointmentDto, 'guestEmail'> & { guestEmail?: string }, source: 'WEB' | 'WHATSAPP' = 'WEB') {
     const scheduledAt = new Date(dto.scheduledAt);
     const free = await this.freeSlots();
     if (!free.some((s) => new Date(s.startsAt).getTime() === scheduledAt.getTime())) {
@@ -71,8 +75,10 @@ export class AppointmentsService {
 
     const parishId = await this.parishes.getActiveParishId();
     const venue = dto.mode === AppointmentMode.IN_PERSON ? (await this.parishes.getActiveSettings()).address : undefined;
-    const email = dto.guestEmail.trim().toLowerCase();
-    const person = await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, phone: true } });
+    const email = dto.guestEmail?.trim().toLowerCase() || null;
+    const person = email
+      ? await this.prisma.person.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, phone: true } })
+      : await this.prisma.person.findFirst({ where: { phone: dto.guestPhone }, select: { id: true, phone: true } });
     if (person && !person.phone) await this.prisma.person.update({ where: { id: person.id }, data: { phone: dto.guestPhone } });
 
     const appt = await this.prisma.appointment.create({
@@ -86,13 +92,14 @@ export class AppointmentsService {
         guestEmail: email,
         guestPhone: dto.guestPhone,
         reason: dto.reason?.trim() || undefined,
+        source,
       },
     });
 
     const admins = await this.notifications.superAdmins();
     this.notifications.deliver(admins, {
       type: NotificationType.ANNOUNCEMENT,
-      subject: `Appointment request: ${appt.guestName}`,
+      subject: `Appointment request: ${appt.guestName}${source === 'WHATSAPP' ? ' (via WhatsApp assistant)' : ''}`,
       body: `${appt.guestName} would like to meet ${appt.mode === AppointmentMode.ONLINE ? 'online' : 'in person'} on ${londonLabel(scheduledAt)}.${appt.reason ? `\n\nAbout: ${appt.reason}` : ''}\n\nConfirm, move or decline it in Admin > Appointments.`,
       templateKey: 'appointment.request-admin',
       respectPreferences: false,
@@ -145,6 +152,9 @@ export class AppointmentsService {
     if (note) body += `\n\nNote from the pastor: ${note}`;
     if (updated.status === AppointmentStatus.CONFIRMED) body += `\n\nAdd it to your calendar: ${this.calendarLink(updated.id)}`;
     await this.tell(updated, subject, body);
+    if (updated.source === 'WHATSAPP' && updated.guestPhone) {
+      await this.whatsapp.send(updated.guestPhone, `*${subject}*\n\n${body.replace(/reply to this email/g, 'reply here')}`).catch(() => undefined);
+    }
     return updated;
   }
 

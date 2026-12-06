@@ -32,6 +32,17 @@ export default () => ({
     accountSid: process.env.TWILIO_ACCOUNT_SID,
     authToken: process.env.TWILIO_AUTH_TOKEN,
     phoneNumber: process.env.TWILIO_PHONE_NUMBER,
+    // The WhatsApp sender, e.g. whatsapp:+447000000000 (or the sandbox
+    // whatsapp:+14155238886 while testing).
+    whatsappFrom: process.env.TWILIO_WHATSAPP_FROM,
+    // Only if Twilio calls a different address than <FRONTEND_URL>/api/assistant/whatsapp.
+    webhookUrl: process.env.TWILIO_WEBHOOK_URL,
+  },
+
+  // The Pastor's Assistant (WhatsApp) thinks with Claude.
+  anthropic: {
+    apiKey: process.env.ANTHROPIC_API_KEY,
+    model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5',
   },
 
   bunny: {

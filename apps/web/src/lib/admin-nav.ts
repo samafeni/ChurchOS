@@ -50,6 +50,7 @@ export const ADMIN_NAV: NavGroup[] = [
     label: 'Pastoral care',
     icon: HeartHandshake,
     links: [
+      { href: '/admin/assistant', label: "Pastor's Assistant", keywords: 'whatsapp ai agent inbox chat receptionist handover' },
       { href: '/admin/prayer', label: 'Prayer requests', keywords: 'pray' },
       { href: '/admin/appointments', label: 'Appointments', keywords: 'book meeting pastor availability times' },
       { href: '/admin/testimonies', label: 'Testimonies', keywords: 'testimony praise report' },

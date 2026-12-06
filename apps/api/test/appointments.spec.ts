@@ -11,7 +11,7 @@ describe('appointment slots', () => {
       appointmentAvailability: { findMany: jest.fn(async () => [tuesday]) },
       appointment: { findMany: jest.fn(async () => [{ scheduledAt: taken }]) },
     };
-    const svc = new AppointmentsService(prisma as any, {} as any, {} as any);
+    const svc = new AppointmentsService(prisma as any, {} as any, {} as any, {} as any);
     const slots = await svc.freeSlots(new Date('2026-12-07T09:00:00Z'));
     expect(slots[0].startsAt).toBe('2026-12-08T10:00:00.000Z');
     expect(slots.map((s) => s.startsAt)).not.toContain(taken.toISOString());
@@ -24,7 +24,7 @@ describe('appointment slots', () => {
       appointmentAvailability: { findMany: jest.fn(async () => [tuesday]) },
       appointment: { findMany: jest.fn(async () => []) },
     };
-    const svc = new AppointmentsService(prisma as any, {} as any, {} as any);
+    const svc = new AppointmentsService(prisma as any, {} as any, {} as any, {} as any);
     await expect(
       svc.book({ mode: 'IN_PERSON', scheduledAt: '2026-12-08T10:30:00Z', guestName: 'A', guestEmail: 'a@x.com' } as any),
     ).rejects.toThrow('no longer available');

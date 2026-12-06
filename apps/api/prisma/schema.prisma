@@ -436,6 +436,7 @@ model Person {
   @@index([parishId])
   @@index([status])
   @@index([pastoralStatus])
+  waConversations WaConversation[]
 }
 
 // Safeguarding: a member the pastors are looking after closely. Separate
@@ -1067,6 +1068,8 @@ model Appointment {
   reminderSentAt DateTime?
 
   createdAt DateTime @default(now())
+  // Where the request came from: WEB or WHATSAPP (the assistant).
+  source String @default("WEB")
 }
 
 // ============================================================
@@ -1269,4 +1272,75 @@ model FollowUpLog {
 
   @@unique([personId, key])
   @@index([sentAt])
+}
+
+// ─── Pastor's Assistant (WhatsApp agent) ─────────────────────────────────
+// One conversation per WhatsApp number. Messages are kept 12 months, then
+// deleted by the daily job (privacy notice says so).
+enum WaConversationStatus {
+  OPEN // the assistant is answering
+  NEEDS_HUMAN // handed over, waiting for staff
+  HUMAN // staff have taken over; the assistant stays quiet
+  OPTED_OUT // sent STOP
+}
+
+enum WaAuthor {
+  USER
+  ASSISTANT
+  STAFF
+}
+
+enum WaHandoverReason {
+  SAFEGUARDING
+  ASKED_FOR_PERSON
+  MONEY
+  COMPLAINT
+  ENQUIRY
+  OTHER
+}
+
+model WaConversation {
+  id            String               @id @default(uuid())
+  phone         String               @unique // E.164, e.g. +447700900123
+  profileName   String?
+  personId      String?
+  person        Person?              @relation(fields: [personId], references: [id])
+  status        WaConversationStatus @default(OPEN)
+  noticeSentAt  DateTime?
+  lastInboundAt DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  messages  WaMessage[]
+  handovers WaHandover[]
+
+  @@index([status, updatedAt])
+}
+
+model WaMessage {
+  id             String         @id @default(uuid())
+  conversationId String
+  conversation   WaConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author         WaAuthor
+  body           String
+  twilioSid      String?        @unique
+  staffId        String?
+  // What the assistant did (tool names and short results), for staff to see.
+  actions        Json?
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model WaHandover {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   WaConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  reason         WaHandoverReason
+  summary        String
+  resolvedAt     DateTime?
+  resolvedById   String?
+  createdAt      DateTime         @default(now())
+
+  @@index([resolvedAt, createdAt])
 }

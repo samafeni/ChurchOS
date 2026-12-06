@@ -1,0 +1,94 @@
+import { AppointmentMode, WaHandoverReason } from '@prisma/client';
+import type { ToolSpec } from './claude.client';
+
+// The actions the Pastor's Assistant can take. Each one is small, does one
+// real thing in ChurchOS, and returns a short plain-text result for the AI.
+export const TOOLS: ToolSpec[] = [
+  {
+    name: 'get_upcoming_events',
+    description: 'List the next church events and services (date, time, place, online link). Use before answering "what\'s on" or event questions.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_latest_sermons',
+    description: 'List the most recent sermons with links to watch.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_free_appointment_slots',
+    description: "List Pastor Sam's free appointment times for the next four weeks (UK time). Always call this before offering times; never invent times.",
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'request_appointment',
+    description:
+      'Hold an appointment with the pastor at one of the free times. It stays a request until the pastor confirms; the person is told on WhatsApp. Only call once you have their full name, the exact slot (startsAt from get_free_appointment_slots), in person or online, and a short reason (optional).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        startsAt: { type: 'string', description: 'The startsAt value of the chosen slot, exactly as returned' },
+        mode: { type: 'string', enum: ['IN_PERSON', 'ONLINE'] },
+        fullName: { type: 'string' },
+        email: { type: 'string', description: 'Optional, for a calendar invite' },
+        reason: { type: 'string', description: 'Optional, short and private' },
+      },
+      required: ['startsAt', 'mode', 'fullName'],
+    },
+  },
+  {
+    name: 'send_prayer_request',
+    description: 'Pass a prayer request to the prayer team. Ask whether it is urgent and whether it may be shared (anonymously) with the wider prayer team.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        request: { type: 'string' },
+        category: { type: 'string', enum: ['Health', 'Family', 'Work', 'Finances', 'Spiritual growth', 'Thanksgiving', 'Other'] },
+        urgent: { type: 'boolean' },
+        shareWithTeam: { type: 'boolean', description: 'May the prayer team see it (without their name)?' },
+      },
+      required: ['name', 'request', 'category', 'urgent', 'shareWithTeam'],
+    },
+  },
+  {
+    name: 'plan_a_visit',
+    description:
+      'Register someone who would like to visit, so the welcome team expects them and can follow up. Needs first name, surname and email (to send the welcome).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        firstName: { type: 'string' },
+        lastName: { type: 'string' },
+        email: { type: 'string' },
+        note: { type: 'string', description: 'e.g. which Sunday, coming with children, needs parking' },
+      },
+      required: ['firstName', 'lastName', 'email'],
+    },
+  },
+  {
+    name: 'hand_over_to_person',
+    description:
+      'Pass the conversation to church staff. Use when: they ask for a person/pastor; anything about money problems, giving records or refunds; a complaint; a question you cannot answer from what you know; or any pastoral/safeguarding concern. Write a short summary staff can act on.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        reason: { type: 'string', enum: ['SAFEGUARDING', 'ASKED_FOR_PERSON', 'MONEY', 'COMPLAINT', 'ENQUIRY', 'OTHER'] },
+        summary: { type: 'string', description: 'Who they are and what they need, in 1-3 sentences' },
+      },
+      required: ['reason', 'summary'],
+    },
+  },
+];
+
+export interface ToolContext {
+  conversationId: string;
+  phone: string;
+  personId: string | null;
+}
+
+export type ToolInput = Record<string, unknown>;
+
+export const asMode = (v: unknown): AppointmentMode => (v === 'ONLINE' ? AppointmentMode.ONLINE : AppointmentMode.IN_PERSON);
+export const asReason = (v: unknown): WaHandoverReason =>
+  (Object.values(WaHandoverReason) as string[]).includes(String(v)) ? (v as WaHandoverReason) : WaHandoverReason.OTHER;
+export const str = (v: unknown, max = 2000): string => String(v ?? '').trim().slice(0, max);

@@ -7,6 +7,7 @@
 #   bash infrastructure/azure/connect-service.sh twilio    # text messages
 #   bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes)
 #   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
+#   bash infrastructure/azure/connect-service.sh assistant # Pastor's Assistant: Claude key + WhatsApp sender
 #
 # If infrastructure/azure/deploy.sh is ever run again, run this again after
 # it for each service, as deploy.sh resets the API's settings.
@@ -51,8 +52,19 @@ case "$SERVICE" in
     az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
       "XERO_CLIENT_ID=$CLIENT_ID" "XERO_CLIENT_SECRET=secretref:xero-client-secret"
     ;;
+  assistant)
+    echo "Pastor's Assistant (WhatsApp). Needs Twilio switched on first (connect-service.sh twilio)."
+    echo "Claude API key: console.anthropic.com > API keys (starts sk-ant-)."
+    read -rsp "Claude API key (hidden as you type): " KEY; echo
+    read -rp "WhatsApp sender, e.g. +447000000000 (sandbox while testing: +14155238886): " WA
+    store anthropic-api-key "$KEY"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
+      "ANTHROPIC_API_KEY=secretref:anthropic-api-key" "TWILIO_WHATSAPP_FROM=whatsapp:${WA#whatsapp:}"
+    echo "In Twilio, set the WhatsApp sender's 'When a message comes in' webhook to:"
+    echo "  https://rccgcarlisle.org/api/assistant/whatsapp   (HTTP POST)"
+    ;;
   *)
-    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero"; exit 1 ;;
+    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero|assistant"; exit 1 ;;
 esac
 
 echo "Done. The API restarts with $SERVICE switched on in about a minute."

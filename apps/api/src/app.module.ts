@@ -27,6 +27,7 @@ import { CommunicationsModule } from './modules/communications/communications.mo
 import { ReferralsModule } from './modules/referrals/referrals.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
@@ -59,6 +60,7 @@ import { HealthModule } from './modules/health/health.module';
     ReferralsModule,
     FeedbackModule,
     AppointmentsModule,
+    AssistantModule,
     NotificationsModule,
     ReportsModule,
     WebhooksModule,
