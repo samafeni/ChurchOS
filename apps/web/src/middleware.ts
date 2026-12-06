@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Coarse gate only: redirects to /login if the refresh-token cookie is
-// simply absent. It does not validate the token — middleware runs at the
-// edge with no access to JWT_ACCESS_SECRET or the database, so it can't
-// verify authenticity or expiry. That check happens for real on every API
-// call (JwtAuthGuard), which is the actual security boundary; this just
-// avoids flashing protected UI at someone with no session at all.
+// 1. www.rccgcarlisle.org → rccgcarlisle.org, so there is one address.
+// 2. Coarse gate only: redirects to /login if the refresh-token cookie is
+//    simply absent. It does not validate the token — middleware runs at the
+//    edge with no access to JWT_ACCESS_SECRET or the database, so it can't
+//    verify authenticity or expiry. That check happens for real on every API
+//    call (JwtAuthGuard), which is the actual security boundary; this just
+//    avoids flashing protected UI at someone with no session at all.
 export function middleware(request: NextRequest) {
-  const hasSession = request.cookies.has('refreshToken');
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').toLowerCase();
+  if (host.startsWith('www.')) {
+    const url = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${host.slice(4)}`);
+    return NextResponse.redirect(url, 308);
+  }
 
-  if (!hasSession) {
+  const { pathname } = request.nextUrl;
+  const isPrivate = pathname.startsWith('/portal') || pathname.startsWith('/admin');
+  if (isPrivate && !request.cookies.has('refreshToken')) {
     const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('next', request.nextUrl.pathname);
+    loginUrl.searchParams.set('next', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
@@ -19,5 +26,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/portal/:path*', '/admin/:path*'],
+  // Everything except Next's own files, images and the API proxy.
+  matcher: ['/((?!_next/|api/|images/|favicon|robots.txt|sitemap.xml).*)'],
 };
