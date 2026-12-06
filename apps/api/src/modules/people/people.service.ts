@@ -430,6 +430,45 @@ export class PeopleService {
     return this.getMyHousehold(personId);
   }
 
+  // Fix an adult added by mistake or with a typo. Only for adults who have
+  // not set up their own account: once they have, they keep their own details.
+  async updateHouseholdMember(personId: string, memberId: string, dto: { firstName?: string; lastName?: string; email?: string; phone?: string }) {
+    const m = await this.ownMember(personId, memberId);
+    if (m.passwordHash) throw new BadRequestException(`${m.firstName} has their own account, so only they can change their details.`);
+    try {
+      await this.prisma.person.update({
+        where: { id: memberId },
+        data: {
+          firstName: dto.firstName?.trim() || undefined,
+          lastName: dto.lastName?.trim() || undefined,
+          email: dto.email?.trim() ? dto.email.trim().toLowerCase() : undefined,
+          phone: dto.phone?.trim() || undefined,
+        },
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002') throw new BadRequestException('Someone else already uses that email.');
+      throw err;
+    }
+    return this.getMyHousehold(personId);
+  }
+
+  // Take someone out of the household (they stay on the church's records).
+  async removeHouseholdMember(personId: string, memberId: string) {
+    await this.ownMember(personId, memberId);
+    await this.prisma.person.update({ where: { id: memberId }, data: { familyId: null, familyRole: null } });
+    return this.getMyHousehold(personId);
+  }
+
+  private async ownMember(personId: string, memberId: string) {
+    if (personId === memberId) throw new BadRequestException('You cannot remove yourself here.');
+    const [me, m] = await Promise.all([
+      this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } }),
+      this.prisma.person.findUnique({ where: { id: memberId }, select: { familyId: true, firstName: true, passwordHash: true } }),
+    ]);
+    if (!m || !me.familyId || m.familyId !== me.familyId) throw new BadRequestException('That person is not in your household.');
+    return m;
+  }
+
   private async ownChild(personId: string, childId: string) {
     const [person, child] = await Promise.all([
       this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } }),

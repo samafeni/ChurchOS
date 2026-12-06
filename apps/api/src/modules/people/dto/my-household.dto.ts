@@ -115,6 +115,28 @@ export class UpdateChildDto {
   gender?: Gender;
 }
 
+export class UpdateMemberDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  firstName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  lastName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
+}
+
 export class JoinHouseholdDto {
   @IsString()
   @MaxLength(100)

@@ -1,15 +1,12 @@
 import { AuthProvider } from '@/lib/auth-context';
 import { RequireAuth } from '@/components/portal/RequireAuth';
-import { PortalHeader } from '@/components/portal/PortalHeader';
+import { PortalShell } from '@/components/layout/SideShell';
 
 export default function MemberLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <RequireAuth>
-        <div className="min-h-screen bg-paper">
-          <PortalHeader />
-          {children}
-        </div>
+        <PortalShell>{children}</PortalShell>
       </RequireAuth>
     </AuthProvider>
   );

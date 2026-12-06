@@ -3,10 +3,12 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ADMIN_NAV, allowed, NavGroup } from '@/lib/admin-nav';
+import { PORTAL_NAV } from '@/lib/portal-nav';
+import { Avatar } from '@/components/ui';
 import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
 import { cn } from '@/lib/utils';
 
@@ -17,12 +19,23 @@ const ROLE_LABELS: Record<string, string> = {
   FINANCE_ADMIN: 'Finance admin',
 };
 
-const pathOf = (href: string) => href.split('?')[0];
+const pathOf = (href: string) => href.split(/[?#]/)[0];
 
-// Admin layout: grouped menu down the left (a slide-out drawer on phones),
-// with search, the signed-in account and log out along the top.
+const STAFF = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'];
+
+// The layout for both the admin area and the member portal: a grouped menu
+// down the left (a slide-out drawer on phones), with search, the signed-in
+// account and log out along the top.
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { logout, person } = useAuth();
+  return <SideShell area="admin">{children}</SideShell>;
+}
+export function PortalShell({ children }: { children: ReactNode }) {
+  return <SideShell area="portal">{children}</SideShell>;
+}
+
+function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'portal' }) {
+  const { logout, person, profile } = useAuth();
+  const home = area === 'admin' ? '/admin' : '/portal';
   const { portalFetch } = usePortalApi();
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
@@ -30,16 +43,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const groups = useMemo(
     () =>
-      ADMIN_NAV.filter((g) => allowed(g.roles, roles))
+      (area === 'admin' ? ADMIN_NAV : PORTAL_NAV).filter((g) => allowed(g.roles, roles))
         .map((g) => ({ ...g, links: g.links?.filter((l) => allowed(l.roles, roles)) }))
         .filter((g) => g.href || g.links?.length),
-    [roles],
+    [roles, area],
   );
 
   const entries: SearchEntry[] = useMemo(
     () =>
       groups.flatMap((g) =>
-        g.href ? [{ label: g.label, href: g.href, group: 'Admin' }] : (g.links ?? []).map((l) => ({ label: l.label, href: l.href, group: g.label, keywords: l.keywords })),
+        g.href ? [{ label: g.label, href: g.href, group: area === 'admin' ? 'Admin' : 'My portal' }] : (g.links ?? []).map((l) => ({ label: l.label, href: l.href, group: g.label, keywords: l.keywords })),
       ),
     [groups],
   );
@@ -60,21 +73,23 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const roleLabel = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'].filter((r) => roles?.includes(r)).map((r) => ROLE_LABELS[r])[0] ?? 'Administrator';
 
-  const nav = <AdminNav groups={groups} pathname={pathname} />;
+  const isStaff = roles?.some((r) => STAFF.includes(r)) ?? false;
+  const nav = <SideNav groups={groups} pathname={pathname} home={home} storeKey={`churchos.${area}.openGroups`} />;
+  const brand = <Brand home={home} label={area === 'admin' ? 'Admin' : 'My portal'} />;
 
   return (
     <div className="min-h-screen bg-paper lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-midnight text-ivory lg:flex">
-        <Brand />
+      <aside className="sticky top-0 hidden h-screen w-64 print:!hidden shrink-0 flex-col overflow-y-auto bg-midnight text-ivory lg:flex">
+        {brand}
         {nav}
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-label="Admin menu">
+        <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-label="Menu">
           <div className="absolute inset-0 bg-midnight/50" onClick={() => setDrawer(false)} />
           <aside className="relative flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-midnight text-ivory shadow-2xl">
             <div className="flex items-center justify-between pr-3">
-              <Brand />
+              {brand}
               <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className="rounded-lg p-2 hover:bg-white/10">
                 <X className="h-5 w-5" aria-hidden />
               </button>
@@ -85,21 +100,44 @@ export function AdminShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-40 border-b border-ink/10 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-40 print:hidden border-b border-ink/10 bg-white/95 backdrop-blur">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu" className="rounded-lg p-2 text-midnight hover:bg-ivory lg:hidden">
               <Menu className="h-6 w-6" aria-hidden />
             </button>
-            <CommandSearch entries={entries} searchPeople={searchPeople} placeholder="Search pages, actions or people" className="min-w-0 sm:w-80" />
+            <CommandSearch
+              entries={entries}
+              searchPeople={area === 'admin' ? searchPeople : undefined}
+              placeholder={area === 'admin' ? 'Search pages, actions or people' : 'Search my portal'}
+              className="min-w-0 sm:w-80"
+            />
             <div className="ml-auto flex items-center gap-3">
-              <span className="hidden text-right leading-tight md:block">
-                <span className="block text-[15px] font-medium text-midnight">{person?.email}</span>
-                <span className="mt-0.5 inline-block rounded-md bg-brass/15 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-brass-dark">{roleLabel}</span>
-              </span>
-              <Link href="/portal" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
-                <UserRound className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">My portal</span>
-              </Link>
+              {area === 'admin' ? (
+                <span className="hidden text-right leading-tight md:block">
+                  <span className="block text-[15px] font-medium text-midnight">{person?.email}</span>
+                  <span className="mt-0.5 inline-block rounded-md bg-brass/15 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-brass-dark">{roleLabel}</span>
+                </span>
+              ) : (
+                profile && (
+                  <span className="hidden items-center gap-2 md:flex">
+                    <Avatar firstName={profile.firstName} lastName={profile.lastName} photoUrl={profile.photoUrl} size="sm" />
+                    <span className="text-[15px] font-medium text-midnight">{profile.firstName}</span>
+                  </span>
+                )
+              )}
+              {area === 'admin' ? (
+                <Link href="/portal" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
+                  <UserRound className="h-4 w-4" aria-hidden />
+                  <span className="hidden sm:inline">My portal</span>
+                </Link>
+              ) : (
+                isStaff && (
+                  <Link href="/admin" className="flex items-center gap-1.5 rounded-lg bg-midnight px-3 py-2 text-[15px] font-semibold text-ivory hover:bg-midnight-deep">
+                    <LayoutDashboard className="h-4 w-4" aria-hidden />
+                    <span className="hidden sm:inline">Admin</span>
+                  </Link>
+                )
+              )}
               <button type="button" onClick={logout} className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
                 <LogOut className="h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Log out</span>
@@ -113,20 +151,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Brand() {
+function Brand({ home, label }: { home: string; label: string }) {
   return (
-    <Link href="/admin" className="block px-5 py-5 leading-tight">
+    <Link href={home} className="block px-5 py-5 leading-tight">
       <span className="block font-display text-[17px] font-semibold uppercase tracking-[0.12em] text-ivory">RCCG Carlisle</span>
       <span className="block font-display text-[15px] uppercase tracking-[0.12em] text-brass">Prayer Chapel</span>
-      <span className="mt-1 block text-[12px] font-semibold uppercase tracking-[0.16em] text-ivory/50">Admin</span>
+      <span className="mt-1 block text-[12px] font-semibold uppercase tracking-[0.16em] text-ivory/50">{label}</span>
     </Link>
   );
 }
 
-const STORE_KEY = 'churchos.admin.openGroups';
-
-function AdminNav({ groups, pathname }: { groups: NavGroup[]; pathname: string }) {
-  const isActive = (href: string) => (pathOf(href) === '/admin' ? pathname === '/admin' : pathname === pathOf(href) || pathname.startsWith(`${pathOf(href)}/`));
+function SideNav({ groups, pathname, home, storeKey }: { groups: NavGroup[]; pathname: string; home: string; storeKey: string }) {
+  const STORE_KEY = storeKey;
+  const isActive = (href: string) => (pathOf(href) === home ? pathname === home : pathname === pathOf(href) || pathname.startsWith(`${pathOf(href)}/`));
   const holdsActive = (g: NavGroup) => (g.links ?? []).some((l) => isActive(l.href));
 
   const [open, setOpen] = useState<string[]>([]);
@@ -159,7 +196,7 @@ function AdminNav({ groups, pathname }: { groups: NavGroup[]; pathname: string }
   const activeHref = (links: { href: string }[]) => {
     const exact = links.find((l) => l.href === pathname + (typeof window !== 'undefined' ? window.location.search : ''));
     if (exact) return exact.href;
-    const matches = links.filter((l) => !l.href.includes('?') && isActive(l.href)).sort((a, b) => b.href.length - a.href.length);
+    const matches = links.filter((l) => !/[?#]/.test(l.href) && isActive(l.href)).sort((a, b) => b.href.length - a.href.length);
     return matches[0]?.href;
   };
 

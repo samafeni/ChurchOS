@@ -1,7 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { Container, Card, CardBody, Input, Button, Spinner } from '@/components/ui';
+import { Container, Card, CardBody, Input, Button, Select, Spinner } from '@/components/ui';
+import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
@@ -23,6 +24,24 @@ interface FullProfile {
   inChurchDirectory: boolean;
 }
 
+interface Home {
+  addressLine1: string | null;
+  postcode: string | null;
+  townCity: string | null;
+  country: string | null;
+  maritalStatus: string | null;
+  weddingAnniversary: string | null;
+}
+
+const MARITAL = [
+  { value: '', label: 'Prefer not to say' },
+  { value: 'SINGLE', label: 'Single' },
+  { value: 'MARRIED', label: 'Married' },
+  { value: 'WIDOWED', label: 'Widowed' },
+  { value: 'DIVORCED', label: 'Divorced' },
+  { value: 'SEPARATED', label: 'Separated' },
+];
+
 export default function ProfilePage() {
   const { portalFetch } = usePortalApi();
   const { refreshProfile } = useAuth();
@@ -33,6 +52,9 @@ export default function ProfilePage() {
   const toast = useToast();
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailMsg, setEmailMsg] = useState<string | null>(null);
+  const [home, setHome] = useState<Home | null>(null);
+  const [marital, setMarital] = useState('');
+  const [householdKey, setHouseholdKey] = useState(0);
 
   async function requestEmailChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,9 +69,18 @@ export default function ProfilePage() {
     }
   }
 
-  const reload = () => portalFetch<FullProfile>('/people/me').then(setProfile);
+  const loadHome = () =>
+    portalFetch<Home>('/people/me/household').then((h) => {
+      setHome(h);
+      setMarital(h.maritalStatus ?? '');
+    });
+  const reload = () => Promise.all([portalFetch<FullProfile>('/people/me').then(setProfile), loadHome()]);
   useEffect(() => {
     portalFetch<FullProfile>('/people/me').then(setProfile);
+    portalFetch<Home>('/people/me/household').then((h) => {
+      setHome(h);
+      setMarital(h.maritalStatus ?? '');
+    });
   }, [portalFetch]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -77,12 +108,30 @@ export default function ProfilePage() {
           inChurchDirectory: formData.get('inChurchDirectory') === 'on',
         }),
       });
+      // The home address is the household's address, so it saves there too.
+      const line1 = ((formData.get('addressLine1') as string) || '').trim();
+      if (line1) {
+        const anniversary = (formData.get('weddingAnniversary') as string) || '';
+        await portalFetch('/people/me/household', {
+          method: 'PUT',
+          body: JSON.stringify({
+            addressLine1: line1,
+            postcode: (formData.get('postcode') as string) || undefined,
+            townCity: (formData.get('townCity') as string) || undefined,
+            country: (formData.get('country') as string) || undefined,
+            maritalStatus: marital || undefined,
+            weddingAnniversary: marital === 'MARRIED' && anniversary ? anniversary : undefined,
+          }),
+        });
+        await loadHome();
+        setHouseholdKey((k) => k + 1);
+      }
       setProfile(updated);
       await refreshProfile();
       setSaved(true);
       toast('Your profile has been saved.');
-    } catch {
-      setError('Could not save. Please check your details and try again.');
+    } catch (err) {
+      setError(err instanceof ApiError && err.detail ? err.detail : 'Could not save. Please check your details and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -98,7 +147,7 @@ export default function ProfilePage() {
 
   return (
     <Container className="py-8">
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto max-w-2xl">
         <h1 className="font-display text-2xl font-semibold text-ink">My Profile</h1>
         {profile.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {profile.memberNumber}</p>}
 
@@ -123,12 +172,17 @@ export default function ProfilePage() {
               </div>
               <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} defaultValue={profile.phone ?? ''} />
               <Input name="alternativePhone" label="Alternative phone" defaultValue={profile.alternativePhone ?? ''} />
-              <div className="flex flex-col gap-1">
-                <span className="text-[15px] font-medium text-midnight">Home address</span>
-                <p className="text-[16px] text-ink">{profile.address || 'Not added yet'}</p>
-                <a href="#household" className="w-fit text-[14px] font-medium text-forest hover:underline">
-                  {profile.address ? 'Change it in My household below' : 'Add it in My household below'}
-                </a>
+              <div id="home-address" className="scroll-mt-24" />
+              {home ? (
+                <PostcodeLookup defaultLine1={home.addressLine1 ?? ''} defaultPostcode={home.postcode ?? ''} defaultCountry={home.country} defaultTown={home.townCity} />
+              ) : (
+                <Spinner label="Loading address" />
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select label="Marital status" options={MARITAL} value={marital} onChange={(e) => setMarital(e.target.value)} />
+                {marital === 'MARRIED' && (
+                  <Input name="weddingAnniversary" label="Wedding anniversary" type="date" max={new Date().toISOString().slice(0, 10)} defaultValue={home?.weddingAnniversary?.slice(0, 10) ?? ''} />
+                )}
               </div>
               <Input name="occupation" label="Occupation" defaultValue={profile.occupation ?? ''} />
               <JoinedMonth label="Attending RCCG Carlisle Prayer Chapel since" defaultValue={profile.joinedChurchAt?.slice(0, 7) ?? null} />
@@ -161,7 +215,7 @@ export default function ProfilePage() {
         )}
 
         <div id="household" className="scroll-mt-24">
-          <MyHousehold surname={profile.lastName} onSaved={reload} />
+          <MyHousehold key={householdKey} surname={profile.lastName} onSaved={reload} />
         </div>
       </div>
     </Container>

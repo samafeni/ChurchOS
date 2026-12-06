@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MessageStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { renderEmailHtml } from './email-html';
 
 export interface OutgoingEmail {
   to: string;
@@ -102,7 +103,8 @@ export class MailService {
       body: JSON.stringify({
         message: {
           subject: email.subject,
-          body: { contentType: 'Text', content: email.body },
+          // Written as plain text; sent as the church's branded HTML email.
+          body: { contentType: 'HTML', content: renderEmailHtml(email.subject, email.body, this.config.get<string>('frontendUrl') ?? '') },
           toRecipients: [{ emailAddress: { address: email.to } }],
         },
         saveToSentItems: true,
