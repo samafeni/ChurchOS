@@ -25,6 +25,7 @@ export const TOOL_LABEL: Record<string, string> = {
   send_prayer_request: 'Sent a prayer request',
   plan_a_visit: 'Registered a visitor',
   hand_over_to_person: 'Handed to staff',
+  save_contact_details: 'Saved contact details',
 };
 
 export function whenLabel(iso: string): string {
@@ -36,3 +37,14 @@ export function whenLabel(iso: string): string {
 
 // Where a conversation happens: WhatsApp numbers start with +, website chats with web-.
 export const channelLabel = (phone: string) => (phone.startsWith('web-') ? 'Website chat' : phone.startsWith('+') ? `WhatsApp ${phone}` : 'Staff test');
+
+// "Today", "Yesterday" or "Monday 07/12/2026" for grouping chats by day (UK time).
+export function dayLabel(iso: string): string {
+  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { timeZone: 'Europe/London' });
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (fmt(d) === fmt(today)) return 'Today';
+  if (fmt(d) === fmt(yesterday)) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/London' });
+}

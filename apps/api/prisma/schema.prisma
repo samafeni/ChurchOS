@@ -1306,6 +1306,10 @@ model WaConversation {
   personId      String?
   person        Person?              @relation(fields: [personId], references: [id])
   status        WaConversationStatus @default(OPEN)
+  // Contact details the visitor chose to share, for follow-up.
+  contactName   String?
+  contactEmail  String?
+  contactPhone  String?
   noticeSentAt  DateTime?
   lastInboundAt DateTime?
   createdAt     DateTime             @default(now())

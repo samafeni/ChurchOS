@@ -69,6 +69,19 @@ export const TOOLS: ToolSpec[] = [
     },
   },
   {
+    name: 'save_contact_details',
+    description:
+      'Save the name, email and/or phone number the person has just shared with you, so the church can follow up. Call it as soon as they give any of these (even one). Never invent details.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        email: { type: 'string' },
+        phone: { type: 'string', description: 'UK mobile or landline' },
+      },
+    },
+  },
+  {
     name: 'hand_over_to_person',
     description:
       'Pass the conversation to church staff. Use when: they ask for a person/pastor; anything about money problems, giving records or refunds; a complaint; a question you cannot answer from what you know; or any pastoral/safeguarding concern. Write a short summary staff can act on.',

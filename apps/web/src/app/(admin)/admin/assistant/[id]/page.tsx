@@ -23,6 +23,10 @@ interface Convo {
   profileName: string | null;
   status: ConvoStatus;
   windowOpen: boolean;
+  createdAt: string;
+  contactName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
   person: { id: string; firstName: string; lastName: string; email: string | null } | null;
   messages: Message[];
   handovers: { id: string; reason: Reason; summary: string; createdAt: string; resolvedAt: string | null }[];
@@ -75,7 +79,7 @@ export default function AssistantConversationPage() {
   }
 
   if (!c) return <Container className="py-8"><Spinner label="Loading conversation" /></Container>;
-  const name = c.person ? `${c.person.firstName} ${c.person.lastName}` : c.profileName ?? c.phone;
+  const name = c.person ? `${c.person.firstName} ${c.person.lastName}` : c.contactName ?? (c.phone.startsWith('web-') ? 'Website visitor' : c.profileName ?? c.phone);
   const open = c.handovers.filter((h) => !h.resolvedAt);
 
   return (
@@ -109,6 +113,13 @@ export default function AssistantConversationPage() {
             </Button>
           ) : null}
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl bg-white p-4 text-[15px] text-ink ring-1 ring-ivory-line">
+        <span><span className="text-ink-soft">Started:</span> {whenLabel(c.createdAt)}</span>
+        <span><span className="text-ink-soft">Name:</span> {c.contactName ?? (c.person ? `${c.person.firstName} ${c.person.lastName}` : 'not given')}</span>
+        <span><span className="text-ink-soft">Phone:</span> {c.contactPhone ?? (c.phone.startsWith('+') ? c.phone : 'not given')}</span>
+        <span><span className="text-ink-soft">Email:</span> {c.contactEmail ?? c.person?.email ?? 'not given'}</span>
       </div>
 
       {open.map((h) => (

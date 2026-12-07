@@ -188,6 +188,25 @@ describe('Pastor\'s Assistant', () => {
     expect(h.appointments.book).toHaveBeenCalledWith(expect.objectContaining({ guestPhone: '+447700900123' }), 'WEB');
   });
 
+  it('saves contact details a visitor shares and links them to their record', async () => {
+    const h = harness();
+    (h as any).svc['prisma'].person.findFirst = jest.fn(async () => ({ id: 'p7' }));
+    const updates: any[] = [];
+    (h as any).svc['prisma'].waConversation.update = jest.fn(async ({ data }: any) => (updates.push(data), data));
+    const ctx = { conversationId: 'c1', phone: 'web-abcdefghijklmnop', personId: null };
+    const r = await h.svc.runTool('save_contact_details', { name: 'Ada', email: 'Ada@Example.com', phone: '07700 900123' }, ctx);
+    expect(r).toContain('already on the church records');
+    expect(updates[0]).toMatchObject({ contactName: 'Ada', contactEmail: 'ada@example.com', contactPhone: '+447700900123', personId: 'p7' });
+    expect(await h.svc.runTool('save_contact_details', { email: 'nope' }, ctx)).toContain('Nothing saved');
+  });
+
+  it('the prompt asks gently, once, for contact details', () => {
+    const h = harness();
+    const p = h.svc.systemPrompt('x', 'web-abc');
+    expect(p).toContain('ask once, lightly');
+    expect(p).toContain('never make help depend on it');
+  });
+
   it('website chat prompt tells the AI to ask for a phone', () => {
     const h = harness();
     expect(h.svc.systemPrompt('x', 'web-abc')).toContain('ask for their UK mobile number');

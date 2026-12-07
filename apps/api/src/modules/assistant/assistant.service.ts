@@ -171,9 +171,11 @@ export class AssistantService {
     }
     while (messages.length && messages[0].role !== 'user') messages.shift();
 
-    const who = convo.person
+    const known = [convo.contactName, convo.contactEmail, convo.contactPhone].filter(Boolean).join(', ');
+    const who0 = convo.person
       ? `This is ${convo.person.firstName} ${convo.person.lastName}, who is on the church's records${convo.person.email ? ` (email ${convo.person.email})` : ''}.`
       : `WhatsApp name: ${convo.profileName ?? 'unknown'}. Not yet linked to a church record.`;
+    const who = `${who0}${known ? ` Contact details they've shared: ${known} (don't ask again).` : ' They have not shared contact details yet.'}`;
     const system = this.systemPrompt(who, ctx.phone);
 
     const actions: { tool: string; result: string }[] = [];
@@ -221,6 +223,10 @@ WHAT YOU DO
 - Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until Pastor Sam confirms*, and they'll hear back here.
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
+
+STAYING IN TOUCH (gently)
+- The church likes to follow up with people it meets. Once you have helped with their first question, and only if you don't already have them (see CONTEXT), ask once, lightly, for their first name and a phone number or email, e.g. "So someone from church can follow up with you, may I take your name and a phone number or email? Totally optional." On WhatsApp you already have their number, so just ask their name (and email if they'd like).
+- If they share anything, call save_contact_details straight away and thank them. If they'd rather not, say that's absolutely fine and carry on helping. Never ask again in the same conversation, and never make help depend on it.
 
 ENCOURAGEMENT FROM THE BIBLE
 - When someone shares what they're going through (worry, grief, illness, job loss, exams, a new baby, thanksgiving), respond warmly first, then offer 1–2 fitting Bible verses and 3–5 short prayer points they can pray, and if they'd like, a brief written prayer for them.
@@ -301,6 +307,7 @@ ${churchKnowledge(this.site)}`;
           },
           onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEB',
         );
+        await this.rememberContact(ctx, str(input.fullName, 120), str(input.email, 254), phone);
         return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. Pastor Sam will confirm; they'll be told ${onWhatsApp(ctx.phone) ? 'on WhatsApp' : 'by email'}.`;
       }
       case 'send_prayer_request': {
@@ -315,6 +322,7 @@ ${churchKnowledge(this.site)}`;
           },
           ctx.personId ?? undefined,
         );
+        await this.rememberContact(ctx, str(input.name, 120), '', phone);
         return `Prayer request received (ref ${pr.id.slice(0, 8)}).${pr.isUrgent ? ' Pastors alerted as urgent.' : ''}`;
       }
       case 'plan_a_visit': {
@@ -327,7 +335,25 @@ ${churchKnowledge(this.site)}`;
           phone: contact,
           howHeard: `WhatsApp assistant${input.note ? `: ${str(input.note, 200)}` : ''}`,
         } as never);
+        await this.rememberContact(ctx, `${str(input.firstName, 60)} ${str(input.lastName, 60)}`.trim(), email, phone);
         return 'Registered as a visitor; a welcome email is on its way and the welcome team will expect them.';
+      }
+      case 'save_contact_details': {
+        const email = str(input.email, 254).toLowerCase();
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined;
+        const ph = normalisePhone(str(input.phone, 30)) ?? undefined;
+        const name = str(input.name, 120) || undefined;
+        if (!validEmail && !ph && !name) return 'Nothing saved: no valid name, email or phone given.';
+        // Link to their church record if we already know them.
+        const known = await this.prisma.person.findFirst({
+          where: { OR: [...(validEmail ? [{ email: { equals: validEmail, mode: 'insensitive' as const } }] : []), ...(ph ? [{ phone: ph }] : [])] },
+          select: { id: true },
+        });
+        await this.prisma.waConversation.update({
+          where: { id: ctx.conversationId },
+          data: { contactName: name, contactEmail: validEmail, contactPhone: ph, ...(known ? { personId: known.id } : {}) },
+        });
+        return `Saved${name ? ` name ${name}` : ''}${validEmail ? ` email ${validEmail}` : ''}${ph ? ` phone ${ph}` : ''}.${known ? ' They are already on the church records.' : ''}${input.email && !validEmail ? ' The email looked wrong; ask them to check it.' : ''}`;
       }
       case 'hand_over_to_person': {
         await this.handover(ctx, asReason(input.reason), str(input.summary, 600) || 'Needs a person');
@@ -336,6 +362,14 @@ ${churchKnowledge(this.site)}`;
       default:
         return `Unknown tool ${name}`;
     }
+  }
+
+  // Keep whatever contact details a booking, prayer request or visit gave us.
+  private async rememberContact(ctx: ToolContext, name: string, email: string, phone: string | null) {
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.toLowerCase() : undefined;
+    await this.prisma.waConversation
+      .update({ where: { id: ctx.conversationId }, data: { contactName: name || undefined, contactEmail: validEmail, contactPhone: phone ?? undefined } })
+      .catch(() => undefined);
   }
 
   // ── Handover & staff ───────────────────────────────────────────────────
@@ -457,11 +491,12 @@ ${churchKnowledge(this.site)}`;
         ...(filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {}),
       },
       orderBy: { updatedAt: 'desc' },
-      take: 200,
+      take: 500,
       include: {
         person: { select: { id: true, firstName: true, lastName: true } },
         messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, author: true, createdAt: true } },
         handovers: { where: { resolvedAt: null }, select: { id: true, reason: true, summary: true, createdAt: true } },
+        _count: { select: { messages: true } },
       },
     });
   }
