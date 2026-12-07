@@ -1,5 +1,6 @@
 'use client';
 
+import { HouseholdSizeChoice } from './HouseholdSizeChoice';
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { Gift, Plus, Trash2, CheckCircle2, Info } from 'lucide-react';
@@ -158,26 +159,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
           <fieldset className="flex flex-col gap-3 rounded-2xl border border-brass/40 bg-brass/5 p-4 md:p-5">
             <legend className="px-1 font-display text-[22px] font-semibold uppercase tracking-[0.01em] text-midnight">Your household</legend>
             <p className="-mt-1 text-[17px] text-midnight">How many people live in your household, including you?</p>
-            <div className="flex flex-wrap gap-2">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setSize(k)}
-                  aria-pressed={size === k}
-                  className={`h-12 w-12 rounded-xl border text-[18px] font-semibold ${size === k ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-midnight hover:border-brass'}`}
-                >
-                  {k}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSize((n) => Math.max(9, (n ?? 8) + 1))}
-                className="h-12 rounded-xl border border-ivory-line bg-white px-3 text-[16px] font-semibold text-midnight hover:border-brass"
-              >
-                {size && size > 8 ? `${size} · more` : '9+'}
-              </button>
-            </div>
+            <HouseholdSizeChoice value={size} onChange={setSize} />
             {size !== null && (
               <p className="text-[15px] text-[#3E4456]">
                 {size === 1

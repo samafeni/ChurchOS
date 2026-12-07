@@ -1,7 +1,8 @@
 'use client';
 
+import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
-import { Gift, Heart, Mail, Minus, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
+import { Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
 import { Button, Card, CardBody, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
@@ -207,27 +208,8 @@ function SizePicker({ value, onPick, onCancel }: { value: number | null; onPick:
     <div className="rounded-2xl border border-brass/40 bg-brass/5 p-4">
       <p className="text-[17px] font-semibold text-midnight">How many people live in your household, including you?</p>
       <p className="mt-0.5 text-[14px] text-ink-soft">Adults and children. We&apos;ll know your household is complete once everyone is added.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {[1, 2, 3, 4, 5, 6].map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setN(k)}
-            aria-pressed={n === k}
-            className={cn('h-12 w-12 rounded-xl border text-[18px] font-semibold', n === k ? 'border-midnight bg-midnight text-ivory' : 'border-ivory-line bg-white text-midnight hover:border-brass')}
-          >
-            {k}
-          </button>
-        ))}
-        <span className="flex items-center gap-1 rounded-xl border border-ivory-line bg-white px-1">
-          <button type="button" aria-label="Fewer" onClick={() => setN((x) => Math.max(1, x - 1))} className="p-2 text-ink-soft hover:text-midnight">
-            <Minus className="h-4 w-4" />
-          </button>
-          <span className="w-8 text-center text-[18px] font-semibold text-midnight">{n}</span>
-          <button type="button" aria-label="More" onClick={() => setN((x) => Math.min(20, x + 1))} className="p-2 text-ink-soft hover:text-midnight">
-            <Plus className="h-4 w-4" />
-          </button>
-        </span>
+      <div className="mt-3">
+        <HouseholdSizeChoice value={n} onChange={setN} />
       </div>
       <div className="mt-3 flex gap-2">
         <Button type="button" intent="primary" size="sm" onClick={() => onPick(n)}>
