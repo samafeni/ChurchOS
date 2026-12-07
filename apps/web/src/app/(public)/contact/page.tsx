@@ -1,4 +1,4 @@
-import { ContactForm } from '@/components/forms/ContactForm';
+import { ChatNowButton, PreferToChat } from '@/components/assistant/OpenChat';
 import { BookAppointmentForm } from '@/components/forms/BookAppointmentForm';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
@@ -15,13 +15,24 @@ export default function ContactPage() {
         eyebrow="CONTACT"
         title={<>We&apos;re here <Accent>for you.</Accent></>}
         image={{ src: '/images/clean-trio.jpg', alt: 'Smiling volunteers outside Botcherby Community Centre', position: 'center 35%' }}
-        lede="Whatever it's about, your message reaches the pastor directly."
+        lede="Chat with us any time, or email the church office. Whatever it's about, the right person will get back to you."
       />
 
       <section className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:px-8 md:py-14 lg:grid-cols-[minmax(0,560px)_1fr] lg:gap-16">
-        <div className="[&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] [&_form]:gap-5 md:[&>div>div]:p-10">
-          <p className="mb-5 font-display text-[28px] font-semibold text-midnight uppercase tracking-[0.01em]">Send a message</p>
-          <ContactForm />
+        <div className="flex flex-col gap-5 rounded-2xl bg-white p-6 shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] md:p-10">
+          <p className="font-display text-[28px] font-semibold uppercase tracking-[0.01em] text-midnight">Ask us anything</p>
+          <p className="text-[18px] leading-relaxed text-[#3E4456]">
+            Our assistant answers straight away, day or night: service times, directions, events, giving, booking time with the pastor or a prayer request. Anything it can&apos;t help with goes to the church office, and a person will reply.
+          </p>
+          <div>
+            <ChatNowButton />
+          </div>
+          <div className="border-t border-ivory-line pt-5 text-[16px] text-[#3E4456]">
+            <p className="font-semibold text-midnight">Rather write to us?</p>
+            <p className="mt-1">
+              Email <a href={`mailto:${churchProfile.email}`} className="font-medium text-midnight underline">{churchProfile.email}</a> and the church office will get back to you, usually within one working day.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-col gap-6">
@@ -51,6 +62,7 @@ export default function ContactPage() {
             <p className="mt-6 max-w-md text-[19px] leading-relaxed text-[#3E4456]">For counselling, prayer, dedications, marriage preparation or a simple conversation, choose a time that suits you.</p>
           </div>
           <div className="[&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] [&_form]:gap-5 md:[&>div>div]:p-10">
+            <PreferToChat what="find a time with Pastor Sam" message="I'd like to book a time with Pastor Sam." />
             <BookAppointmentForm />
           </div>
         </div>

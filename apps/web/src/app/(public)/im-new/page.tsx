@@ -1,3 +1,4 @@
+import { PreferToChat } from '@/components/assistant/OpenChat';
 import { ImNewForm } from '@/components/forms/ImNewForm';
 import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
 import { VisitAside } from '@/components/layout/Asides';
@@ -19,6 +20,7 @@ export default function ImNewPage({ searchParams }: { searchParams: { visit?: st
         image={{ src: '/images/hero-lake.jpg', alt: 'The church family at a summer picnic in the Lake District', position: 'center 62%' }}
       />
       <FormLayout aside={<VisitAside />}>
+        <PreferToChat what="answer your questions first" message="Hi, I'm thinking of visiting. What should I expect on a Sunday?" />
         <ImNewForm isInChurch={isInChurch} referralCode={searchParams.ref} />
       </FormLayout>
     </main>

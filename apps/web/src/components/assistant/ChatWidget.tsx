@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
 import { apiFetch } from '@/services/api-client';
 import { churchProfile } from '@/lib/church-profile';
+import { OPEN_CHAT_EVENT } from './OpenChat';
 
 interface Msg {
   id: string;
@@ -89,6 +90,17 @@ export function ChatWidget() {
     const t = setInterval(load, 8000);
     return () => clearInterval(t);
   }, [open, load]);
+
+  // Opened from a page button ("Chat with us now", "Prefer to chat?").
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const message = (e as CustomEvent<{ message?: string }>).detail?.message;
+      setOpen(true);
+      if (message) setText(message);
+    };
+    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
+  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' });

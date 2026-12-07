@@ -1,3 +1,4 @@
+import { PreferToChat } from '@/components/assistant/OpenChat';
 import { PrayerRequestForm } from '@/components/forms/PrayerRequestForm';
 import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
 import { AsideList } from '@/components/layout/Asides';
@@ -25,6 +26,7 @@ export default function PrayerRequestPage() {
           />
         }
       >
+        <PreferToChat what="pray with you" message="I'd like prayer, please." />
         <PrayerRequestForm />
       </FormLayout>
     </main>
