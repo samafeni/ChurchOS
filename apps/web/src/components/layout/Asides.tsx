@@ -34,7 +34,16 @@ export function VisitAside() {
           ['Coffee', 'Coffee and fellowship from 10:45am, between the two services.'],
         ]}
       />
-      <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="self-start border-b border-brass pb-0.5 font-medium text-midnight">
+      <div className="overflow-hidden rounded-2xl border border-ivory-line">
+        <iframe
+          src={`https://maps.google.com/maps?q=${encodeURIComponent(churchProfile.address)}&output=embed`}
+          className="h-72 w-full"
+          title="Map to Botcherby Community Centre"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+      </div>
+      <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="-mt-4 self-start border-b border-brass pb-0.5 font-medium text-midnight">
         Get directions
       </a>
     </div>
