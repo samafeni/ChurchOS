@@ -34,11 +34,17 @@ function rich(t: string) {
     if (/^\*[^*]+\*$/.test(part)) return <strong key={i}>{part.slice(1, -1)}</strong>;
     if (/^_[^_]+_$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
     if (/^https?:\/\//.test(part)) {
-      const label = part.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+      // A link at the end of a sentence: the full stop is not part of it.
+      const trail = part.match(/[.,;:!?]+$/)?.[0] ?? '';
+      const url = trail ? part.slice(0, -trail.length) : part;
+      const label = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
       return (
-        <a key={i} href={part} target={part.includes('rccgcarlisle.org') ? undefined : '_blank'} rel="noreferrer" className="font-medium text-midnight underline">
-          {label.length > 40 ? `${label.slice(0, 38)}…` : label}
-        </a>
+        <span key={i}>
+          <a href={url} target={url.includes('rccgcarlisle.org') ? undefined : '_blank'} rel="noreferrer" className="font-medium text-midnight underline">
+            {label.length > 40 ? `${label.slice(0, 38)}…` : label}
+          </a>
+          {trail}
+        </span>
       );
     }
     return part;

@@ -22,6 +22,12 @@ GIVING (no card payments are taken over WhatsApp)
 - Bank transfer: RCCG CARLISLE PRAYER CHAPEL, sort code 30-99-50, account 25284962. Gift Aid form: ${site}/gift-aid
 - More: ${site}/give
 
+SETTING UP AN ACCOUNT ON THE WEBSITE (for anyone who attends or wants to)
+1. Go to ${site}/create-account (or tap "Sign in" on the website, then "Set up your account").
+2. Enter first name, surname, email and mobile number, and (optional) the month and year you started attending.
+3. Check your email for the link, set a password, then sign in. In the portal, complete "My profile" and add your household (address with postcode search, who lives with you).
+Why it matters: everyone gets a permanent church member number (e.g. RCCG-CPC-0025), and through the portal you can book time with Pastor Sam, send prayer requests and testimonies, join training and get certificates, and keep your family details up to date for pastoral care. No email arriving? Check spam, then try again or ask to be passed to the office.
+
 USEFUL PAGES
 - Sermons: ${site}/watch    - Events: ${site}/events    - Prayer request form: ${site}/prayer-request
 - Share a testimony: ${site}/testimony    - Training (foundation/baptism class): ${site}/training
