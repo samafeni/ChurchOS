@@ -44,11 +44,18 @@ export default function AssistantConversationPage() {
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const [c, setC] = useState<Convo | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => portalFetch<Convo>(`/assistant/conversations/${id}`).then(setC), [portalFetch, id]);
+  const load = useCallback(
+    () =>
+      portalFetch<Convo>(`/assistant/conversations/${id}`)
+        .then(setC)
+        .catch((err) => setBlocked(err instanceof ApiError && err.detail ? err.detail : 'This conversation could not be opened.')),
+    [portalFetch, id],
+  );
   useEffect(() => {
     load();
     const t = setInterval(load, 15_000);
@@ -78,6 +85,15 @@ export default function AssistantConversationPage() {
     toast(mode === 'ASSISTANT' ? 'Handed back to the assistant. Open handovers are marked done.' : 'You have taken over. The assistant is quiet.');
   }
 
+  if (blocked)
+    return (
+      <Container className="flex max-w-3xl flex-col gap-4 py-8">
+        <Link href="/admin/assistant" className="flex items-center gap-1 text-[15px] font-medium text-forest hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden /> All conversations
+        </Link>
+        <p className="rounded-xl bg-white p-4 text-[15px] text-ink ring-1 ring-ivory-line">{blocked}</p>
+      </Container>
+    );
   if (!c) return <Container className="py-8"><Spinner label="Loading conversation" /></Container>;
   const name = c.person ? `${c.person.firstName} ${c.person.lastName}` : c.contactName ?? (c.phone.startsWith('web-') ? 'Website visitor' : c.profileName ?? c.phone);
   const open = c.handovers.filter((h) => !h.resolvedAt);

@@ -94,29 +94,30 @@ export class AssistantController {
 
   @Roles(...STAFF)
   @Get('conversations')
-  list(@Query('filter') filter?: 'NEEDS_HUMAN' | 'ALL') {
-    return this.assistant.list(filter);
+  list(@Query('filter') filter: 'NEEDS_HUMAN' | 'ALL' | undefined, @CurrentPerson() me: { roles: string[] }) {
+    return this.assistant.list(filter, me.roles);
   }
 
   @Roles(...STAFF)
   @Get('conversations/:id')
-  get(@Param('id') id: string) {
-    return this.assistant.get(id);
+  get(@Param('id') id: string, @CurrentPerson() me: { roles: string[] }) {
+    return this.assistant.get(id, me.roles);
   }
 
   @Roles(...STAFF)
   @Post('conversations/:id/reply')
-  async reply(@Param('id') id: string, @Body() dto: StaffReplyDto, @CurrentPerson() me: { sub: string }) {
+  async reply(@Param('id') id: string, @Body() dto: StaffReplyDto, @CurrentPerson() me: { sub: string; roles: string[] }) {
     try {
-      return await this.assistant.staffReply(id, me.sub, dto.text);
+      return await this.assistant.staffReply(id, me.sub, dto.text, me.roles);
     } catch (err) {
+      if (err instanceof ForbiddenException) throw err;
       throw new BadRequestException((err as Error).message);
     }
   }
 
   @Roles(...STAFF)
   @Post('conversations/:id/mode')
-  mode(@Param('id') id: string, @Body() dto: ModeDto, @CurrentPerson() me: { sub: string }) {
-    return this.assistant.setMode(id, me.sub, dto.mode);
+  mode(@Param('id') id: string, @Body() dto: ModeDto, @CurrentPerson() me: { sub: string; roles: string[] }) {
+    return this.assistant.setMode(id, me.sub, dto.mode, me.roles);
   }
 }

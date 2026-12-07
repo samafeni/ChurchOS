@@ -200,6 +200,19 @@ describe('Pastor\'s Assistant', () => {
     expect(await h.svc.runTool('save_contact_details', { email: 'nope' }, ctx)).toContain('Nothing saved');
   });
 
+  it('sensitive chats are for Super Admins only', async () => {
+    const h = harness();
+    const prisma = (h as any).svc['prisma'];
+    prisma.waConversation.findMany = jest.fn(async (a: any) => a);
+    const asAdmin = await h.svc.list('ALL', ['ADMIN']);
+    expect((asAdmin as any).where.handovers).toEqual({ none: { reason: { in: ['SAFEGUARDING', 'COMPLAINT', 'MONEY'] } } });
+    const asSuper = await h.svc.list('ALL', ['SUPER_ADMIN']);
+    expect((asSuper as any).where.handovers).toBeUndefined();
+    prisma.waConversation.findUnique = jest.fn(async () => ({ id: 'c1', lastInboundAt: new Date(), handovers: [{ reason: 'SAFEGUARDING' }], messages: [] }));
+    await expect(h.svc.get('c1', ['ADMIN'])).rejects.toThrow('only Super Admins');
+    await expect(h.svc.get('c1', ['SUPER_ADMIN'])).resolves.toBeTruthy();
+  });
+
   it('the prompt asks gently, once, for contact details', () => {
     const h = harness();
     const p = h.svc.systemPrompt('x', 'web-abc');

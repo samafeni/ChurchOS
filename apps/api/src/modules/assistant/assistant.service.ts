@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationType, Prisma, WaAuthor, WaConversationStatus, WaHandoverReason } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -29,6 +29,10 @@ export interface InboundWhatsApp {
 // +44… WhatsApp, web-<id> website chat, test-<staffId> staff test chat.
 export const isWeb = (key: string) => key.startsWith('web-');
 const onWhatsApp = (key: string) => key.startsWith('+');
+
+// Chats that touched any of these are for Super Admins only.
+const SENSITIVE: WaHandoverReason[] = [WaHandoverReason.SAFEGUARDING, WaHandoverReason.COMPLAINT, WaHandoverReason.MONEY];
+const canSeeSensitive = (roles: string[] = []) => roles.includes('SUPER_ADMIN');
 
 const HISTORY = 20; // messages of context given to the AI
 const MAX_STEPS = 6; // tool rounds per reply
@@ -484,10 +488,11 @@ ${churchKnowledge(this.site)}`;
   }
 
   // Admin inbox
-  async list(filter?: 'NEEDS_HUMAN' | 'ALL') {
+  async list(filter?: 'NEEDS_HUMAN' | 'ALL', roles: string[] = []) {
     return this.prisma.waConversation.findMany({
       where: {
         NOT: { phone: { startsWith: 'test-' } },
+        ...(canSeeSensitive(roles) ? {} : { handovers: { none: { reason: { in: SENSITIVE } } } }),
         ...(filter === 'NEEDS_HUMAN' ? { status: { in: [WaConversationStatus.NEEDS_HUMAN, WaConversationStatus.HUMAN] } } : {}),
       },
       orderBy: { updatedAt: 'desc' },
@@ -501,7 +506,7 @@ ${churchKnowledge(this.site)}`;
     });
   }
 
-  async get(id: string) {
+  async get(id: string, roles?: string[]) {
     const c = await this.prisma.waConversation.findUnique({
       where: { id },
       include: {
@@ -511,13 +516,16 @@ ${churchKnowledge(this.site)}`;
       },
     });
     if (!c) throw new NotFoundException('Conversation not found');
+    if (roles && !canSeeSensitive(roles) && c.handovers.some((h) => SENSITIVE.includes(h.reason))) {
+      throw new ForbiddenException('This conversation is sensitive and only Super Admins can open it.');
+    }
     const windowOpen = !!c.lastInboundAt && Date.now() - c.lastInboundAt.getTime() < 24 * 3_600_000;
     return { ...c, windowOpen };
   }
 
   // Staff reply: the assistant goes quiet until handed back.
-  async staffReply(id: string, staffId: string, text: string) {
-    const c = await this.get(id);
+  async staffReply(id: string, staffId: string, text: string, roles?: string[]) {
+    const c = await this.get(id, roles);
     if (!c.windowOpen) throw new NotFoundException('WhatsApp only allows replies within 24 hours of their last message. Please call or email them instead.');
     const staff = await this.prisma.person.findUnique({ where: { id: staffId }, select: { firstName: true } });
     const body = `${text.trim()}\n\n— ${staff?.firstName ?? 'Church office'}, RCCG CPC`;
@@ -526,16 +534,16 @@ ${churchKnowledge(this.site)}`;
       this.prisma.waMessage.create({ data: { conversationId: id, author: WaAuthor.STAFF, body, staffId, twilioSid: sids[0] } }),
       this.prisma.waConversation.update({ where: { id }, data: { status: WaConversationStatus.HUMAN } }),
     ]);
-    return this.get(id);
+    return this.get(id, roles);
   }
 
-  async setMode(id: string, staffId: string, mode: 'HUMAN' | 'ASSISTANT') {
-    await this.get(id);
+  async setMode(id: string, staffId: string, mode: 'HUMAN' | 'ASSISTANT', roles?: string[]) {
+    await this.get(id, roles);
     await this.prisma.waConversation.update({ where: { id }, data: { status: mode === 'HUMAN' ? WaConversationStatus.HUMAN : WaConversationStatus.OPEN } });
     if (mode === 'ASSISTANT') {
       await this.prisma.waHandover.updateMany({ where: { conversationId: id, resolvedAt: null }, data: { resolvedAt: new Date(), resolvedById: staffId } });
     }
-    return this.get(id);
+    return this.get(id, roles);
   }
 
   // GDPR: messages older than 12 months are deleted (daily job).

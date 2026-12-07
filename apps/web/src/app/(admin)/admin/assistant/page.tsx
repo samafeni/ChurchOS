@@ -60,7 +60,7 @@ export default function AssistantInboxPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Pastor&apos;s Assistant</h1>
-          <p className="text-[15px] text-ink-soft">Every WhatsApp and website chat, by day. Contact details visitors share are saved for follow-up.</p>
+          <p className="text-[15px] text-ink-soft">Every WhatsApp and website chat, by day. Contact details visitors share are saved for follow-up. Chats about safeguarding, complaints or money are shown to Super Admins only.</p>
         </div>
         <div className="flex rounded-xl bg-white p-1 ring-1 ring-ivory-line">
           {(['ALL', 'NEEDS_HUMAN'] as const).map((f) => (
