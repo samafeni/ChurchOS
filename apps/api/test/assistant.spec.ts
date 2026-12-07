@@ -201,5 +201,7 @@ describe('Pastor\'s Assistant', () => {
     expect(p).toContain('30-99-50');
     expect(p).toContain('Samaritans 116 123');
     expect(p).toContain('https://rccgcarlisle.org/im-new');
+    expect(p).toContain('King James Version');
+    expect(p).toContain('prayer points');
   });
 });
