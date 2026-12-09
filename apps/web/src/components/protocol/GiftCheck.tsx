@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Gift, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Gift, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { Card, CardBody, Input, Button } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
@@ -23,6 +23,8 @@ export function GiftCheck() {
   const [family, setFamily] = useState<GiftLookup | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState(false);
+  const [justRedeemed, setJustRedeemed] = useState(false);
 
   async function lookUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +33,8 @@ export function GiftCheck() {
     setBusy(true);
     setMessage(null);
     setFamily(null);
+    setIssued(false);
+    setJustRedeemed(false);
     try {
       setFamily(await portalFetch<GiftLookup>(`/families/gift/${encodeURIComponent(code)}`));
     } catch (err) {
@@ -50,7 +54,7 @@ export function GiftCheck() {
     try {
       const res = await portalFetch<{ giftCollectedAt: string; alreadyCollected: boolean }>(`/families/${family.id}/gift-collected`, { method: 'POST' });
       setFamily({ ...family, giftCollectedAt: res.giftCollectedAt });
-      setMessage(res.alreadyCollected ? { tone: 'warn', text: 'This family had already redeemed its code.' } : { tone: 'ok', text: 'Code redeemed. Thank you!' });
+      setJustRedeemed(!res.alreadyCollected);
     } finally {
       setBusy(false);
     }
@@ -100,13 +104,39 @@ export function GiftCheck() {
               <p><span className="font-semibold">Adults:</span> {family.adults.join(', ') || '—'}</p>
               <p className="mt-1"><span className="font-semibold">Children:</span> {family.children.join(', ') || 'none added'}</p>
             </div>
-            {family.giftCollectedAt ? (
-              <p className="flex gap-2 rounded-xl bg-green-50 px-4 py-3 text-[17px] text-green-900">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-                This family has already redeemed its code on {formatDmy(family.giftCollectedAt)}. Please do not give a second gift.
+            {family.giftCollectedAt && justRedeemed ? (
+              <p className="flex gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-[18px] font-semibold text-green-900">
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-green-600" aria-hidden />
+                Marked as redeemed. Thank you!
+              </p>
+            ) : family.giftCollectedAt ? (
+              <p className="flex gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[18px] font-semibold text-red-800">
+                <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" aria-hidden />
+                <span>
+                  Gift already redeemed{` on ${formatDmy(family.giftCollectedAt)}`}.
+                  <span className="block font-normal">Do not issue another gift.</span>
+                </span>
               </p>
             ) : (
-              <Button size="lg" onClick={markCollected} disabled={busy}>Mark gift as redeemed</Button>
+              <>
+                <p className="flex gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-[18px] font-semibold text-green-900">
+                  <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-green-600" aria-hidden />
+                  Valid code, not yet redeemed.
+                </p>
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-midnight/15 bg-white px-4 py-3 text-[17px] text-midnight">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-6 w-6 shrink-0 accent-green-600"
+                    checked={issued}
+                    onChange={(e) => setIssued(e.target.checked)}
+                  />
+                  <span>
+                    <span className="font-semibold">Mark as redeemed</span>
+                    <span className="block text-[15px] text-ink-soft">Tick only if you have handed over their gift. Otherwise leave this unchecked.</span>
+                  </span>
+                </label>
+                <Button size="lg" onClick={markCollected} disabled={busy || !issued}>Confirm redeemed</Button>
+              </>
             )}
           </CardBody>
         </Card>
