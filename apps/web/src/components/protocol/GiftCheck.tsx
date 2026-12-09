@@ -5,7 +5,7 @@ import { Gift, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Card, CardBody, Input, Button } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
-import { formatDate } from '@/lib/format';
+import { formatDmy } from '@/lib/format';
 
 interface GiftLookup {
   id: string;
@@ -50,7 +50,7 @@ export function GiftCheck() {
     try {
       const res = await portalFetch<{ giftCollectedAt: string; alreadyCollected: boolean }>(`/families/${family.id}/gift-collected`, { method: 'POST' });
       setFamily({ ...family, giftCollectedAt: res.giftCollectedAt });
-      setMessage(res.alreadyCollected ? { tone: 'warn', text: 'This gift had already been collected.' } : { tone: 'ok', text: 'Gift marked as collected. Thank you!' });
+      setMessage(res.alreadyCollected ? { tone: 'warn', text: 'This family had already redeemed its code.' } : { tone: 'ok', text: 'Code redeemed. Thank you!' });
     } finally {
       setBusy(false);
     }
@@ -89,7 +89,11 @@ export function GiftCheck() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brass/15 text-brass-dark"><Gift className="h-6 w-6" /></span>
               <div>
                 <p className="font-display text-[24px] font-semibold uppercase leading-tight text-midnight">{family.householdName}</p>
-                <p className="font-display text-[17px] tracking-[0.08em] text-brass-dark">{family.giftCode}</p>
+                <p className={`flex items-center gap-2 font-display text-[17px] tracking-[0.08em] ${family.giftCollectedAt ? 'text-green-700' : 'text-brass-dark'}`}>
+                  {family.giftCollectedAt && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Redeemed" />}
+                  {family.giftCode}
+                  {family.giftCollectedAt && <span className="rounded-full bg-green-600 px-2 py-0.5 font-sans text-[12px] font-semibold uppercase tracking-wider text-white">Redeemed</span>}
+                </p>
               </div>
             </div>
             <div className="text-[17px] text-midnight">
@@ -97,9 +101,12 @@ export function GiftCheck() {
               <p className="mt-1"><span className="font-semibold">Children:</span> {family.children.join(', ') || 'none added'}</p>
             </div>
             {family.giftCollectedAt ? (
-              <p className="rounded-xl bg-amber-50 px-4 py-3 text-[17px] text-amber-900">Already collected on {formatDate(family.giftCollectedAt)}.</p>
+              <p className="flex gap-2 rounded-xl bg-green-50 px-4 py-3 text-[17px] text-green-900">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+                This family has already redeemed its code on {formatDmy(family.giftCollectedAt)}. Please do not give a second gift.
+              </p>
             ) : (
-              <Button size="lg" onClick={markCollected} disabled={busy}>Mark gift as collected</Button>
+              <Button size="lg" onClick={markCollected} disabled={busy}>Mark gift as redeemed</Button>
             )}
           </CardBody>
         </Card>

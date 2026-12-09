@@ -2,7 +2,8 @@
 
 import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
-import { Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
+import { formatDmy } from '@/lib/format';
+import { CheckCircle2, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
 import { Button, Card, CardBody, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
@@ -34,6 +35,7 @@ interface Household {
   householdName: string;
   giftCode: string | null;
   giftCollected: boolean;
+  giftCollectedAt?: string | null;
   expectedSize: number | null;
   addedCount: number;
   complete: boolean;
@@ -240,12 +242,28 @@ function Progress({ added, expected }: { added: number; expected: number }) {
 }
 
 function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
+  if (h.giftCode && h.giftCollected) {
+    return (
+      <div className="mt-3 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-3 text-[15px] text-green-900">
+        <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-green-600" aria-label="Redeemed" />
+        <div>
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[17px] font-semibold tracking-wider">{h.giftCode}</span>
+            <span className="rounded-full bg-green-600 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-white">Redeemed</span>
+          </p>
+          <p className="mt-0.5">
+            Your family has redeemed its welcome gift{h.giftCollectedAt ? ` on ${formatDmy(h.giftCollectedAt)}` : ''}. Thank you!
+          </p>
+        </div>
+      </div>
+    );
+  }
   if (h.giftCode) {
     return (
       <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-[15px] text-ink">
         <Gift className="h-5 w-5 text-brass-dark" aria-hidden />
         Family welcome gift code <span className="font-mono text-[17px] font-semibold tracking-wider text-midnight">{h.giftCode}</span>
-        <span className="text-ink-soft">{h.giftCollected ? '· collected' : '· show the protocol team on Sunday'}</span>
+        <span className="text-ink-soft">· show the protocol team on Sunday</span>
       </p>
     );
   }

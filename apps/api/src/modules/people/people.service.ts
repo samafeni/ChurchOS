@@ -372,6 +372,7 @@ export class PeopleService {
             householdName: family.householdName,
             giftCode: family.giftCode,
             giftCollected: !!family.giftCollectedAt,
+            giftCollectedAt: family.giftCollectedAt,
             expectedSize: progress!.expected,
             addedCount: progress!.added,
             invitedCount: progress!.invited,

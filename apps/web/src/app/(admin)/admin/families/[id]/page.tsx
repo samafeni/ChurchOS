@@ -2,9 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { CheckCircle2 } from 'lucide-react';
 import { Container, Card, CardHeader, CardBody, Input, Select, Button, Avatar, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDmy } from '@/lib/format';
 import type { Family, PersonSummary, FamilyRole } from '@churchos/shared-types';
 
 const ROLE_OPTIONS: { value: FamilyRole; label: string }[] = [
@@ -155,10 +156,13 @@ export default function AdminFamilyDetailPage() {
           <CardBody className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-[14px] font-semibold tracking-[0.2em] text-forest">WELCOME GIFT CODE</p>
-              <p className="font-display text-[24px] tracking-[0.06em] text-midnight">{family.giftCode}</p>
+              <p className="flex items-center gap-2 font-display text-[24px] tracking-[0.06em] text-midnight">
+                {family.giftCollectedAt && <CheckCircle2 className="h-6 w-6 text-green-600" aria-label="Redeemed" />}
+                {family.giftCode}
+              </p>
             </div>
-            <p className="text-[16px] text-ink-soft">
-              {family.giftCollectedAt ? `Collected on ${formatDate(family.giftCollectedAt)}` : 'Not collected yet'}
+            <p className={`text-[16px] ${family.giftCollectedAt ? 'font-semibold text-green-700' : 'text-ink-soft'}`}>
+              {family.giftCollectedAt ? `Redeemed on ${formatDmy(family.giftCollectedAt)}` : 'Not redeemed yet'}
             </p>
           </CardBody>
         </Card>
