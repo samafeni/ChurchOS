@@ -47,6 +47,14 @@ export default function AdminFamilyDetailPage() {
     await load();
   }
 
+  async function handleSizeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const size = Number(new FormData(event.currentTarget).get('expectedSize'));
+    if (!Number.isInteger(size) || size < 1 || size > 20) return;
+    await portalFetch(`/families/${id}`, { method: 'PATCH', body: JSON.stringify({ expectedSize: size }) });
+    await load();
+  }
+
   async function handleSearch() {
     if (!searchQuery.trim()) return;
     setIsSearching(true);
@@ -120,6 +128,24 @@ export default function AdminFamilyDetailPage() {
               <Input name="householdName" label="Household name" defaultValue={family.householdName} />
             </div>
             <Button type="submit">Save</Button>
+          </form>
+          <form onSubmit={handleSizeSubmit} className="mt-4 flex items-end gap-3">
+            <div className="w-40">
+              <Input
+                name="expectedSize"
+                type="number"
+                min={1}
+                max={20}
+                label="People in household"
+                defaultValue={family.expectedSize ?? ''}
+                key={family.expectedSize ?? 'none'}
+              />
+            </div>
+            <Button type="submit" intent="secondary">Update size</Button>
+            <p className="pb-2 text-[14px] text-ink-soft">
+              {family.members.length + family.children.length} added.
+              {family.giftCode ? '' : ' The gift code is issued once everyone is added.'}
+            </p>
           </form>
         </CardBody>
       </Card>

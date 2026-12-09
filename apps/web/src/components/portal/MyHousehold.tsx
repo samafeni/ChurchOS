@@ -162,7 +162,7 @@ export function MyHousehold({ surname, onSaved }: { surname: string; onSaved?: (
             <HouseholdTree
               adults={treeAdults}
               children={h.children}
-              remaining={expected === null ? 1 : remaining}
+              remaining={expected === null ? 1 : Math.max(0, remaining - (h.invited?.length ?? 0))}
               selected={selected}
               onSelect={(s) => {
                 setEditNow(false);
@@ -249,10 +249,21 @@ function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
       </p>
     );
   }
+  // Invited adults only count once they have accepted.
+  const waiting = h.invited.map((p) => p.firstName);
+  const toAdd = Math.max(0, remaining - waiting.length);
   return (
     <p className="mt-3 flex items-center gap-2 rounded-xl bg-white p-3 text-[15px] text-ink">
-      <Gift className="h-5 w-5 text-brass-dark" aria-hidden />
-      Add {remaining} more {remaining === 1 ? 'person' : 'people'} to receive your family welcome gift.
+      <Gift className="h-5 w-5 shrink-0 text-brass-dark" aria-hidden />
+      <span>
+        {toAdd > 0 && <>Add {toAdd} more {toAdd === 1 ? 'person' : 'people'} to receive your family welcome gift.</>}
+        {toAdd > 0 && waiting.length > 0 && ' '}
+        {waiting.length > 0 && (
+          <>
+            Your gift code will be ready once {waiting.join(' and ')} {waiting.length === 1 ? 'accepts their' : 'accept their'} invitation to join your household.
+          </>
+        )}
+      </span>
     </p>
   );
 }

@@ -98,17 +98,18 @@ export class FamilyRegistrationService {
     return { added, existing };
   }
 
-  // How full the household is: the size they told us against everyone added
-  // so far (adults, children, and partners invited but not yet joined).
-  async progress(familyId: string): Promise<{ expected: number | null; added: number; complete: boolean }> {
+  // How full the household is: the size they told us against the people
+  // actually in it (adults and children). Adults invited but not yet joined
+  // do not count, and a household that has not told us its size is never
+  // complete, so the gift code waits until everyone is really there.
+  async progress(familyId: string): Promise<{ expected: number | null; added: number; invited: number; complete: boolean }> {
     const family = await this.prisma.family.findUniqueOrThrow({
       where: { id: familyId },
       select: { expectedSize: true, _count: { select: { members: true, children: true } } },
     });
     const invited = await this.prisma.householdInvite.count({ where: { familyId, acceptedAt: null, expiresAt: { gt: new Date() } } });
-    const added = family._count.members + family._count.children + invited;
-    // Households from before the question was asked count as complete.
-    return { expected: family.expectedSize, added, complete: family.expectedSize === null || added >= family.expectedSize };
+    const added = family._count.members + family._count.children;
+    return { expected: family.expectedSize, added, invited, complete: family.expectedSize !== null && added >= family.expectedSize };
   }
 
   // The welcome gift code is issued once everyone in the household has been

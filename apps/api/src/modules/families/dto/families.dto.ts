@@ -1,4 +1,4 @@
-import { IsDateString, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Gender } from '@prisma/client';
 
 export class CreateFamilyDto {
@@ -14,6 +14,13 @@ export class UpdateFamilyDto {
   @IsOptional()
   @IsString()
   householdName?: string;
+
+  // Church office only: correct how many people live in the household.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  expectedSize?: number;
 
   @IsOptional()
   @IsString()

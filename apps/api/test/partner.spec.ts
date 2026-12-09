@@ -69,14 +69,60 @@ describe('household size and the welcome gift', () => {
     expect(r).toMatchObject({ giftCode: null, remaining: 2, newlyIssued: false });
   });
 
-  it('issues it once the household is complete (an invited partner counts)', async () => {
-    const r = await make(3, 1, 1, 1).issueGiftIfComplete('f');
+  it('issues it once everyone is really in the household', async () => {
+    const r = await make(3, 2, 1, 0).issueGiftIfComplete('f');
     expect(r.newlyIssued).toBe(true);
     expect(r.giftCode).toMatch(/^CPC-/);
+  });
+
+  it('does not count an invited adult until they accept', async () => {
+    const r = await make(3, 1, 1, 1).issueGiftIfComplete('f');
+    expect(r).toMatchObject({ giftCode: null, remaining: 1, newlyIssued: false });
+  });
+
+  it('holds the gift while the household has not said how many live there', async () => {
+    const r = await make(null, 1, 0, 0).issueGiftIfComplete('f');
+    expect(r).toMatchObject({ giftCode: null, newlyIssued: false });
+  });
+
+  it('issues it straight away for a household of one', async () => {
+    const r = await make(1, 1, 0, 0).issueGiftIfComplete('f');
+    expect(r.newlyIssued).toBe(true);
   });
 
   it('never takes back a code already issued', async () => {
     const r = await make(5, 1, 0, 0, 'CPC-AAA-BBB').issueGiftIfComplete('f');
     expect(r).toMatchObject({ giftCode: 'CPC-AAA-BBB', remaining: 4 });
+  });
+});
+
+describe('changing the household size', () => {
+  const build = (expectedSize: number | null, giftCode: string | null = null) => {
+    const prisma: any = {
+      person: { findUniqueOrThrow: jest.fn(async () => ({ familyId: 'f1' })) },
+      family: { findUniqueOrThrow: jest.fn(async () => ({ expectedSize, giftCode })), update: jest.fn(async () => ({})) },
+    };
+    const familyRegistration: any = { issueGiftIfComplete: jest.fn(async () => ({ giftCode: null, newlyIssued: false, remaining: 0 })) };
+    const svc = new PeopleService(prisma, {} as any, {} as any, familyRegistration);
+    jest.spyOn(svc, 'getMyHousehold').mockResolvedValue({} as any);
+    return { svc, prisma };
+  };
+
+  it('lets a member make the household bigger', async () => {
+    const { svc, prisma } = build(2);
+    await svc.setHouseholdSize('me', 4);
+    expect(prisma.family.update).toHaveBeenCalledWith({ where: { id: 'f1' }, data: { expectedSize: 4 } });
+  });
+
+  it('stops a member dropping from 4 to 1 to release the gift early', async () => {
+    const { svc, prisma } = build(4);
+    await expect(svc.setHouseholdSize('me', 1)).rejects.toThrow('church office');
+    expect(prisma.family.update).not.toHaveBeenCalled();
+  });
+
+  it('lets them choose any size the first time', async () => {
+    const { svc, prisma } = build(null);
+    await svc.setHouseholdSize('me', 1);
+    expect(prisma.family.update).toHaveBeenCalled();
   });
 });

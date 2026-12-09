@@ -53,6 +53,7 @@ export interface Family {
   members: PersonSummary[];
   children: FamilyChild[];
   giftCode?: string | null;
+  expectedSize?: number | null;
   giftCollectedAt?: string | null;
 }
 

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
+import { FamilyRegistrationService } from './family-registration.service';
 import { CreateFamilyChildDto, CreateFamilyDto, UpdateFamilyChildDto, UpdateFamilyDto } from './dto/families.dto';
 
 const FAMILY_INCLUDE = {
@@ -24,6 +25,7 @@ export class FamiliesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
+    private readonly registration: FamilyRegistrationService,
   ) {}
 
   async findAll(page = 1, limit = 25) {
@@ -57,6 +59,8 @@ export class FamiliesService {
   async update(id: string, dto: UpdateFamilyDto) {
     await this.getOrThrow(id);
     await this.prisma.family.update({ where: { id }, data: dto });
+    // A corrected household size may complete the household.
+    if (dto.expectedSize !== undefined) await this.registration.issueGiftIfComplete(id);
     return this.getOrThrow(id);
   }
 

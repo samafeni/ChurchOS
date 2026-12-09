@@ -76,7 +76,7 @@ export class PeopleService {
         return { firstName: dto.firstName, status: 'ALREADY_REGISTERED' };
       }
       const familyId = existing.family!.id;
-      if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
+      if (dto.householdSize) await this.applyHouseholdSize(familyId, dto.householdSize, false);
       const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
       const adults = await this.addAdults(existing, familyId, dto.adults ?? []);
       const gift = await this.familyRegistration.issueGiftIfComplete(familyId);
@@ -132,7 +132,7 @@ export class PeopleService {
     await assignMemberNumber(this.prisma, visitor.id);
 
     const familyId = await this.familyRegistration.placeInHousehold(visitor, { addressLine1: addr.addressLine1 ?? undefined, postcode: addr.matchPostcode || undefined });
-    if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
+    if (dto.householdSize) await this.applyHouseholdSize(familyId, dto.householdSize, false);
     await this.prisma.person.update({ where: { id: visitor.id }, data: { familyRole: 'HEAD' } }).catch(() => undefined);
     const { added, existing: already } = await this.familyRegistration.addChildren(familyId, children);
     const adults = await this.addAdults(visitor, familyId, dto.adults ?? []);
@@ -374,6 +374,7 @@ export class PeopleService {
             giftCollected: !!family.giftCollectedAt,
             expectedSize: progress!.expected,
             addedCount: progress!.added,
+            invitedCount: progress!.invited,
             complete: progress!.complete,
             members: family.members.map((m) => ({
               id: m.id,
@@ -398,7 +399,7 @@ export class PeopleService {
   async setHouseholdSize(personId: string, size: number) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } });
     if (!person.familyId) throw new BadRequestException('Please save your address first.');
-    await this.prisma.family.update({ where: { id: person.familyId }, data: { expectedSize: size } });
+    await this.applyHouseholdSize(person.familyId, size);
     await this.afterHouseholdChange(personId, person.familyId);
     return this.getMyHousehold(personId);
   }
@@ -470,6 +471,20 @@ export class PeopleService {
       this.prisma.familyChild.findUnique({ where: { id: childId }, select: { familyId: true } }),
     ]);
     if (!child || !person.familyId || child.familyId !== person.familyId) throw new BadRequestException('That child is not in your household.');
+  }
+
+  // Members can make their household bigger but not smaller: dropping from
+  // 4 to 1 would otherwise release the welcome gift code early. The church
+  // office can correct the size from the admin household page.
+  // On sign-up forms a smaller number from another family member is simply
+  // ignored rather than stopping their registration.
+  private async applyHouseholdSize(familyId: string, size: number, strict = true) {
+    const family = await this.prisma.family.findUniqueOrThrow({ where: { id: familyId }, select: { expectedSize: true, giftCode: true } });
+    if (family.expectedSize !== null && size < family.expectedSize && !family.giftCode) {
+      if (!strict) return;
+      throw new BadRequestException('To make your household smaller, please ask the church office to change it for you.');
+    }
+    await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: size } });
   }
 
   // After the household changes: issue the gift code if everyone is now
@@ -604,7 +619,7 @@ export class PeopleService {
       );
     }
 
-    if (dto.householdSize) await this.prisma.family.update({ where: { id: familyId }, data: { expectedSize: dto.householdSize } });
+    if (dto.householdSize) await this.applyHouseholdSize(familyId, dto.householdSize);
     const { added, existing } = await this.familyRegistration.addChildren(familyId, children);
     await this.afterHouseholdChange(personId, familyId);
     return { childrenAdded: added, childrenAlreadyRegistered: existing, ...(await this.getMyHousehold(personId)) };
