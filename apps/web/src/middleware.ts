@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// 1. www.rccgcarlisle.org → rccgcarlisle.org, so there is one address.
+// 1. www.<domain> → <domain>, so there is one address.
 // 2. Coarse gate only: redirects to /login if the refresh-token cookie is
 //    simply absent. It does not validate the token — middleware runs at the
 //    edge with no access to JWT_ACCESS_SECRET or the database, so it can't

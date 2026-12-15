@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { churchProfile } from '@/lib/church-profile';
 import type { EventSummary } from '@churchos/shared-types';
+import { church } from '@churchos/church-config';
 
 interface EnrollmentSummary {
   id: string;
@@ -74,8 +75,8 @@ export default function DashboardPage() {
 
   async function shareReferralLink() {
     if (!referrals) return;
-    const url = `https://rccgcarlisle.org/im-new?ref=${referrals.referralCode}`;
-    const shareData = { title: 'Join me at RCCG Carlisle Prayer Chapel', url };
+    const url = `${church.siteUrl}/im-new?ref=${referrals.referralCode}`;
+    const shareData = { title: `Join me at ${church.name}`, url };
     if (navigator.share) {
       await navigator.share(shareData).catch(() => {});
     } else {

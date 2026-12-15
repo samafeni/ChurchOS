@@ -6,6 +6,7 @@ import { MessageCircle, Send, X } from 'lucide-react';
 import { apiFetch } from '@/services/api-client';
 import { churchProfile } from '@/lib/church-profile';
 import { OPEN_CHAT_EVENT } from './OpenChat';
+import { church } from '@churchos/church-config';
 
 interface Msg {
   id: string;
@@ -15,7 +16,7 @@ interface Msg {
 
 const KEY = 'rccgcpc-chat-session';
 const GREETING =
-  "Hello, and welcome to RCCG Carlisle Prayer Chapel! I'm the church's assistant. I can help with service times, directions, events, booking time with Pastor Sam, or a prayer request. How can I help you today?";
+  `Hello, and welcome to ${church.name}! I'm the church's assistant. I can help with service times, directions, events, booking time with ${church.pastors.familiar}, or a prayer request. How can I help you today?`;
 
 function sessionId(): string {
   try {
@@ -41,7 +42,7 @@ function rich(t: string) {
       const label = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
       return (
         <span key={i}>
-          <a href={url} target={url.includes('rccgcarlisle.org') ? undefined : '_blank'} rel="noreferrer" className="font-medium text-midnight underline">
+          <a href={url} target={url.includes(church.domain) ? undefined : '_blank'} rel="noreferrer" className="font-medium text-midnight underline">
             {label.length > 40 ? `${label.slice(0, 38)}…` : label}
           </a>
           {trail}
@@ -121,7 +122,7 @@ export function ChatWidget() {
       setMsgs(r.messages);
       setStaff(r.staffReplying);
     } catch {
-      setMsgs((m) => [...m, { id: `err-${Date.now()}`, author: 'ASSISTANT', body: 'Sorry, that did not send. Please try again in a moment, or email hello@rccgcarlisle.org.' }]);
+      setMsgs((m) => [...m, { id: `err-${Date.now()}`, author: 'ASSISTANT', body: `Sorry, that did not send. Please try again in a moment, or email ${church.email}.` }]);
     } finally {
       setBusy(false);
     }
@@ -142,7 +143,7 @@ export function ChatWidget() {
               <Image src="/images/rccg-logo.png" alt="" width={34} height={34} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold">RCCG CPC Assistant</span>
+              <span className="block truncate text-[15px] font-semibold">{church.shortName} Assistant</span>
               <span className="block text-[12px] text-brass-light">{staff ? 'A member of the church team is replying' : 'Typically replies instantly'}</span>
             </span>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="rounded-full p-1.5 hover:bg-white/10">
@@ -203,7 +204,7 @@ export function ChatWidget() {
       <div className="flex items-center gap-2">
         {wa && !open && (
           <a
-            href={`https://wa.me/${wa}?text=${encodeURIComponent('Hello RCCG Carlisle Prayer Chapel')}`}
+            href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hello ${church.name}`)}`}
             target="_blank"
             rel="noreferrer"
             className="flex h-12 items-center gap-2 rounded-full bg-[#25D366] px-4 text-[15px] font-semibold text-white shadow-lg hover:brightness-95"

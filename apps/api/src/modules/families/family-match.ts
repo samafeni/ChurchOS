@@ -1,4 +1,5 @@
 import { randomInt } from 'crypto';
+import { church } from '@churchos/church-config';
 
 // Smart family registration — matching rules.
 //
@@ -69,10 +70,10 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function makeGiftCode(): string {
   let out = '';
   for (let i = 0; i < 6; i++) out += CODE_CHARS[randomInt(CODE_CHARS.length)];
-  return `CPC-${out.slice(0, 3)}-${out.slice(3)}`;
+  return `${church.codes.giftPrefix}-${out.slice(0, 3)}-${out.slice(3)}`;
 }
 
 export function normaliseGiftCode(value: string): string {
-  const raw = value.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^CPC/, '');
-  return raw.length === 6 ? `CPC-${raw.slice(0, 3)}-${raw.slice(3)}` : value.toUpperCase().trim();
+  const raw = value.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(new RegExp(`^${church.codes.giftPrefix}`), '');
+  return raw.length === 6 ? `${church.codes.giftPrefix}-${raw.slice(0, 3)}-${raw.slice(3)}` : value.toUpperCase().trim();
 }

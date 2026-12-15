@@ -5,13 +5,14 @@ import { HeartHandshake } from 'lucide-react';
 import { Button, Input, Select, Textarea, Card, CardBody, EmptyState } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
+import { church } from '@churchos/church-config';
 
-// Clean Carlisle volunteer sign-up. Routed through the Feedback module
-// (type=GENERAL), the same inbox the Contact form uses, with a clear
-// "[Clean Carlisle volunteer]" prefix so the pastor can spot and filter
+// Volunteer sign-up for the church's outreach (Clean Carlisle for church 1).
+// Routed through the Feedback module (type=GENERAL), the same inbox the Contact form uses, with a clear
+// "[<outreach> volunteer]" prefix so the pastor can spot and filter
 // sign-ups without a new database table. A dedicated volunteers list can
 // replace this once the initiative needs rotas and reminders.
-export function VolunteerForm() {
+export function VolunteerForm({ outreachName }: { outreachName: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,7 +28,7 @@ export function VolunteerForm() {
       return setError(PHONE_ERROR);
     }
     const lines = [
-      '[Clean Carlisle volunteer]',
+      `[${outreachName} volunteer]`,
       `Phone: ${f.get('phone') || 'not given'}`,
       `Coming: ${f.get('groupSize')}`,
       `Best time: ${f.get('availability')}`,
@@ -91,7 +92,7 @@ export function VolunteerForm() {
             ]}
           />
           <Select
-            label="Are you part of RCCG Carlisle Prayer Chapel?"
+            label={`Are you part of ${church.name}?`}
             name="member"
             options={[
               { value: 'No, I live or work locally', label: 'No, I live or work locally' },

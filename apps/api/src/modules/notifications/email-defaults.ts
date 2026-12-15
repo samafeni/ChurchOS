@@ -1,6 +1,8 @@
 // Built-in email wording. Admins can override any of these from
 // Settings → Templates (CommunicationTemplate rows with isDefault = false);
-// otherwise this text is used. Plain text only, using {{placeholders}}.
+// otherwise this text is used. Church names, places and people come from
+// @churchos/church-config. Plain text only, using {{placeholders}}.
+import { church } from '@churchos/church-config';
 
 export interface DefaultEmail {
   key: string;
@@ -10,57 +12,57 @@ export interface DefaultEmail {
 
 export const PASSWORD_RESET_EMAIL: DefaultEmail = {
   key: 'auth.password-reset.email',
-  subject: 'Reset your RCCG Carlisle Prayer Chapel password',
+  subject: `Reset your ${church.name} password`,
   body: `Hi {{firstName}},
 
-We received a request to reset the password for your RCCG Carlisle Prayer Chapel account.
+We received a request to reset the password for your ${church.name} account.
 
 Use this link to choose a new password. It works once and expires in 30 minutes:
 {{resetLink}}
 
 If you didn't ask for this, you can ignore this email and your password will stay the same.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const VISITOR_WELCOME_EMAIL: DefaultEmail = {
   key: 'visitor.welcome.email',
-  subject: "You're welcome at RCCG Carlisle Prayer Chapel",
+  subject: `You're welcome at ${church.name}`,
   body: `Hi {{firstName}},
 
-Thank you for visiting RCCG Carlisle Prayer Chapel — we're so glad you're here.
+Thank you for visiting ${church.name} — we're so glad you're here.
 
 Join our WhatsApp community to stay connected: {{whatsappLink}}
 
 Would you like to give? All giving (tithes, offerings and projects) goes through Stewardship. Here's how to set it up: {{givingLink}}
 
-We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE.
+We meet every Sunday at ${church.addressLine}.
 
 See you soon,
-Pastor Samuel & Christabel Afeni`,
+${church.pastors.togetherShort}`,
 };
 
 export const ACCOUNT_SETUP_EMAIL: DefaultEmail = {
   key: 'auth.account-setup.email',
-  subject: 'Set up your RCCG Carlisle Prayer Chapel account',
+  subject: `Set up your ${church.name} account`,
   body: `Hi {{firstName}},
 
-Welcome! To finish creating your RCCG Carlisle Prayer Chapel account, choose your password using this link. It works once and expires in 30 minutes:
+Welcome! To finish creating your ${church.name} account, choose your password using this link. It works once and expires in 30 minutes:
 {{setupLink}}
 
 Once you're in, you can manage your details, give, request prayer and join training from your member portal.
 
 If you didn't ask for this, you can ignore this email.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const FAMILY_WELCOME_EMAIL: DefaultEmail = {
   key: 'family.welcome.email',
-  subject: 'Welcome to RCCG Carlisle Prayer Chapel, your family gift code is inside',
+  subject: `Welcome to ${church.name}, your family gift code is inside`,
   body: `Hi {{firstName}},
 
-Thank you for registering with RCCG Carlisle Prayer Chapel. We're so glad you and your family are here.
+Thank you for registering with ${church.name}. We're so glad you and your family are here.
 
 Your family welcome gift code is: {{giftCode}}
 
@@ -70,10 +72,10 @@ Join our WhatsApp community to stay connected: {{whatsappLink}}
 
 Would you like to give? All giving (tithes, offerings and projects) goes through Stewardship. Here's how to set it up: {{givingLink}}
 
-We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE: Solemn Service 10am, Celebration Service 11am.
+We meet every Sunday at ${church.addressLine}: ${church.sundayServices.join(', ')}.
 
 See you soon,
-Pastor Samuel & Pastor Christabel Afeni`,
+${church.pastors.together}`,
 };
 
 export const PRAYER_ACKNOWLEDGE_EMAIL: DefaultEmail = {
@@ -85,7 +87,7 @@ Thank you for sharing your prayer request with us. Our prayer team is standing w
 
 "The Lord is near to all who call on him." — Psalm 145:18
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const URGENT_PRAYER_ALERT_EMAIL: DefaultEmail = {
@@ -115,14 +117,14 @@ export const BIRTHDAY_GREETING_EMAIL: DefaultEmail = {
   subject: 'Happy birthday, {{firstName}}!',
   body: `Dear {{firstName}},
 
-Happy birthday from all of us at RCCG Carlisle Prayer Chapel!
+Happy birthday from all of us at ${church.name}!
 
 "The Lord bless you and keep you; the Lord make his face shine on you and be gracious to you." (Numbers 6:24-25)
 
 We thank God for your life and pray this new year brings you joy, good health and His favour in everything you do.
 
 With love,
-Pastor Samuel & Pastor Christabel Afeni
+${church.pastors.together}
 and your church family`,
 };
 
@@ -131,14 +133,14 @@ export const ANNIVERSARY_GREETING_EMAIL: DefaultEmail = {
   subject: 'Happy wedding anniversary, {{firstName}}!',
   body: `Dear {{firstName}},
 
-Happy wedding anniversary from all of us at RCCG Carlisle Prayer Chapel!
+Happy wedding anniversary from all of us at ${church.name}!
 
 "Therefore what God has joined together, let no one separate." (Mark 10:9)
 
 We thank God for your marriage and pray He continues to fill your home with love, peace and joy.
 
 With love,
-Pastor Samuel & Pastor Christabel Afeni
+${church.pastors.together}
 and your church family`,
 };
 
@@ -153,50 +155,50 @@ Celebrating today, {{date}}:
 
 Each person on this list has been sent the church greeting by email and in their portal, unless they turned greetings off. A personal call or message goes a long way.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const EMAIL_CHANGE_CONFIRM_EMAIL: DefaultEmail = {
   key: 'auth.email-change.confirm',
-  subject: 'Confirm your new email for RCCG Carlisle Prayer Chapel',
+  subject: `Confirm your new email for ${church.name}`,
   body: `Hi {{firstName}},
 
-You asked to use this email address for your RCCG Carlisle Prayer Chapel account. Confirm it with this link (it works for 24 hours):
+You asked to use this email address for your ${church.name} account. Confirm it with this link (it works for 24 hours):
 {{confirmLink}}
 
 After that, sign in with this new address.
 
 If you didn't ask for this, you can ignore this email.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const EMAIL_CHANGED_NOTICE_EMAIL: DefaultEmail = {
   key: 'auth.email-change.notice',
-  subject: 'Your RCCG Carlisle Prayer Chapel email address was changed',
+  subject: `Your ${church.name} email address was changed`,
   body: `Hi {{firstName}},
 
-The email address for your RCCG Carlisle Prayer Chapel account was changed to {{newEmail}}. From now on, sign in with that address.
+The email address for your ${church.name} account was changed to {{newEmail}}. From now on, sign in with that address.
 
-If you didn't do this, please contact the church office straight away: hello@rccgcarlisle.org
+If you didn't do this, please contact the church office straight away: ${church.email}
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const PARTNER_ADDED_EMAIL: DefaultEmail = {
   key: 'household.partner-added',
-  subject: '{{inviterName}} added you to your household at RCCG Carlisle Prayer Chapel',
+  subject: `{{inviterName}} added you to your household at ${church.name}`,
   body: `Hi {{firstName}},
 
-{{inviterName}} has added you as their partner on your household record at RCCG Carlisle Prayer Chapel, so the church can greet you both and keep in touch.
+{{inviterName}} has added you as their partner on your household record at ${church.name}, so the church can greet you both and keep in touch.
 
 To see your household, give, request prayer and join training, set up your own account here:
 {{setupLink}}
 Choose "I already attend", enter this email address, and we'll send you a link to pick a password.
 
-If this isn't right, reply to this email or contact hello@rccgcarlisle.org and we'll remove your details.
+If this isn't right, reply to this email or contact ${church.email} and we'll remove your details.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const PARTNER_INVITE_EMAIL: DefaultEmail = {
@@ -204,28 +206,28 @@ export const PARTNER_INVITE_EMAIL: DefaultEmail = {
   subject: '{{inviterName}} would like to link your households',
   body: `Hi {{firstName}},
 
-{{inviterName}} would like to add you as their partner in one household at RCCG Carlisle Prayer Chapel. This keeps your family details together, and the church can greet you both.
+{{inviterName}} would like to add you as their partner in one household at ${church.name}. This keeps your family details together, and the church can greet you both.
 
 To agree, use this link (it works for 14 days):
 {{joinLink}}
 
 If you don't want this, simply ignore this email and nothing will change.
 
-RCCG Carlisle Prayer Chapel`,
+${church.name}`,
 };
 
 export const HOUSEHOLD_PENDING_EMAIL: DefaultEmail = {
   key: 'family.welcome.pending',
-  subject: 'Welcome to RCCG Carlisle Prayer Chapel',
+  subject: `Welcome to ${church.name}`,
   body: `Hi {{firstName}},
 
-Thank you for registering with RCCG Carlisle Prayer Chapel. We're so glad you're here.
+Thank you for registering with ${church.name}. We're so glad you're here.
 
 You told us {{householdSize}} people live in your household. Once everyone is added, we'll send your family welcome gift code to collect on Sunday. To add the rest, set up your account and open My Profile:
 {{loginLink}}
 
-We meet every Sunday at Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE: Solemn Service 10am, Celebration Service 11am.
+We meet every Sunday at ${church.addressLine}: ${church.sundayServices.join(', ')}.
 
 See you soon,
-Pastor Samuel & Pastor Christabel Afeni`,
+${church.pastors.together}`,
 };

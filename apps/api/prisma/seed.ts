@@ -1,16 +1,18 @@
-import { PrismaClient, RoleName, EventType, EventFormat, EventPublishState } from '@prisma/client';
+import { Prisma, PrismaClient, RoleName, EventType, EventFormat, EventPublishState } from '@prisma/client';
+import { church } from '@churchos/church-config';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const c = church;
   const parish = await prisma.parish.upsert({
-    where: { id: 'rccg-carlisle' },
+    where: { id: c.seed.parishId },
     update: {},
     create: {
-      id: 'rccg-carlisle',
-      name: 'RCCG Carlisle Prayer Chapel',
+      id: c.seed.parishId,
+      name: c.name,
       isActive: true,
     },
   });
@@ -20,30 +22,17 @@ async function main() {
     update: {},
     create: {
       parishId: parish.id,
-      legalName: 'RCCG Carlisle Prayer Chapel',
-      charityNumber: '1217433',
-      tagline: '...a church for all people',
-      address: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
-      serviceTimesJson: {
-        solemnService: { start: '10:00', end: '11:00' },
-        sundaySchool: { start: '11:00', end: '11:30' },
-        celebrationService: { start: '11:00', end: '13:00' },
-        wednesdayMidweek: { start: '19:00', end: '20:00', format: 'ONLINE' },
-      },
-      brandColorsJson: {
-        navy: '#1A237E',
-        green: '#2E7D32',
-        red: '#C62828',
-        gold: '#F9A825',
-      },
-      socialLinksJson: {
-        handle: '@rccgcarlisle',
-        platforms: ['youtube', 'facebook', 'instagram', 'tiktok'],
-      },
-      bankAccountName: 'RCCG CARLISLE PRAYER CHAPEL',
-      bankAccountNumber: '25284962',
-      bankSortCode: '30-99-50',
-      whatsappCommunityLink: 'https://chat.whatsapp.com/EvqeSAnlJ6mCsoXNFLmHEj',
+      legalName: c.name,
+      charityNumber: c.charityNumber,
+      tagline: c.tagline,
+      address: c.address,
+      serviceTimesJson: c.seed.serviceTimesJson as Prisma.InputJsonValue,
+      brandColorsJson: c.seed.brandColorsJson,
+      socialLinksJson: c.seed.socialLinksJson as Prisma.InputJsonValue,
+      bankAccountName: c.bank.accountName,
+      bankAccountNumber: c.bank.accountNumber,
+      bankSortCode: c.bank.sortCode,
+      whatsappCommunityLink: c.whatsappCommunityLink,
       // All deferred integrations start OFF — see ADR-005.
       oauthLoginEnabled: false,
       socialAutoPostEnabled: false,
@@ -75,18 +64,18 @@ async function main() {
   }
   const pastorPasswordHash = await bcrypt.hash(seedAdminPassword || randomUUID(), 12);
   const pastor = await prisma.person.upsert({
-    where: { email: 'pastor@rccgcarlisle.org' },
+    where: { email: c.seed.pastorEmail },
     update: {},
     create: {
       parishId: parish.id,
-      memberNumber: 'RCCG-CPC-0001',
-      firstName: 'Samuel',
-      lastName: 'Afeni',
-      email: 'pastor@rccgcarlisle.org',
+      memberNumber: `${c.codes.memberPrefix}-0001`,
+      firstName: c.seed.pastorFirstName,
+      lastName: c.seed.pastorLastName,
+      email: c.seed.pastorEmail,
       status: 'LEADER',
       lifecycleStage: 'LEADER',
       pastoralStatus: 'ENGAGED',
-      referralCode: 'RCCG-CPC-REF-0001',
+      referralCode: `${c.codes.referralPrefix}-0001`,
       passwordHash: pastorPasswordHash,
       twoFactorEnabled: false, // enforced at login, not seed time
       isBaptised: true,
@@ -99,78 +88,40 @@ async function main() {
     create: { personId: pastor.id, role: RoleName.SUPER_ADMIN },
   });
 
-  // Recurring services — auto-created per spec §6.6.
+  // Recurring services — auto-created per spec §6.6, from the church's
+  // own list. Existing rows are never changed here.
   const now = new Date();
-  const nextSunday = new Date(now);
-  nextSunday.setDate(now.getDate() + ((7 - now.getDay()) % 7 || 7));
-  nextSunday.setHours(11, 0, 0, 0);
-
-  await prisma.event.upsert({
-    where: { id: 'recurring-sunday-worship' },
-    update: {},
-    create: {
-      id: 'recurring-sunday-worship',
-      parishId: parish.id,
-      title: 'Celebration Service',
-      description: 'Joyful, vibrant praise, prayer and preaching for the whole family. Sunday School runs from 11:00 to 11:30.',
-      type: EventType.SUNDAY,
-      format: EventFormat.HYBRID,
-      startsAt: nextSunday,
-      endsAt: new Date(nextSunday.getTime() + 120 * 60 * 1000),
-      venue: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
-      isRecurring: true,
-      recurrenceRule: 'FREQ=WEEKLY;BYDAY=SU',
-      publishState: EventPublishState.SCHEDULED,
-    },
-  });
-
-  const solemnStart = new Date(nextSunday.getTime() - 60 * 60 * 1000);
-  await prisma.event.upsert({
-    where: { id: 'recurring-sunday-solemn' },
-    update: {},
-    create: {
-      id: 'recurring-sunday-solemn',
-      parishId: parish.id,
-      title: 'Solemn Service',
-      description: 'A quiet, reverent hour of worship, hymns and the Word, followed by coffee and fellowship.',
-      type: EventType.SUNDAY,
-      format: EventFormat.IN_PERSON,
-      startsAt: solemnStart,
-      endsAt: nextSunday,
-      venue: 'Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE',
-      isRecurring: true,
-      recurrenceRule: 'FREQ=WEEKLY;BYDAY=SU',
-      publishState: EventPublishState.SCHEDULED,
-    },
-  });
-
-  const nextWednesday = new Date(now);
-  nextWednesday.setDate(now.getDate() + ((7 - now.getDay() + 3) % 7 || 7));
-  nextWednesday.setHours(19, 0, 0, 0);
-
-  await prisma.event.upsert({
-    where: { id: 'recurring-wednesday-midweek' },
-    update: {},
-    create: {
-      id: 'recurring-wednesday-midweek',
-      parishId: parish.id,
-      title: 'Wednesday Midweek',
-      type: EventType.MIDWEEK,
-      format: EventFormat.ONLINE,
-      startsAt: nextWednesday,
-      endsAt: new Date(nextWednesday.getTime() + 60 * 60 * 1000),
-      onlineJoinLink: null, // populated per-occurrence by the Events module
-      isRecurring: true,
-      recurrenceRule: 'FREQ=WEEKLY;BYDAY=WE',
-      publishState: EventPublishState.SCHEDULED,
-    },
-  });
+  for (const e of c.seed.events) {
+    const startsAt = new Date(now);
+    startsAt.setDate(now.getDate() + ((7 - now.getDay() + e.weekday) % 7 || 7));
+    const [hours, minutes] = e.start.split(':').map(Number);
+    startsAt.setHours(hours, minutes, 0, 0);
+    await prisma.event.upsert({
+      where: { id: e.id },
+      update: {},
+      create: {
+        id: e.id,
+        parishId: parish.id,
+        title: e.title,
+        description: e.description,
+        type: EventType[e.type],
+        format: EventFormat[e.format],
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + e.minutes * 60 * 1000),
+        venue: e.inPerson ? c.address : undefined,
+        onlineJoinLink: e.inPerson ? undefined : null, // populated per-occurrence by the Events module
+        isRecurring: true,
+        recurrenceRule: e.recurrenceRule,
+        publishState: EventPublishState.SCHEDULED,
+      },
+    });
+  }
 
   // A representative slice of communication templates — the full ~45-workflow
   // set from Phase 13 gets seeded when that phase's copy is finalized, not here.
   const templates = [
-    { key: 'visitor.welcome.email', channel: 'EMAIL', subject: "You're welcome at RCCG Carlisle Prayer Chapel", body: 'Hi {{firstName}}, ...' },
-    { key: 'visitor.welcome.sms', channel: 'SMS', subject: null, body: 'Welcome to RCCG Carlisle Prayer Chapel! Join our WhatsApp: {{whatsappLink}}' },
+    { key: 'visitor.welcome.email', channel: 'EMAIL', subject: `You're welcome at ${c.name}`, body: 'Hi {{firstName}}, ...' },
+    { key: 'visitor.welcome.sms', channel: 'SMS', subject: null, body: `Welcome to ${c.name}! Join our WhatsApp: {{whatsappLink}}` },
     { key: 'prayer.acknowledge.email', channel: 'EMAIL', subject: 'We received your prayer request', body: 'Hi {{firstName}}, we are praying with you...' },
     { key: 'giftaid.reminder.annual', channel: 'EMAIL', subject: 'Gift Aid declaration reminder', body: 'Hi {{firstName}}, please confirm your Gift Aid status...' },
   ] as const;
@@ -187,6 +138,17 @@ async function main() {
         isDefault: true,
       },
     });
+  }
+
+  // Some early migrations carried church 1's wording (greeting templates
+  // signed by its pastors) and its guest speakers' names. On any other
+  // church's fresh database, take those out again: the built-in wording,
+  // which comes from church-config, is used for sending instead.
+  if (c.id !== 'carlisle') {
+    await prisma.communicationTemplate.deleteMany({
+      where: { isDefault: true, OR: [{ body: { contains: 'Carlisle' } }, { subject: { contains: 'Carlisle' } }] },
+    });
+    await prisma.speaker.deleteMany({ where: { sermons: { none: {} } } });
   }
 
   // Default appointment availability — configurable later in Settings → Appointments.

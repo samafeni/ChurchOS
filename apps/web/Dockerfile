@@ -3,6 +3,7 @@ WORKDIR /repo
 COPY package.json package-lock.json* ./
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
+COPY packages/church-config/package.json packages/church-config/package.json
 RUN npm install
 COPY . .
 # NEXT_PUBLIC_* vars must be real ENV vars at build time — Next.js inlines
@@ -10,6 +11,9 @@ COPY . .
 # supplied later via env_file at container runtime like server-only vars.
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_BUNNY_LIBRARY_ID
+# Which church this website is for (packages/church-config). Carlisle if unset.
+ARG NEXT_PUBLIC_CHURCH_ID=carlisle
+ENV NEXT_PUBLIC_CHURCH_ID=${NEXT_PUBLIC_CHURCH_ID}
 # Full address of the API container. Used for the /api proxy (baked into
 # the build) and for server-side page rendering.
 ARG API_PROXY_TARGET
@@ -21,6 +25,8 @@ RUN npm run build --workspace=apps/web
 FROM node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ARG NEXT_PUBLIC_CHURCH_ID=carlisle
+ENV NEXT_PUBLIC_CHURCH_ID=${NEXT_PUBLIC_CHURCH_ID}
 ARG API_PROXY_TARGET
 ENV API_INTERNAL_URL=${API_PROXY_TARGET}
 COPY --from=build /repo/apps/web/.next ./.next

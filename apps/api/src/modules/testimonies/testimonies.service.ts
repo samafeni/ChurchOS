@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { TestimonyStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateTestimonyDto } from './dto/create-testimony.dto';
+import { church } from '@churchos/church-config';
 
 const MAX_FEATURED = 6;
 
@@ -45,11 +46,11 @@ export class TestimoniesService {
       include: { person: { select: { firstName: true, lastName: true } } },
     });
 
-    // "Anonymous: 'A member of RCCG Carlisle Prayer Chapel' — identity never revealed"
+    // "Anonymous: 'A member of <church name>' — identity never revealed"
     // (§6.9) — enforced here, not left to the frontend to remember.
     return testimonies.map(({ person, ...t }) => ({
       ...t,
-      displayName: t.isAnonymous || !person ? 'A member of RCCG Carlisle Prayer Chapel' : `${person.firstName} ${person.lastName}`,
+      displayName: t.isAnonymous || !person ? `A member of ${church.name}` : `${person.firstName} ${person.lastName}`,
     }));
   }
 

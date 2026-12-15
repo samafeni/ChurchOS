@@ -5,8 +5,10 @@ import { PageHero, Accent } from '@/components/layout/PageHero';
 import { Countdown } from '@/components/events/Countdown';
 import { serverFetch } from '@/lib/server-api';
 import type { EventSummary } from '@churchos/shared-types';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Events — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Events — ${church.name}` };
 
 function formatEventTime(startsAt: string) {
   return new Date(startsAt).toLocaleString('en-GB', {
@@ -26,8 +28,8 @@ export default async function EventsPage() {
       <PageHero
         eyebrow="EVENTS"
         title={<>What&apos;s <Accent>coming up.</Accent></>}
-        lede="Everything happening at RCCG Carlisle Prayer Chapel, in person and online."
-        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
+        lede={`Everything happening at ${church.name}, in person and online.`}
+        image={site.heroes.events}
       />
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
 

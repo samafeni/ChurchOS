@@ -1,4 +1,5 @@
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
 // Brand marks from Simple Icons (CC0). Shown in the site's own colours and
 // switched to each brand's colour on hover.
@@ -20,13 +21,18 @@ export function BrandIcon({ brand, className = 'h-4 w-4' }: { brand: Brand; clas
   );
 }
 
-const LINKS: { brand: Brand; href: string }[] = [
-  { brand: 'facebook', href: churchProfile.socials[1].href },
-  { brand: 'instagram', href: churchProfile.socials[2].href },
-  { brand: 'tiktok', href: churchProfile.socials[3].href },
-  { brand: 'youtube', href: churchProfile.socials[0].href },
-  { brand: 'whatsapp', href: churchProfile.whatsappCommunityLink },
-];
+// The church's own accounts, in this order; any it doesn't have (or hasn't
+// sent us yet) are left out.
+const social = (label: string) => churchProfile.socials.find((s) => s.label === label)?.href ?? '';
+const LINKS: { brand: Brand; href: string }[] = (
+  [
+    { brand: 'facebook', href: social('Facebook') },
+    { brand: 'instagram', href: social('Instagram') },
+    { brand: 'tiktok', href: social('TikTok') },
+    { brand: 'youtube', href: social('YouTube') },
+    { brand: 'whatsapp', href: churchProfile.whatsappCommunityLink },
+  ] as { brand: Brand; href: string }[]
+).filter((l) => l.href.startsWith('https://'));
 
 // Row of round logo buttons. `tone` picks the resting colour for dark or
 // light backgrounds.
@@ -43,7 +49,7 @@ export function SocialRow({ tone = 'dark', className = '' }: { tone?: 'dark' | '
             href={l.href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`RCCG Carlisle Prayer Chapel on ${BRAND[l.brand].label}`}
+            aria-label={`${church.name} on ${BRAND[l.brand].label}`}
             className={`group flex h-10 w-10 items-center justify-center rounded-full border transition duration-200 hover:[background:var(--brand)] ${base}`}
             style={{ ['--brand' as string]: BRAND[l.brand].hex }}
           >

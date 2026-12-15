@@ -8,6 +8,8 @@ const API_PROXY_TARGET = process.env.API_INTERNAL_URL;
 
 const nextConfig = {
   reactStrictMode: true,
+  // The church's names, places and codes (plain JavaScript shared with the API).
+  transpilePackages: ['@churchos/church-config'],
   async rewrites() {
     if (!API_PROXY_TARGET || API_PROXY_TARGET.startsWith('/')) return [];
     return [{ source: '/api/:path*', destination: `${API_PROXY_TARGET.replace(/\/$/, '')}/:path*` }];

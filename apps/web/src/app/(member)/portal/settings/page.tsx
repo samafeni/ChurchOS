@@ -7,6 +7,7 @@ import { Container, Card, CardBody, Button, Input, Spinner } from '@/components/
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { church } from '@churchos/church-config';
 
 const NOTIFICATION_TYPES = ['FOLLOW_UP', 'TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
@@ -40,7 +41,7 @@ export default function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rccg-carlisle-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `${church.seed.parishId}-my-data-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {

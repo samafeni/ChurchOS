@@ -1,6 +1,7 @@
+import { church } from '@churchos/church-config';
 // Every email is written as plain text (templates admins can edit, and
-// messages typed by staff) and turned into a branded RCCG Carlisle Prayer
-// Chapel email here. All text is escaped, so nothing a person types can
+// messages typed by staff) and turned into a branded email in the
+// church's own name (church-config) here. All text is escaped, so nothing a person types can
 // add HTML. A web address on its own line becomes a button with a short
 // label, so long links (with their sign-in codes) are never shown.
 
@@ -84,19 +85,19 @@ export function renderEmailHtml(subject: string, text: string, siteUrl: string):
 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
 <td style="padding-right:14px"><img src="${escape(site)}/images/rccg-logo.png" width="44" height="44" alt="RCCG" style="display:block;border:0;border-radius:50%;background:#ffffff"></td>
 <td style="font-family:Georgia,'Times New Roman',serif;letter-spacing:3px;line-height:1.25">
-<div style="font-size:17px;color:#ffffff;font-weight:bold">RCCG CARLISLE</div>
-<div style="font-size:13px;color:${GOLD}">PRAYER CHAPEL</div></td></tr></table>
+<div style="font-size:17px;color:#ffffff;font-weight:bold">${escape(church.menuLines[0].toUpperCase())}</div>
+<div style="font-size:13px;color:${GOLD}">${escape(church.menuLines[1].toUpperCase())}</div></td></tr></table>
 </td></tr>
 <tr><td style="height:4px;background:${GOLD};line-height:4px;font-size:0">&nbsp;</td></tr>
 <tr><td style="padding:30px 28px 14px;font-family:Arial,Helvetica,sans-serif">
 ${blocks.join('\n')}
 </td></tr>
 <tr><td style="padding:18px 28px 26px;border-top:1px solid #EEE7D6;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#6B7080">
-<strong style="color:${NAVY}">RCCG Carlisle Prayer Chapel</strong><br>
-Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE<br>
-Sundays: Solemn Service 10am · Celebration Service 11am<br>
-<a href="${escape(site)}" style="color:${NAVY}">Website</a> &nbsp;·&nbsp; <a href="mailto:hello@rccgcarlisle.org" style="color:${NAVY}">hello@rccgcarlisle.org</a><br>
-<span style="color:#9A9EAA">A parish of The Redeemed Christian Church of God · Registered charity 1217433</span>
+<strong style="color:${NAVY}">${escape(church.name)}</strong><br>
+${escape(church.addressLine)}<br>
+Sundays: ${escape(church.sundayServices.join(' · '))}<br>
+<a href="${escape(site)}" style="color:${NAVY}">Website</a> &nbsp;·&nbsp; <a href="mailto:${escape(church.email)}" style="color:${NAVY}">${escape(church.email)}</a><br>
+<span style="color:#9A9EAA">A parish of The Redeemed Christian Church of God · Registered charity ${escape(church.charityNumber)}</span>
 </td></tr>
 </table></td></tr></table>
 </body></html>`;

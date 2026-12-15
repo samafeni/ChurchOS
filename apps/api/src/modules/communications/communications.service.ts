@@ -7,6 +7,7 @@ import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto'
 import { SmsService } from '../mail/sms.service';
 import { NotificationsService, SEND_SPACING_MS } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
+import { church } from '@churchos/church-config';
 
 @Injectable()
 export class CommunicationsService implements OnApplicationBootstrap {
@@ -127,10 +128,10 @@ export class CommunicationsService implements OnApplicationBootstrap {
         const byId = new Map(people.map((p) => [p.id, p]));
         for (const r of batch) {
           const person = byId.get(r.personId);
-          const subject = r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel';
+          const subject = r.broadcast.subject || `A message from ${church.name}`;
           const ok =
             r.broadcast.channel === NotificationChannel.SMS
-              ? await this.notifications.sendText(person?.phone, `${subject}: ${r.broadcast.body} - RCCG CPC`, person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
+              ? await this.notifications.sendText(person?.phone, `${subject}: ${r.broadcast.body} - ${church.shortName}`, person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
               : person?.email
                 ? await this.notifications.sendMessage(person, subject, r.broadcast.body, `broadcast.${r.broadcastId}`)
                 : false;

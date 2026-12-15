@@ -1,7 +1,8 @@
 import { Container, Card, CardBody } from '@/components/ui';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
-export const metadata = { title: 'Terms of Use — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Terms of Use — ${church.name}` };
 
 export default function TermsOfUsePage() {
   return (

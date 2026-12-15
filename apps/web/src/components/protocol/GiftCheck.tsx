@@ -6,6 +6,7 @@ import { Card, CardBody, Input, Button } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 import { formatDmy } from '@/lib/format';
+import { church } from '@churchos/church-config';
 
 interface GiftLookup {
   id: string;
@@ -72,7 +73,7 @@ export function GiftCheck() {
         <CardBody>
           <form onSubmit={lookUp} className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
-              <Input name="code" label="Gift code" placeholder="CPC-ABC-123" autoComplete="off" autoCapitalize="characters" className="text-[20px] tracking-[0.08em]" />
+              <Input name="code" label="Gift code" placeholder={`${church.codes.giftPrefix}-ABC-123`} autoComplete="off" autoCapitalize="characters" className="text-[20px] tracking-[0.08em]" />
             </div>
             <Button type="submit" size="lg" disabled={busy}>Look up</Button>
           </form>

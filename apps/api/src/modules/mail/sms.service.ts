@@ -13,7 +13,7 @@ export interface OutgoingSms {
 
 // Text messages through Twilio's REST API. Switched on simply by adding
 // TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (a number,
-// or an approved sender name such as RCCGCPC). Until then every text is
+// or an approved sender name such as the church's codes.smsSender). Until then every text is
 // skipped quietly and email and portal carry on as normal.
 @Injectable()
 export class SmsService {

@@ -60,7 +60,7 @@ export class ImNewDto {
   @IsPhone()
   phone!: string;
 
-  // Present on the online variant (rccgcarlisle.org/im-new)
+  // Present on the online variant (the website's /im-new page)
   @IsOptional()
   @IsString()
   howHeard?: string;

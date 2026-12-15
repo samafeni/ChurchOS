@@ -22,6 +22,7 @@ import {
   URGENT_PRAYER_ALERT_EMAIL,
   VISITOR_WELCOME_EMAIL,
 } from './email-defaults';
+import { church } from '@churchos/church-config';
 
 interface Recipient {
   id?: string | null;
@@ -235,7 +236,7 @@ export class NotificationsService {
 
   /** A plain message written by staff or built by the site, with the church sign-off. */
   async sendMessage(to: Recipient, subject: string, body: string, templateKey: string): Promise<boolean> {
-    const text = `Hi {{firstName}},\n\n${body.trim()}\n\nRCCG Carlisle Prayer Chapel\n\nChoose which messages you get: ${this.frontendUrl}/portal/settings`;
+    const text = `Hi {{firstName}},\n\n${body.trim()}\n\n${church.name}\n\nChoose which messages you get: ${this.frontendUrl}/portal/settings`;
     return this.mail.send({
       to: to.email,
       personId: to.id ?? null,

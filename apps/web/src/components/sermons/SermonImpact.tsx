@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Copy, Share2 } from 'lucide-react';
 import { BrandIcon } from '@/components/layout/SocialIcons';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
 // "What blessed you?" under each sermon. Members share what the message
 // meant to them on social media (church decision, 03/12/2026), which also
@@ -14,7 +15,7 @@ export function SermonImpact({ sermonId, title }: { sermonId: string; title: str
 
   const site = typeof window !== 'undefined' ? window.location.origin : '';
   const link = `${site}/watch/${sermonId}`;
-  const text = `${words.trim() ? `${words.trim()}\n\n` : ''}"${title}", RCCG Carlisle Prayer Chapel ${churchProfile.socialHandle}`;
+  const text = `${words.trim() ? `${words.trim()}\n\n` : ''}"${title}", ${church.name} ${churchProfile.socialHandle}`;
   const enc = encodeURIComponent;
 
   const copy = async () => {

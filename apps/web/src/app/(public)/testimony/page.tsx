@@ -3,8 +3,10 @@ import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
 import { AsideList } from '@/components/layout/Asides';
 import { serverFetch } from '@/lib/server-api';
 import type { Testimony } from '@churchos/shared-types';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Testimony — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Testimony — ${church.name}` };
 
 export default async function TestimonyPage() {
   // "6 if available, 3 if less — auto-adjusts" (§6.9).
@@ -15,7 +17,7 @@ export default async function TestimonyPage() {
       <PageHero
         eyebrow="TESTIMONY"
         title={<>Stories of <Accent>God&apos;s faithfulness.</Accent></>}
-        image={{ src: '/images/baptism.jpg', alt: 'A newly baptised member with friends from the church', position: 'center 25%' }}
+        image={site.heroes.testimony}
         lede="Answered prayer and changed lives, shared by our church family."
       />
 

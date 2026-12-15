@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Download } from 'lucide-react';
 import { Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { church } from '@churchos/church-config';
 
 interface CertDetail {
   id: string;
@@ -67,7 +68,7 @@ export default function CertificatePage({ params }: { params: { id: string } }) 
             <header className="flex flex-col items-center gap-2">
               <Image src="/images/rccg-logo.png" alt="" width={84} height={84} className="h-[clamp(44px,6.5vw,72px)] w-auto" />
               <p className="font-brand text-[clamp(11px,1.5vw,16px)] uppercase tracking-[0.3em] text-midnight">The Redeemed Christian Church of God</p>
-              <p className="font-brand text-[clamp(10px,1.2vw,13px)] uppercase tracking-[0.35em] text-brass-dark">Carlisle Prayer Chapel</p>
+              <p className="font-brand text-[clamp(10px,1.2vw,13px)] uppercase tracking-[0.35em] text-brass-dark">{church.certificateName}</p>
             </header>
 
             <div className="flex w-full flex-col items-center gap-[1.1vw] print:gap-4">
@@ -81,8 +82,8 @@ export default function CertificatePage({ params }: { params: { id: string } }) 
               <p className="text-[clamp(11px,1.3vw,15px)] text-ink-soft">Awarded on {awarded}</p>
             </div>
 
-            <footer className="grid w-full grid-cols-2 gap-[10%]">
-              {['Pastor Samuel Afeni', 'Pastor Christabel Afeni'].map((name) => (
+            <footer className={church.pastors.signatories.length > 1 ? 'grid w-full grid-cols-2 gap-[10%]' : 'grid w-[45%] grid-cols-1'}>
+              {church.pastors.signatories.map((name) => (
                 <div key={name} className="flex flex-col items-center">
                   <span className="font-accent text-[clamp(16px,2.2vw,26px)] italic text-midnight">{name}</span>
                   <span className="mt-1 h-px w-full bg-midnight/40" />

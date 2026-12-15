@@ -3,8 +3,10 @@ import { BookAppointmentForm } from '@/components/forms/BookAppointmentForm';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
 import { SocialRow, BrandIcon } from '@/components/layout/SocialIcons';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Contact — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Contact — ${church.name}` };
 
 export default function ContactPage() {
   const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(churchProfile.address)}&output=embed`;
@@ -14,7 +16,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="CONTACT"
         title={<>We&apos;re here <Accent>for you.</Accent></>}
-        image={{ src: '/images/clean-trio.jpg', alt: 'Smiling volunteers outside Botcherby Community Centre', position: 'center 35%' }}
+        image={site.heroes.contact}
         lede="Chat with us any time, or email the church office. Whatever it's about, the right person will get back to you."
       />
 
@@ -42,7 +44,7 @@ export default function ContactPage() {
           <div className="grid gap-px overflow-hidden rounded-2xl border border-ivory-line bg-ivory-line sm:grid-cols-2">
             <div className="bg-white p-6">
               <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">VISIT</p>
-              <p className="mt-3 text-midnight">Botcherby Community Centre<br />Victoria Road, Carlisle CA1 2UE</p>
+              <p className="mt-3 text-midnight">{site.contactAddress[0]}<br />{site.contactAddress[1]}</p>
               <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block border-b border-brass pb-0.5 text-[15px] font-medium text-midnight">Get directions</a>
             </div>
             <div className="bg-white p-6">
@@ -62,7 +64,7 @@ export default function ContactPage() {
             <p className="mt-6 max-w-md text-[19px] leading-relaxed text-[#3E4456]">For counselling, prayer, dedications, marriage preparation or a simple conversation, choose a time that suits you.</p>
           </div>
           <div className="[&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] [&_form]:gap-5 md:[&>div>div]:p-10">
-            <PreferToChat what="find a time with Pastor Sam" message="I'd like to book a time with Pastor Sam." />
+            <PreferToChat what={`find a time with ${church.pastors.familiar}`} message={`I'd like to book a time with ${church.pastors.familiar}.`} />
             <BookAppointmentForm />
           </div>
         </div>

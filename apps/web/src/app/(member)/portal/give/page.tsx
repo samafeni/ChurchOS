@@ -3,6 +3,7 @@ import { Container } from '@/components/ui';
 import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
 import { churchProfile } from '@/lib/church-profile';
 import { BankDetails, BankTransferForm } from '@/components/giving/BankTransferForm';
+import { church } from '@churchos/church-config';
 
 // Two ways to give: the member's own Stewardship account (which also holds
 // their history and Gift Aid), or a bank transfer they then tell us about.
@@ -21,7 +22,7 @@ export default function MyGivingPage() {
             My Stewardship account <ArrowUpRight className="h-4 w-4" aria-hidden />
           </a>
           <a href={churchProfile.stewardshipGivingUrl} target="_blank" rel="noopener noreferrer" className="btn-glow inline-flex items-center gap-2 bg-brass px-5 py-3 text-[16px] text-midnight">
-            Give to RCCG Carlisle Prayer Chapel <ArrowUpRight className="h-4 w-4" aria-hidden />
+            Give to {church.name} <ArrowUpRight className="h-4 w-4" aria-hidden />
           </a>
         </div>
       </div>

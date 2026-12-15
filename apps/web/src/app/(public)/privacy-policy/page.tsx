@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { PageHero, Accent } from '@/components/layout/PageHero';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
-export const metadata = { title: 'Privacy Policy — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Privacy Policy — ${church.name}` };
 
 const LAST_UPDATED = '03/12/2026';
 
@@ -16,7 +17,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>
-          The Redeemed Christian Church of God (RCCG) Carlisle Prayer Chapel is a charitable company registered in England and Wales
+          {church.legalName} is a charitable company registered in England and Wales
           (charity number {churchProfile.charityNumber}). We meet at {churchProfile.address}.
         </p>
         <p>

@@ -2,8 +2,10 @@ import { PreferToChat } from '@/components/assistant/OpenChat';
 import { PrayerRequestForm } from '@/components/forms/PrayerRequestForm';
 import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
 import { AsideList } from '@/components/layout/Asides';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Prayer Request — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Prayer Request — ${church.name}` };
 
 export default function PrayerRequestPage() {
   return (
@@ -11,7 +13,7 @@ export default function PrayerRequestPage() {
       <PageHero
         eyebrow="PRAYER"
         title={<>You don&apos;t have to <Accent>carry it alone.</Accent></>}
-        image={{ src: '/images/worship.jpg', alt: 'Members worshipping and praying together', position: '60% center' }}
+        image={site.heroes.prayer}
         lede="Whatever you are facing, our pastors and prayer team will stand with you in prayer."
       />
       <FormLayout

@@ -124,7 +124,7 @@ export class PeopleController {
   }
 
   // Access rights. Admins can see them; only a Super Admin can change them,
-  // and Super Admin can only go to @rccgcarlisle.org accounts.
+  // and Super Admin can only go to accounts at the church's own email domain.
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get(':id/roles')
   async getRoles(@Param('id') id: string) {

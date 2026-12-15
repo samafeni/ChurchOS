@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { Button, Spinner } from '@/components/ui';
 import { apiFetch, ApiError } from '@/services/api-client';
+import { church } from '@churchos/church-config';
 
 // The partner opens this from their invitation email. Joining needs a click
 // (not just opening the link), so email link-checkers can't accept it.
@@ -34,7 +35,7 @@ function Join() {
       </h1>
       {state === 'ask' && (
         <>
-          <p className="text-[17px] text-[#3E4456]">Your partner asked to put you both in one household at RCCG Carlisle Prayer Chapel. Would you like to join?</p>
+          <p className="text-[17px] text-[#3E4456]">Your partner asked to put you both in one household at {church.name}. Would you like to join?</p>
           <div className="flex gap-3">
             <Button intent="primary" onClick={join} disabled={!token}>
               Yes, join

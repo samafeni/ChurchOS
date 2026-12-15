@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { apiFetch, ApiError } from '@/services/api-client';
 import { churchProfile } from '@/lib/church-profile';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
+import { church } from '@churchos/church-config';
 
 export const FUNDS = [
   { value: 'TITHE', label: 'Tithe' },
@@ -156,8 +157,7 @@ export function BankTransferForm() {
           {giftAid && (
             <div className="flex flex-col gap-4 rounded-xl border border-ivory-line bg-ivory/60 p-4">
               <p className="text-[15px] text-[#3E4456]">
-                I want to Gift Aid my donation{future ? <strong> and any donations I make in the future or have made in the past 4 years</strong> : null} to RCCG Carlisle
-                Prayer Chapel. I am a UK taxpayer and understand that if I pay
+                I want to Gift Aid my donation{future ? <strong> and any donations I make in the future or have made in the past 4 years</strong> : null} to {church.name}. I am a UK taxpayer and understand that if I pay
                 less Income Tax and/or Capital Gains Tax than the amount of Gift Aid claimed on all my donations in that tax year it is my responsibility to pay any difference.
               </p>
               <label className="flex items-start gap-3 text-[15px] text-ink">

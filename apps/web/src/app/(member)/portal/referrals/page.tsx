@@ -5,6 +5,7 @@ import { Star, Share2 } from 'lucide-react';
 import { Container, Card, CardBody, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { cn } from '@/lib/utils';
+import { church } from '@churchos/church-config';
 
 interface ReferralData {
   referralCode: string;
@@ -14,7 +15,7 @@ interface ReferralData {
 
 const MILESTONE_LABELS: Record<number, string> = {
   1: 'First referral',
-  3: 'Personal thank-you from Pastor Afeni',
+  3: `Personal thank-you from ${church.pastors.formal}`,
   5: 'Personal email + church mention',
   10: 'Kingdom Builder badge 🌟 + a personal call',
 };
@@ -36,11 +37,11 @@ export default function ReferralsPage() {
   }
 
   const achievedMilestones = new Set(data.milestones.map((m) => m.milestone));
-  const shareUrl = `https://rccgcarlisle.org/im-new?ref=${data.referralCode}`;
+  const shareUrl = `${church.siteUrl}/im-new?ref=${data.referralCode}`;
 
   async function share() {
     if (navigator.share) {
-      await navigator.share({ title: 'Join me at RCCG Carlisle Prayer Chapel', url: shareUrl }).catch(() => {});
+      await navigator.share({ title: `Join me at ${church.name}`, url: shareUrl }).catch(() => {});
     } else {
       await navigator.clipboard.writeText(shareUrl);
     }

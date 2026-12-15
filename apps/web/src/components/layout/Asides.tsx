@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { churchProfile } from '@/lib/church-profile';
+import { site } from '@/churches';
 
 export function AsideList({ title, items }: { title: string; items: [string, string][] }) {
   return (
@@ -24,21 +25,17 @@ export function VisitAside() {
   return (
     <div className="flex flex-col gap-8">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
-        <Image src="/images/sunday-service.jpg" alt="Members at a Sunday service" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover object-[center_35%]" />
+        <Image src={site.firstSunday.photo.src} alt={site.firstSunday.photo.alt} fill sizes="(min-width: 1024px) 40vw, 100vw" className={`object-cover ${site.firstSunday.photo.className}`} />
       </div>
       <AsideList
         title="Your first Sunday"
-        items={[
-          ['When', 'Sundays. Solemn Service 10:00 to 11:00am, a quiet, reverent hour. Celebration Service 11:00am to 1:00pm, joyful and vibrant, opening with Sunday School.'],
-          ['Where', 'Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE.'],
-          ['Coffee', 'Coffee and fellowship from 10:45am, between the two services.'],
-        ]}
+        items={site.firstSunday.items}
       />
       <div className="overflow-hidden rounded-2xl border border-ivory-line">
         <iframe
           src={`https://maps.google.com/maps?q=${encodeURIComponent(churchProfile.address)}&output=embed`}
           className="h-72 w-full"
-          title="Map to Botcherby Community Centre"
+          title={site.firstSunday.mapTitle}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
         />

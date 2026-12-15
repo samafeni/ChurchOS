@@ -12,6 +12,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailChangePayload, JwtPayload, PendingTwoFactorPayload, PasswordResetPayload } from './jwt-payload.interface';
 import { STAFF_ROLES, effectiveRoles } from '../../common/auth/staff-roles';
+import { church } from '@churchos/church-config';
 
 const BCRYPT_COST = 12;
 const LOCKOUT_THRESHOLD = 5;
@@ -72,7 +73,7 @@ export class AuthService {
     return { accessToken, refreshToken: refreshTokenRaw };
   }
 
-  // Staff roles only count on church (@rccgcarlisle.org) accounts.
+  // Staff roles only count on accounts at the church's own email domain.
   // Roles that go into the access token. Staff roles need a church email,
   // and — when the church requires it — two-step sign-in set up first.
   private async rolesFor(person: Pick<Person, 'id' | 'email' | 'parishId' | 'twoFactorEnabled'>): Promise<Access> {
@@ -188,7 +189,7 @@ export class AuthService {
           lastName: dto.lastName.trim(),
           email,
           phone: dto.phone,
-          referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
+          referralCode: `${church.codes.referralPrefix}-${randomBytes(4).toString('hex').toUpperCase()}`,
           intakeNotes: { source: 'create-account' },
         },
       });

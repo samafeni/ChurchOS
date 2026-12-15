@@ -11,6 +11,7 @@ import { PORTAL_NAV } from '@/lib/portal-nav';
 import { Avatar } from '@/components/ui';
 import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
 import { cn } from '@/lib/utils';
+import { church } from '@churchos/church-config';
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -154,8 +155,8 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
 function Brand({ home, label }: { home: string; label: string }) {
   return (
     <Link href={home} className="block px-5 py-5 leading-tight">
-      <span className="block font-display text-[17px] font-semibold uppercase tracking-[0.12em] text-ivory">RCCG Carlisle</span>
-      <span className="block font-display text-[15px] uppercase tracking-[0.12em] text-brass">Prayer Chapel</span>
+      <span className="block font-display text-[17px] font-semibold uppercase tracking-[0.12em] text-ivory">{church.menuLines[0]}</span>
+      <span className="block font-display text-[15px] uppercase tracking-[0.12em] text-brass">{church.menuLines[1]}</span>
       <span className="mt-1 block text-[12px] font-semibold uppercase tracking-[0.16em] text-ivory/50">{label}</span>
     </Link>
   );

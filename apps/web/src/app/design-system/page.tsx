@@ -116,8 +116,8 @@ export default function DesignSystemPage() {
         <section>
           <h2 className="font-display text-xl font-semibold text-ink">Avatars</h2>
           <div className="mt-4 flex items-center gap-3">
-            <Avatar firstName="Samuel" lastName="Afeni" size="sm" />
-            <Avatar firstName="Christabel" lastName="Afeni" size="md" />
+            <Avatar firstName="Grace" lastName="Adeyemi" size="sm" />
+            <Avatar firstName="John" lastName="Adeyemi" size="md" />
             <Avatar firstName="Kingdom" lastName="Builder" size="lg" />
           </div>
         </section>

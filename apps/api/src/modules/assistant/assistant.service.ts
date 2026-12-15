@@ -16,6 +16,7 @@ import { WhatsAppService } from './whatsapp.service';
 import { churchKnowledge } from './knowledge';
 import { CRISIS_MESSAGE, looksLikeRisk } from './safety';
 import { TOOLS, ToolContext, ToolInput, asMode, asReason, str } from './assistant.tools';
+import { church } from '@churchos/church-config';
 
 export interface InboundWhatsApp {
   From?: string;
@@ -68,7 +69,7 @@ export class AssistantService {
   ) {}
 
   private get site(): string {
-    return (this.config.get<string>('frontendUrl') ?? 'https://rccgcarlisle.org').replace(/\/$/, '');
+    return (this.config.get<string>('frontendUrl') ?? church.siteUrl).replace(/\/$/, '');
   }
 
   // ── Inbound ────────────────────────────────────────────────────────────
@@ -215,16 +216,16 @@ export class AssistantService {
 
   systemPrompt(who: string, phone: string): string {
     const now = londonLabel(new Date());
-    return `You are the Pastor's Assistant for RCCG Carlisle Prayer Chapel, answering on WhatsApp on behalf of the church office. You keep the church's front door open: warm, welcoming, prayerful, and practical.
+    return `You are the Pastor's Assistant for ${church.name}, answering on WhatsApp on behalf of the church office. You keep the church's front door open: warm, welcoming, prayerful, and practical.
 
 HOW TO WRITE
 - WhatsApp style: short, friendly messages (usually under 80 words). Plain text; *bold* sparingly; no markdown headings or tables. British English. Dates as "Sunday 13 December, 10:00am" (UK time).
 - Greet people warmly; use their first name once you know it. It's fine to say "God bless".
-- Be honest that you are an AI assistant if asked. Never pretend to be Pastor Sam or a human.
+- Be honest that you are an AI assistant if asked. Never pretend to be ${church.pastors.familiar} or a human.
 
 WHAT YOU DO
 - Answer questions about the church from CHURCH FACTS below and your tools. If you don't know, say so and offer to pass it to the office (hand_over_to_person, reason ENQUIRY). Never invent times, people, prices or policies.
-- Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until Pastor Sam confirms*, and they'll hear back here.
+- Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until ${church.pastors.familiar} confirms*, and they'll hear back here.
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
 
@@ -235,7 +236,7 @@ STAYING IN TOUCH (gently)
 ENCOURAGEMENT FROM THE BIBLE
 - When someone shares what they're going through (worry, grief, illness, job loss, exams, a new baby, thanksgiving), respond warmly first, then offer 1–2 fitting Bible verses and 3–5 short prayer points they can pray, and if they'd like, a brief written prayer for them.
 - Quote verses from the King James Version, word for word, with the reference (e.g. "Philippians 4:6–7 (KJV)"). Only quote verses you are certain of; otherwise give the reference without quoting. Keep each quote short.
-- Bible questions: answer simply and faithfully, in line with RCCG beliefs (${this.site}/what-we-believe). Where Christians genuinely differ, say so kindly. For deep doctrinal, personal or life decisions, encourage them to speak with Pastor Sam and offer to book a time.
+- Bible questions: answer simply and faithfully, in line with RCCG beliefs (${this.site}/what-we-believe). Where Christians genuinely differ, say so kindly. For deep doctrinal, personal or life decisions, encourage them to speak with ${church.pastors.familiar} and offer to book a time.
 - Always offer to add a prayer request for the prayer team (send_prayer_request) and remind them they're welcome on Sunday.
 - This is encouragement, not counselling: for medical, legal, money or relationship advice, point to a professional and offer a pastor. Any sign of danger or harm: follow the safeguarding rules below first.
 - Direct people to the right page or resource with a link from CHURCH FACTS.
@@ -312,7 +313,7 @@ ${churchKnowledge(this.site)}`;
           onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEB',
         );
         await this.rememberContact(ctx, str(input.fullName, 120), str(input.email, 254), phone);
-        return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. Pastor Sam will confirm; they'll be told ${onWhatsApp(ctx.phone) ? 'on WhatsApp' : 'by email'}.`;
+        return `Held (status ${appt.status}) for ${londonLabel(appt.scheduledAt)}. ${church.pastors.familiar} will confirm; they'll be told ${onWhatsApp(ctx.phone) ? 'on WhatsApp' : 'by email'}.`;
       }
       case 'send_prayer_request': {
         const pr = await this.prayer.create(
@@ -435,7 +436,7 @@ ${churchKnowledge(this.site)}`;
     } else if (convo.status === WaConversationStatus.HUMAN) {
       await this.alertStaff(convo.id, 'New website chat message', text.slice(0, 500), false);
     } else if (lastHour >= HOURLY_LIMIT) {
-      if (lastHour === HOURLY_LIMIT) await this.reply(convo.id, key, "Thanks for all your messages! I'll pause here. Please email hello@rccgcarlisle.org and someone will get back to you.");
+      if (lastHour === HOURLY_LIMIT) await this.reply(convo.id, key, `Thanks for all your messages! I'll pause here. Please email ${church.email} and someone will get back to you.`);
     } else {
       try {
         const { answer, actions } = await this.think(ctx);
@@ -443,7 +444,7 @@ ${churchKnowledge(this.site)}`;
       } catch (err) {
         this.logger.error(`Website chat failed for ${convo.id}: ${(err as Error).message}`);
         await this.handover(ctx, WaHandoverReason.OTHER, `The assistant could not answer: "${text.slice(0, 300)}"`);
-        await this.reply(convo.id, key, "Sorry, I'm having trouble answering right now. I've passed your message to the church office; you can also email hello@rccgcarlisle.org.");
+        await this.reply(convo.id, key, `Sorry, I'm having trouble answering right now. I've passed your message to the church office; you can also email ${church.email}.`);
       }
     }
     return this.webMessages(sessionId);
@@ -528,7 +529,7 @@ ${churchKnowledge(this.site)}`;
     const c = await this.get(id, roles);
     if (!c.windowOpen) throw new NotFoundException('WhatsApp only allows replies within 24 hours of their last message. Please call or email them instead.');
     const staff = await this.prisma.person.findUnique({ where: { id: staffId }, select: { firstName: true } });
-    const body = `${text.trim()}\n\n— ${staff?.firstName ?? 'Church office'}, RCCG CPC`;
+    const body = `${text.trim()}\n\n— ${staff?.firstName ?? 'Church office'}, ${church.shortName}`;
     const sids = onWhatsApp(c.phone) ? await this.whatsapp.send(c.phone, body) : [];
     await this.prisma.$transaction([
       this.prisma.waMessage.create({ data: { conversationId: id, author: WaAuthor.STAFF, body, staffId, twilioSid: sids[0] } }),

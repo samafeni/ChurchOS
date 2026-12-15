@@ -1,5 +1,6 @@
 import { AppointmentMode, WaHandoverReason } from '@prisma/client';
 import type { ToolSpec } from './claude.client';
+import { church } from '@churchos/church-config';
 
 // The actions the Pastor's Assistant can take. Each one is small, does one
 // real thing in ChurchOS, and returns a short plain-text result for the AI.
@@ -16,7 +17,7 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'get_free_appointment_slots',
-    description: "List Pastor Sam's free appointment times for the next four weeks (UK time). Always call this before offering times; never invent times.",
+    description: `List ${church.pastors.familiar}'s free appointment times for the next four weeks (UK time). Always call this before offering times; never invent times.`,
     input_schema: { type: 'object', properties: {} },
   },
   {

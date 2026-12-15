@@ -4,8 +4,10 @@ import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { BrandIcon } from '@/components/layout/SocialIcons';
 import { churchProfile } from '@/lib/church-profile';
 import { GlowCard } from '@/components/ui/GlowCard';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Training — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Training — ${church.name}` };
 
 // The training platform lives in the member portal. Signed-out visitors
 // are sent to sign in first and then brought straight back here.
@@ -46,8 +48,8 @@ export default function TrainingPage() {
       <PageHero
         eyebrow="DISCIPLESHIP"
         title={<>Grow deeper. <Accent>Serve with purpose.</Accent></>}
-        image={{ src: '/images/clean-youth.jpg', alt: 'Young people from the church serving together', position: 'center 35%' }}
-        lede="Training and discipleship programmes for every stage of your journey at RCCG Carlisle Prayer Chapel."
+        image={site.heroes.training}
+        lede={`Training and discipleship programmes for every stage of your journey at ${church.name}.`}
       />
 
       <section className="mx-auto grid max-w-7xl gap-8 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
@@ -62,7 +64,7 @@ export default function TrainingPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p className="text-[14px] font-semibold tracking-[0.24em] text-forest">WHAT WE OFFER</p>
           <p className="text-[17px] text-[#3E4456]">
-            New to RCCG Carlisle Prayer Chapel?{' '}
+            New to {church.name}?{' '}
             <Link href="/im-new" className="border-b border-brass pb-0.5 font-semibold text-midnight">Join us first</Link>, then sign in to start a course.
           </p>
         </div>

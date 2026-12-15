@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Container, Card, CardBody, Input, Button } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { church } from '@churchos/church-config';
 
 export default function NewFamilyPage() {
   const { portalFetch } = usePortalApi();
@@ -34,7 +35,7 @@ export default function NewFamilyPage() {
         <Card className="mt-6">
           <CardBody>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <Input name="householdName" label="Household name" placeholder="e.g. The Afeni Family" required />
+              <Input name="householdName" label="Household name" placeholder={`e.g. The ${church.seed.pastorLastName} Family`} required />
               <div className="flex gap-3">
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Creating…' : 'Create Household'}

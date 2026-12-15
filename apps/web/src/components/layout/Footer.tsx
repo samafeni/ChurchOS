@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from './Logo';
 import { churchProfile } from '@/lib/church-profile';
 import { SocialRow, BrandIcon } from './SocialIcons';
+import { site } from '@/churches';
 
 const EXPLORE = [
   { href: '/about', label: 'About' },
@@ -9,7 +10,7 @@ const EXPLORE = [
   { href: '/watch', label: 'Watch' },
   { href: '/events', label: 'Events' },
   { href: '/training', label: 'Training' },
-  { href: '/clean-carlisle', label: 'Clean Carlisle' },
+  ...site.exploreExtra,
   { href: '/prayer-request', label: 'Prayer' },
   { href: '/give', label: 'Give' },
 ];
@@ -27,7 +28,7 @@ export function Footer() {
             <p className="font-display text-[32px] font-semibold uppercase leading-none tracking-[0.01em] text-ivory md:text-[40px]">
               Your seat is waiting. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-light">See you on Sunday.</span>
             </p>
-            <p className="mt-2 text-ivory/70">Solemn Service 10am · Celebration Service 11am · Botcherby Community Centre</p>
+            <p className="mt-2 text-ivory/70">{site.footer.sundayLine}</p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-5">
             <Link href="/im-new" className="btn-glow bg-brass px-7 py-3.5 text-[17px] text-midnight hover:bg-brass-light">
@@ -45,14 +46,15 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-10 md:grid-cols-[1.3fr_1fr_1.3fr] md:gap-12 md:px-8">
         <div>
           <Logo size="sm" />
-          <p className="mt-4 max-w-xs">A Spirit-filled church for all people, in the heart of Carlisle.</p>
+          <p className="mt-4 max-w-xs">{site.footer.blurb}</p>
           <SocialRow className="mt-5" />
         </div>
 
         <div className="flex flex-col gap-2">
           <p className={`${label} mb-2`}>VISIT</p>
-          <span>Botcherby Community Centre</span>
-          <span>Victoria Road, Carlisle CA1 2UE</span>
+          {site.footer.visitLines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
           <a href={churchProfile.directionsUrl} target="_blank" rel="noopener noreferrer" className="text-ivory underline-offset-4 hover:underline">
             Get directions
           </a>

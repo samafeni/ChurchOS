@@ -23,7 +23,7 @@ interface RolesState {
 }
 
 // Who can do what. Only a Super Admin can change it. Admin roles can go on
-// any account; Super Admin only on a church (@rccgcarlisle.org) account.
+// any account; Super Admin only on a church-domain (e.g. @rccgcarlisle.org) account.
 export function AccessRoles({ personId }: { personId: string }) {
   const { portalFetch } = usePortalApi();
   const { person } = useAuth();

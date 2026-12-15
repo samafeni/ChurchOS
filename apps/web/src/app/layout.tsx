@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
 // Type system (2026 redesign), taken from the church's own printed flyers:
 // a bold condensed sans for headings, a sturdy sans for reading, and an
@@ -35,8 +37,8 @@ const accentFont = localFont({
   display: 'swap',
 });
 
-// The church's wordmark face ("CARLISLE / PRAYER CHAPEL"), as on
-// rccgcarlisle.org. Used only for the logo lockup.
+// The church's wordmark face (Cinzel, as on the church's own logo). Used
+// only for the logo lockup.
 const brandFont = localFont({
   src: [
     { path: '../fonts/cinzel-latin-400-normal.woff2', weight: '400', style: 'normal' },
@@ -47,8 +49,8 @@ const brandFont = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'RCCG Carlisle Prayer Chapel',
-  description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays at Botcherby Community Centre: Solemn Service 10am, Celebration Service 11am.',
+  title: church.name,
+  description: site.meta.description,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

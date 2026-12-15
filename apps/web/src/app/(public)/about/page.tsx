@@ -2,8 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { PageHero, Accent, SectionTitle } from '@/components/layout/PageHero';
 import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
+import { church, site } from '@/churches';
 
-export const metadata = { title: 'About — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `About — ${church.name}` };
+
+const about = site.about;
 
 const VISION = [
   'To make heaven.',
@@ -22,28 +25,16 @@ export default function AboutPage() {
     <main className="bg-ivory">
       <PageHero
         eyebrow="OUR STORY"
-        title={
-          <>
-            God chose Carlisle. <Accent>And a team answered the call.</Accent>
-          </>
-        }
-        lede="Different languages, different stories, one family, gathered in the heart of Cumbria since June 2023."
-        image={{ src: '/images/worship.jpg', alt: 'Members worshipping together at Botcherby Community Centre', position: '60% center' }}
+        title={about.title}
+        lede={about.lede}
+        image={about.image}
       />
 
       {/* Story — from the church's own About page */}
       <section className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:px-8 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
-        <SectionTitle eyebrow="HOW IT BEGAN" title={<>Planted in <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">June 2023</span></>} />
+        <SectionTitle eyebrow="HOW IT BEGAN" title={about.storyTitle} />
         <div className="flex flex-col gap-5 text-[19px] leading-relaxed text-[#3E4456]">
-          <p>
-            In June 2023, a team led by Pastor and Pastor Mrs Akinde of RCCG Kingdom Life Assembly, Doncaster came to Carlisle to plant a new church. RCCG Carlisle Prayer Chapel held its first service at Greystone Community Centre, and something began.
-          </p>
-          <p>
-            Today, we gather every Sunday at Botcherby Community Centre, Victoria Road, CA1 2UE. People come from across Carlisle and beyond. Different languages, different stories, one family.
-          </p>
-          <p className="font-display text-[24px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[28px]">
-            We exist to worship God, make disciples, and serve this city. We are still young. We are still growing. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">And we are just getting started.</span>
-          </p>
+          {about.story}
         </div>
       </section>
 
@@ -52,16 +43,12 @@ export default function AboutPage() {
         <div className="grid items-end overflow-hidden rounded-2xl border border-ivory-line bg-white lg:grid-cols-[1fr_1.1fr]">
           <PastorsPortrait className="h-full" />
           <div className="self-center px-6 py-8 lg:px-12 lg:py-12">
-            <SectionTitle eyebrow="YOUR LEAD PASTORS" title={<>Pastor Samuel &amp; Pastor Christabel Afeni</>} />
+            <SectionTitle eyebrow={church.pastors.signatories.length > 1 ? 'YOUR LEAD PASTORS' : 'YOUR LEAD PASTOR'} title={about.pastorsTitle} />
             <div className="my-6 h-0.5 w-12 bg-brass" />
             <div className="flex flex-col gap-4 text-[19px] leading-relaxed text-[#3E4456]">
-              <p>
-                Pastor Samuel and Pastor Mrs Christabel Afeni have been in full-time ministry since 2009. They have served across Africa and Europe: in city churches, in rural missions, in rooms with thousands, in rooms with hundreds, and in rooms with a handful.
-              </p>
-              <p>They pioneered this church from the ground up, with obedience, prayer, and a willingness to go where God called.</p>
-              <p>They are also parents to three children who carry the vision in their very names: Sampraise, Sampeace and Samprecious.</p>
+              {about.pastorsBio}
             </div>
-            <p className="mt-6 font-accent text-[22px] italic text-brass-dark">&ldquo;Come as you are. Leave transformed.&rdquo;</p>
+            {about.pastorsQuote ? <p className="mt-6 font-accent text-[22px] italic text-brass-dark">&ldquo;{about.pastorsQuote}&rdquo;</p> : null}
           </div>
         </div>
       </section>
@@ -76,7 +63,7 @@ export default function AboutPage() {
           </div>
           <div>
             <p className="text-[19px] leading-relaxed text-ivory/80">
-              RCCG Carlisle Prayer Chapel is part of the Redeemed Christian Church of God, a global movement under the leadership of the General Overseer, Pastor E.A. Adeboye. This is what drives everything we do.
+              {church.name} is part of the Redeemed Christian Church of God, a global movement under the leadership of the General Overseer, Pastor E.A. Adeboye. This is what drives everything we do.
             </p>
             <Link href="/what-we-believe" className="mt-6 inline-block border-b border-ivory/40 pb-0.5 font-semibold text-ivory">
               What we believe
@@ -121,17 +108,15 @@ export default function AboutPage() {
 
 
       <section className="mx-auto max-w-7xl px-5 pb-14 md:px-8 md:pb-20">
+        {about.photos.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-3">
-          {[
-            ['/images/baptism.jpg', 'A newly baptised member with friends from the church', 'center 30%'],
-            ['/images/sunday-service.jpg', 'Members listening during a Sunday service', 'center 35%'],
-            ['/images/outing.jpg', 'Church members on a summer outing by a lake', 'center'],
-          ].map(([src, alt, pos]) => (
+          {about.photos.map(([src, alt, pos]) => (
             <div key={src} className="relative h-72 overflow-hidden rounded-2xl md:h-96">
               <Image src={src} alt={alt} fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" style={{ objectPosition: pos }} />
             </div>
           ))}
         </div>
+        ) : null}
         <div className="mt-12 flex flex-wrap items-center justify-between gap-6">
           <p className="font-display text-[28px] font-semibold text-midnight md:text-[36px] uppercase tracking-[0.01em]">
             Come and be <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">part of the story.</span>

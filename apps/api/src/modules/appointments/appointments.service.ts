@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { londonDate, londonLabel, londonToUtc } from '../../common/time/london';
 import { WhatsAppService } from '../assistant/whatsapp.service';
 import { CreateAppointmentDto, RespondAppointmentDto, SetAvailabilityDto } from './dto/create-appointment.dto';
+import { church } from '@churchos/church-config';
 
 const BOOK_AHEAD_DAYS = 28;
 const MIN_NOTICE_MS = 12 * 60 * 60 * 1000;
@@ -193,13 +194,13 @@ export class AppointmentsService {
     return [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//RCCG Carlisle Prayer Chapel//Appointments//EN',
+      `PRODID:-//${church.name}//Appointments//EN`,
       'BEGIN:VEVENT',
-      `UID:${a.id}@rccgcarlisle.org`,
+      `UID:${a.id}@${church.domain}`,
       `DTSTAMP:${fmt(new Date())}`,
       `DTSTART:${fmt(a.scheduledAt)}`,
       `DTEND:${fmt(end)}`,
-      'SUMMARY:Appointment with the pastor (RCCG Carlisle Prayer Chapel)',
+      `SUMMARY:Appointment with the pastor (${church.name})`,
       `LOCATION:${esc(location)}`,
       'END:VEVENT',
       'END:VCALENDAR',
@@ -209,7 +210,7 @@ export class AppointmentsService {
 
   private where(mode: AppointmentMode, venue: string | null, link: string | null) {
     if (mode === AppointmentMode.ONLINE) return link ? `Join online: ${link}` : 'It will be online; the joining link will follow.';
-    return `Where: ${venue ?? 'Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE'}`;
+    return `Where: ${venue ?? church.addressLine}`;
   }
 
   private calendarLink(id: string) {

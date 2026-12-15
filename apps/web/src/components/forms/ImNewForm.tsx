@@ -8,9 +8,10 @@ import { Button, Input, Select, Card, CardBody } from '@/components/ui';
 import { apiFetch } from '@/services/api-client';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
 import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
+import { church } from '@churchos/church-config';
 
 // Smart family form. Two entry points (spec §4.2):
-// - Online (/im-new): name, contact, address, how heard, local to Carlisle?
+// - Online (/im-new): name, contact, address, how heard, local to the town?
 // - In-church QR (?visit=sunday): name, contact, address, gender, visit type
 // Families are matched quietly on the server (surname + postcode + first
 // line of address); nothing about anyone else is ever shown here.
@@ -216,7 +217,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
               <Input name="howHeard" label="How did you hear about us? (optional)" />
               <Select
                 name="isLocalToCarlisle"
-                label="Are you local to Carlisle?"
+                label={`Are you local to ${church.town}?`}
                 options={[
                   { value: 'true', label: 'Yes' },
                   { value: 'false', label: 'No' },

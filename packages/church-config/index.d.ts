@@ -1,0 +1,157 @@
+// Everything that makes a deployment belong to one church: names, places,
+// people, codes, links and money details. Each church has one file in
+// ./churches; CHURCH_ID (API, at runtime) or NEXT_PUBLIC_CHURCH_ID (website,
+// at build time) picks which one. With neither set it is Carlisle, so church 1
+// behaves exactly as before.
+
+export interface ServiceTime {
+  label: string;
+  time: string;
+}
+
+export interface SocialLink {
+  label: string;
+  href: string;
+}
+
+export interface ChurchConfig {
+  /** Short id used in CHURCH_ID, e.g. 'carlisle'. */
+  id: string;
+
+  // ── Names ──────────────────────────────────────────────────────────────
+  /** Full name used everywhere: "RCCG Carlisle Prayer Chapel". */
+  name: string;
+  /** As registered: "The Redeemed Christian Church of God (RCCG) Carlisle Prayer Chapel". */
+  legalName: string;
+  /** Sign-off on texts and the chat title: "RCCG CPC". */
+  shortName: string;
+  /** Logo lockup: line 1 in white, line 2 in gold ("CARLISLE" / "PRAYER CHAPEL"). */
+  logoLines: [string, string];
+  /** Side menu brand: ["RCCG Carlisle", "Prayer Chapel"]. */
+  menuLines: [string, string];
+  /** Name line on certificates: "Carlisle Prayer Chapel". */
+  certificateName: string;
+  tagline: string;
+  /** Town or city the church serves: "Carlisle". */
+  town: string;
+  /** County or region: "Cumbria". */
+  region: string;
+  charityNumber: string;
+
+  // ── Web and email ──────────────────────────────────────────────────────
+  domain: string;
+  siteUrl: string;
+  /** Public church email: hello@… */
+  email: string;
+  /** Super Admin and staff roles only count on accounts at this domain. */
+  staffEmailDomain: string;
+  /** Who hears about urgent pastoral matters when nothing else is set. */
+  pastoralAlertEmails: string[];
+
+  // ── Place ──────────────────────────────────────────────────────────────
+  venue: { name: string; street: string; town: string; postcode: string };
+  /** "Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE" */
+  address: string;
+  /** "Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE" (letters and emails). */
+  addressLine: string;
+  directionsUrl: string;
+
+  // ── Services ───────────────────────────────────────────────────────────
+  serviceTimes: ServiceTime[];
+  /** Sunday services in short form: ["Solemn Service 10am", "Celebration Service 11am"]. */
+  sundayServices: string[];
+  /** The midweek meeting, as said in a sentence: "Our Wednesday Bible Study (online, 7pm)". */
+  midweekLine: string;
+  /** For the assistant: one line per regular meeting. */
+  assistantServices: string[];
+
+  // ── People ─────────────────────────────────────────────────────────────
+  pastors: {
+    /** "Pastor Samuel Afeni" */
+    lead: string;
+    /** Everyone who signs certificates. */
+    signatories: string[];
+    /** "Pastor Samuel & Pastor Christabel Afeni" */
+    together: string;
+    /** "Pastor Samuel & Christabel Afeni" */
+    togetherShort: string;
+    /** On texts: "Pastors Samuel & Christabel" */
+    textSignOff: string;
+    /** Who people book time with: "Pastor Sam" */
+    familiar: string;
+    /** "Pastor Afeni" */
+    formal: string;
+    /** For the assistant: "Pastor Samuel Afeni (with Pastor Christabel Afeni)" */
+    assistantLine: string;
+    /** Matches sermon titles on YouTube to a speaker name. */
+    youtubeSpeakers: { match: string[]; name: string }[];
+  };
+  /** Extra facts the assistant should know, one per line (planted year, motto…). */
+  assistantFacts: string[];
+
+  // ── Codes ──────────────────────────────────────────────────────────────
+  codes: {
+    /** Member numbers: "RCCG-CPC" → RCCG-CPC-0020 */
+    memberPrefix: string;
+    /** Referral codes: "RCCG-CPC-REF" */
+    referralPrefix: string;
+    /** Family gift codes: "CPC" → CPC-ABC-123 */
+    giftPrefix: string;
+    /** Approved SMS sender name, once registered: "RCCGCPC" */
+    smsSender: string;
+  };
+
+  // ── Giving ─────────────────────────────────────────────────────────────
+  bank: { accountName: string; accountNumber: string; sortCode: string };
+  stewardshipGivingUrl: string;
+  buildingFundUrl: string;
+  stewardshipAccountUrl: string;
+
+  // ── Online ─────────────────────────────────────────────────────────────
+  socialHandle: string;
+  socialPlatforms: string[];
+  socials: SocialLink[];
+  facebookUrl: string;
+  linktreeUrl: string;
+  whatsappCommunityLink: string;
+  /** The assistant's WhatsApp number, digits only. Empty until live. */
+  assistantWhatsapp: string;
+  youtubeChannelId: string;
+  youtubeLiveUrl: string;
+  /** Regular-expression source for the church's own name in YouTube titles, stripped when tidying sermon titles. */
+  youtubeTitleChurchPattern: string;
+
+  // ── First-time database set-up (prisma/seed.ts) ────────────────────────
+  seed: {
+    parishId: string;
+    pastorEmail: string;
+    pastorFirstName: string;
+    pastorLastName: string;
+    serviceTimesJson: Record<string, unknown>;
+    brandColorsJson: Record<string, string>;
+    socialLinksJson: Record<string, unknown>;
+    events: {
+      id: string;
+      title: string;
+      description?: string;
+      type: 'SUNDAY' | 'MIDWEEK' | 'BIBLE_STUDY' | 'PRAYER_NIGHT' | 'TONGUES_AND_DECLARATION' | 'OUTREACH' | 'CONVENTION' | 'OTHER';
+      format: 'IN_PERSON' | 'ONLINE' | 'HYBRID';
+      /** 0 = Sunday … 6 = Saturday */
+      weekday: number;
+      /** 24-hour "HH:MM", UK time */
+      start: string;
+      minutes: number;
+      inPerson: boolean;
+      recurrenceRule: string;
+    }[];
+  };
+}
+
+/** The church this deployment serves. */
+export declare const church: ChurchConfig;
+/** Every church we know about, by id. */
+export declare const churches: Record<string, ChurchConfig>;
+/** Looks up a church by id; throws for an unknown id. */
+export declare function getChurch(id?: string | null): ChurchConfig;
+/** Values still marked TODO (must be empty before a church goes live). */
+export declare function missingValues(config: ChurchConfig): string[];

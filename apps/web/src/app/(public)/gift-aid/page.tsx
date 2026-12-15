@@ -2,8 +2,10 @@ import { ArrowUpRight } from 'lucide-react';
 import { PageHero, Accent } from '@/components/layout/PageHero';
 import { GivingSteps } from '@/components/giving/GivingGuide';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Gift Aid — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Gift Aid — ${church.name}` };
 
 // Gift Aid: Stewardship claims it on gifts made through Stewardship; the
 // church claims it from HMRC on bank transfers declared on the Give page.
@@ -13,7 +15,7 @@ export default function GiftAidPage() {
       <PageHero
         eyebrow="GIFT AID"
         title={<>Make your gift <Accent>go further.</Accent></>}
-        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
+        image={site.heroes.giftAid}
         lede="If you pay UK tax, Gift Aid adds 25p to every £1 you give, at no cost to you."
       />
       <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">

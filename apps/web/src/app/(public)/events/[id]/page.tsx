@@ -7,6 +7,7 @@ import { RsvpForm } from '@/components/events/RsvpForm';
 import { OnlineCaptureForm } from '@/components/events/OnlineCaptureForm';
 import { serverFetch } from '@/lib/server-api';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
 interface EventDetail {
   id: string;
@@ -22,14 +23,14 @@ interface EventDetail {
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const event = await serverFetch<EventDetail | null>(`/events/${params.id}`, null);
-  return { title: event ? `${event.title} — RCCG Carlisle Prayer Chapel` : 'Event — RCCG Carlisle Prayer Chapel' };
+  return { title: event ? `${event.title} — ${church.name}` : `Event — ${church.name}` };
 }
 
 export default async function EventDetailPage({ params }: { params: { id: string } }) {
   const event = await serverFetch<EventDetail | null>(`/events/${params.id}`, null);
   if (!event) notFound();
 
-  const pageUrl = `https://rccgcarlisle.org/events/${event.id}`;
+  const pageUrl = `${church.siteUrl}/events/${event.id}`;
   const isOnline = event.format === 'ONLINE';
 
   return (

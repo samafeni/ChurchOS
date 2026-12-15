@@ -1,10 +1,11 @@
 import type { PrismaClient } from '@prisma/client';
+import { church } from '@churchos/church-config';
 
 type Db = Pick<PrismaClient, 'person' | 'numberSequence' | '$transaction'>;
 
-const format = (n: number) => `RCCG-CPC-${String(n).padStart(4, '0')}`;
+const format = (n: number) => `${church.codes.memberPrefix}-${String(n).padStart(4, '0')}`;
 
-// Gives a person the next church member number (RCCG-CPC-0021, …) if they
+// Gives a person the next church member number (e.g. RCCG-CPC-0021, …) if they
 // don't have one yet. Safe to call more than once and from several places at
 // the same time: the sequence row is incremented atomically and a person who
 // already has a number keeps it.

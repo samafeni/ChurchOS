@@ -104,7 +104,7 @@ export class EventsService {
   // ended, move it on to the next one, keeping the same UK wall-clock time
   // across the GMT/BST changes. Cheap and idempotent, so it runs on reads.
   //  - FREQ=WEEKLY: Sunday services, Wednesday midweek
-  //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday: Clean Carlisle)
+  //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday, e.g. a monthly outreach)
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1 (last Saturday: Revival Tent)
   //  - FREQ=YEARLY (same date every year: Crossover Service on 31 December)
   async rollWeeklyEventsForward(now = new Date()) {

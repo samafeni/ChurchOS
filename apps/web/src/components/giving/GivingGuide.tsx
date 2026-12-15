@@ -1,7 +1,8 @@
 import { ArrowUpRight, BadgePercent, HandHeart, UserPlus } from 'lucide-react';
 import { churchProfile } from '@/lib/church-profile';
+import { church } from '@churchos/church-config';
 
-// How to give at RCCG Carlisle Prayer Chapel: every gift goes through the member's own
+// How to give: every gift goes through the member's own
 // Stewardship Giving Account. Stewardship keeps their giving history and
 // claims Gift Aid for them, so neither happens on this site.
 const STEPS = [
@@ -18,9 +19,9 @@ const STEPS = [
   },
   {
     icon: HandHeart,
-    title: 'Give to RCCG Carlisle Prayer Chapel',
+    title: `Give to ${church.name}`,
     body: 'Choose One-off or Monthly and how to pay, then pick the Project fund your gift is for: Tithe, Offering, Thanksgiving Offering, Seed of Faith, Building Fund or another project.',
-    cta: { label: 'Give to RCCG Carlisle Prayer Chapel', href: churchProfile.stewardshipGivingUrl },
+    cta: { label: `Give to ${church.name}`, href: churchProfile.stewardshipGivingUrl },
   },
 ] as const;
 

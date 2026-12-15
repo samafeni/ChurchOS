@@ -5,6 +5,7 @@ import { CalendarCheck } from 'lucide-react';
 import { Button, Input, Select, Card, CardBody, EmptyState, Textarea } from '@/components/ui';
 import { apiFetch, ApiError } from '@/services/api-client';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
+import { church } from '@churchos/church-config';
 
 interface Slot {
   startsAt: string;
@@ -86,7 +87,7 @@ export function BookAppointmentForm() {
     return (
       <Card>
         <CardBody className="text-[16px] text-[#3E4456]">
-          There are no free appointment times in the next four weeks. Please email hello@rccgcarlisle.org and we&apos;ll find a time.
+          There are no free appointment times in the next four weeks. Please email {church.email} and we&apos;ll find a time.
         </CardBody>
       </Card>
     );

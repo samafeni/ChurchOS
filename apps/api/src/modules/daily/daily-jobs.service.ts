@@ -11,6 +11,7 @@ import { AssistantService } from '../assistant/assistant.service';
 import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
+import { church } from '@churchos/church-config';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -81,7 +82,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     } catch (err) {
       this.logger.warn(`YouTube sync failed: ${(err as Error).message}`);
     }
-    // Everyone gets a member number (RCCG-CPC-0020…); catches anyone missed.
+    // Everyone gets a member number (e.g. RCCG-CPC-0020…); catches anyone missed.
     try {
       if (await this.claim('member-numbers', `${today.date}T${today.hour}`)) {
         const given = await backfillMemberNumbers(this.prisma);
@@ -196,7 +197,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
 
   private digestRecipients(): string[] {
     const configured = this.config.get<string>('pastorsDigestEmails');
-    return (configured || 'samuel.afeni@rccgcarlisle.org,christabel.afeni@rccgcarlisle.org')
+    return (configured || church.pastoralAlertEmails.join(','))
       .split(',')
       .map((e) => e.trim())
       .filter(Boolean);

@@ -15,6 +15,7 @@ import { AddPartnerDto, SaveMyHouseholdDto } from './dto/my-household.dto';
 import { joinedChurchData, parseJoinedMonth } from './joined';
 import { tidyAddress } from './address';
 import { CreatePersonAdminDto, UpdatePersonAdminDto } from './dto/admin-people.dto';
+import { church } from '@churchos/church-config';
 
 export interface PublicRegistrationResult {
   firstName: string;
@@ -43,7 +44,7 @@ export class PeopleService {
     // and turns "astronomically low" into "impossible" for a unique column.
     for (let attempt = 0; attempt < 5; attempt++) {
       const suffix = randomBytes(4).toString('hex').toUpperCase();
-      const code = `RCCG-CPC-REF-${suffix}`;
+      const code = `${church.codes.referralPrefix}-${suffix}`;
       const existing = await this.prisma.person.findUnique({ where: { referralCode: code } });
       if (!existing) return code;
     }
@@ -319,7 +320,7 @@ export class PeopleService {
     });
     return {
       about:
-        'Your personal data held by RCCG Carlisle Prayer Chapel (registered charity 1217433). Pastoral care notes are not included here; to request them, contact the church office at hello@rccgcarlisle.org.',
+        `Your personal data held by ${church.name} (registered charity ${church.charityNumber}). Pastoral care notes are not included here; to request them, contact the church office at ${church.email}.`,
       exportedAt: new Date().toISOString(),
       ...data,
     };
@@ -554,7 +555,7 @@ export class PeopleService {
         address: me.address,
         familyId,
         familyRole: role,
-        referralCode: `RCCG-CPC-REF-${randomBytes(4).toString('hex').toUpperCase()}`,
+        referralCode: `${church.codes.referralPrefix}-${randomBytes(4).toString('hex').toUpperCase()}`,
         intakeNotes: { source: 'added-by-household', addedBy: me.id, relationship: a.relationship ?? 'PARTNER' },
       },
     });

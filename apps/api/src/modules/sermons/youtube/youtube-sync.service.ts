@@ -4,8 +4,9 @@ import { PrismaService } from '../../../database/prisma.service';
 import { ParishesService } from '../../parishes/parishes.service';
 import { CommunicationsService } from '../../communications/communications.service';
 import { cleanTitle, parseTitleDate, seriesFor, speakerFor } from './youtube-title';
+import { church } from '@churchos/church-config';
 
-const CHANNEL_ID = 'UCrRhO-DdS6BmFDG4GIocjBw'; // @rccgcarlisle
+const CHANNEL_ID = church.youtubeChannelId; // the church's own channel
 const MIN_SECONDS = 10 * 60; // shorter uploads are test streams or clips
 
 interface FeedEntry {

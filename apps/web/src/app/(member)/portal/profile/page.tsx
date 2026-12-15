@@ -9,6 +9,7 @@ import { MyHousehold } from '@/components/portal/MyHousehold';
 import { JoinedMonth } from '@/components/forms/JoinedMonth';
 import { useToast } from '@/components/ui/Toast';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
+import { church } from '@churchos/church-config';
 
 interface FullProfile {
   firstName: string;
@@ -185,7 +186,7 @@ export default function ProfilePage() {
                 )}
               </div>
               <Input name="occupation" label="Occupation" defaultValue={profile.occupation ?? ''} />
-              <JoinedMonth label="Attending RCCG Carlisle Prayer Chapel since" defaultValue={profile.joinedChurchAt?.slice(0, 7) ?? null} />
+              <JoinedMonth label={`Attending ${church.name} since`} defaultValue={profile.joinedChurchAt?.slice(0, 7) ?? null} />
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="inChurchDirectory" defaultChecked={profile.inChurchDirectory} className="h-4 w-4 rounded border-ink/30" />
                 List my name and photo in the church directory

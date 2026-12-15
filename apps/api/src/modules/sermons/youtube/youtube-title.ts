@@ -1,3 +1,4 @@
+import { church } from '@churchos/church-config';
 // Turns the church's YouTube titles ("THE MYSTERY OF THE COVENANT HOME |
 // 29TH NOV 2026 | RCCG CARLISLE PRAYER CHAPEL") into archive entries: a
 // clean title, the date, the series and (where named) the speaker. Same
@@ -37,16 +38,14 @@ export function seriesFor(title: string): string {
 
 export function speakerFor(title: string): string | null {
   const t = title.toLowerCase();
-  if (t.includes('samuel afeni') || t.includes('sam afeni')) return 'Pastor Samuel Afeni';
-  if (t.includes('christabel afeni')) return 'Pastor Christabel Afeni';
-  return null;
+  return church.pastors.youtubeSpeakers.find((s) => s.match.some((m) => t.includes(m)))?.name ?? null;
 }
 
 const DATEISH = new RegExp(
   `((sunday|saturday)\\s+)?(\\d{1,2}\\s*(st|nd|rd|th)?\\s*(of\\s+)?${MON},?\\s*(\\d{4})?|${MON}\\s+\\d{4}\\b|${MON}\\s+\\d{1,2}(st|nd|rd|th)?\\b,?\\s*(\\d{4})?|\\d{1,2}[-/]\\d{1,2}[-/]\\d{4}|\\b\\d{4}\\.?$)`,
   'gi',
 );
-const CHURCH = /(rccg\s+)?(carlisle prayer chapel|prayer chapel|kingdom life sanctuary|kls)(,?\s*rccg)?(,?\s*carlisle(,?\s*uk)?)?|\bcarlisle(,?\s*uk)?\b|\brccg\b/gi;
+const CHURCH = new RegExp(church.youtubeTitleChurchPattern, 'gi');
 const NOISE =
   /^(\(?(sunday|second|first sunday|youth sunday|thanksgiving sunday|victorious sunday|last sunday)?\s*service(r)?\)?|sunday|revival tent|command the morning|command your (day|morning)|altar of prayer|live stream|new chapter|pastor.*|pst .*|dr\..*|happy new year.*|\.|uk)$/i;
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Container, Card, Select, Button, Badge, Spinner, EmptyState } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { formatDate } from '@/lib/format';
+import { church } from '@churchos/church-config';
 
 type TestimonyStatus = 'PENDING' | 'APPROVED' | 'FEATURED' | 'REJECTED' | 'RESUBMISSION_REQUESTED';
 
@@ -87,7 +88,7 @@ export default function AdminTestimoniesPage() {
                 <div>
                   <p className="font-medium text-ink">
                     {testimony.isAnonymous || !testimony.person
-                      ? 'A member of RCCG Carlisle Prayer Chapel'
+                      ? `A member of ${church.name}`
                       : `${testimony.person.firstName} ${testimony.person.lastName}`}
                   </p>
                   <p className="text-sm text-ink-soft">{testimony.type} · {formatDate(testimony.createdAt)}</p>

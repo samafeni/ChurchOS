@@ -5,14 +5,16 @@ import { GlowCard } from '@/components/ui/GlowCard';
 import { GIVING_FAQ, GivingSteps } from '@/components/giving/GivingGuide';
 import { BankDetails, BankTransferForm } from '@/components/giving/BankTransferForm';
 import { Landmark, HandHeart } from 'lucide-react';
+import { church } from '@churchos/church-config';
+import { site } from '@/churches';
 
-export const metadata = { title: 'Give — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Give — ${church.name}` };
 
 const WAYS = [
   {
     eyebrow: 'TITHES & OFFERINGS',
     title: 'Give to the work of the church',
-    body: 'Your regular tithes and offerings sustain worship, prayer, outreach and care for families across Carlisle.',
+    body: `Your regular tithes and offerings sustain worship, prayer, outreach and care for families across ${site.givingReach}.`,
     cta: 'Give via Stewardship',
     href: churchProfile.stewardshipGivingUrl,
     tone: 'bg-midnight text-ivory',
@@ -25,7 +27,7 @@ const WAYS = [
     href: churchProfile.buildingFundUrl,
     tone: 'bg-forest text-ivory',
   },
-];
+].filter((w) => w.href); // no Building Fund card for a church without one
 
 export default function GivePage() {
   return (
@@ -37,7 +39,7 @@ export default function GivePage() {
             Together, we build <Accent>for tomorrow.</Accent>
           </>
         }
-        image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
+        image={site.heroes.give}
         lede="Give your tithes, offerings and gifts in the way that suits you: through Stewardship, or straight to our bank account."
       />
 

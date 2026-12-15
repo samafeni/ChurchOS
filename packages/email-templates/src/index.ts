@@ -3,6 +3,8 @@
 // the DB copy afterward from Settings → Email/SMS Templates — these files
 // are the fallback if a template is ever reset to default, not the live copy.
 
+import { church } from '@churchos/church-config';
+
 export interface EmailTemplate {
   key: string;
   subject: string;
@@ -11,15 +13,15 @@ export interface EmailTemplate {
 
 export const visitorWelcomeEmail: EmailTemplate = {
   key: 'visitor.welcome.email',
-  subject: "You're welcome at RCCG Carlisle Prayer Chapel",
+  subject: `You're welcome at ${church.name}`,
   body: `Hi {{firstName}},
 
-Thank you for visiting RCCG Carlisle Prayer Chapel — we're so glad you're here.
+Thank you for visiting ${church.name} — we're so glad you're here.
 
 Join our WhatsApp community: {{whatsappLink}}
 
 See you soon,
-Pastor Samuel & Christabel Afeni`,
+${church.pastors.togetherShort}`,
 };
 
 export const templates: EmailTemplate[] = [visitorWelcomeEmail];
