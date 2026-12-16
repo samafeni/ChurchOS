@@ -54,6 +54,12 @@ export class FamiliesController {
     return this.familiesService.update(id, dto);
   }
 
+  @Roles('SUPER_ADMIN')
+  @Delete(':id')
+  async remove(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    return this.familiesService.remove(id, person.sub);
+  }
+
   @Post(':id/children')
   async addChild(@Param('id') id: string, @Body() dto: CreateFamilyChildDto) {
     return this.familiesService.addChild(id, dto);

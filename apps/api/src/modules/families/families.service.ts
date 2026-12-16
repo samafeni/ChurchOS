@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { FamilyRegistrationService } from './family-registration.service';
@@ -96,5 +96,33 @@ export class FamiliesService {
   async removeChild(familyId: string, childId: string) {
     await this.getChildOrThrow(familyId, childId);
     await this.prisma.familyChild.delete({ where: { id: childId } });
+  }
+
+  // Super Admin only: remove a household (e.g. a test or duplicate one).
+  // Adults stay as people, with their member numbers, just no longer in a
+  // household; children and pending invites in it are removed. A household
+  // that has redeemed its welcome gift is kept as the record of that gift.
+  async remove(id: string, actorPersonId: string) {
+    const family = await this.getOrThrow(id);
+    if (family.giftCollectedAt) {
+      throw new BadRequestException('This household has redeemed its welcome gift, so it is kept as the record of that gift.');
+    }
+    await this.prisma.$transaction([
+      this.prisma.person.updateMany({ where: { familyId: id }, data: { familyId: null, familyRole: null } }),
+      this.prisma.familyChild.deleteMany({ where: { familyId: id } }),
+      this.prisma.householdInvite.deleteMany({ where: { familyId: id } }),
+      this.prisma.family.delete({ where: { id } }),
+      this.prisma.auditLog.create({
+        data: {
+          parishId: family.parishId,
+          action: 'family.deleted',
+          entityType: 'Family',
+          entityId: id,
+          afterJson: { householdName: family.householdName, members: family.members.map((m) => m.id), children: family.children.length },
+          actorPersonId,
+        },
+      }),
+    ]);
+    return { deleted: true };
   }
 }

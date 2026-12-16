@@ -1,7 +1,8 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
 import { CheckCircle2 } from 'lucide-react';
 import { Container, Card, CardHeader, CardBody, Input, Select, Button, Avatar, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
@@ -23,6 +24,11 @@ const GENDER_OPTIONS = [
 export default function AdminFamilyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { portalFetch } = usePortalApi();
+  const router = useRouter();
+  const { person } = useAuth();
+  const isSuperAdmin = person?.roles.includes('SUPER_ADMIN') ?? false;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [family, setFamily] = useState<Family | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,6 +60,16 @@ export default function AdminFamilyDetailPage() {
     if (!Number.isInteger(size) || size < 1 || size > 20) return;
     await portalFetch(`/families/${id}`, { method: 'PATCH', body: JSON.stringify({ expectedSize: size }) });
     await load();
+  }
+
+  async function handleDelete() {
+    setDeleteError(null);
+    try {
+      await portalFetch(`/families/${id}`, { method: 'DELETE' });
+      router.push('/admin/families');
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'The household was not deleted. Please try again.');
+    }
   }
 
   async function handleSearch() {
@@ -276,6 +292,31 @@ export default function AdminFamilyDetailPage() {
           </form>
         </CardBody>
       </Card>
+      {isSuperAdmin && (
+        <Card>
+          <CardBody className="flex flex-col gap-3">
+            <h2 className="font-display text-lg font-semibold text-ink">Delete household</h2>
+            <p className="text-[15px] text-ink-soft">
+              For test or duplicate households. Adults stay on the system with their member numbers but are no longer in a household.
+              Children and pending invites in this household are removed. This cannot be undone.
+            </p>
+            {family.giftCollectedAt ? (
+              <p className="text-[15px] font-semibold text-ink">This household has redeemed its welcome gift, so it is kept.</p>
+            ) : !confirmDelete ? (
+              <div>
+                <Button type="button" intent="danger" onClick={() => setConfirmDelete(true)}>Delete household</Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[15px] font-semibold text-ink">Delete &ldquo;{family.householdName}&rdquo;?</span>
+                <Button type="button" intent="danger" onClick={handleDelete}>Yes, delete</Button>
+                <Button type="button" intent="secondary" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+              </div>
+            )}
+            {deleteError && <p className="text-[15px] text-red-700">{deleteError}</p>}
+          </CardBody>
+        </Card>
+      )}
     </Container>
   );
 }
