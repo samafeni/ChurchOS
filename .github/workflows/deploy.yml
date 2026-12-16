@@ -1,9 +1,12 @@
 # Test, build and deploy ChurchOS to Azure Container Apps.
 #
 # - Every push / pull request: type-check + unit tests.
-# - Push to main (or manual run): build images, run database migrations,
-#   then roll out the API and website. Nothing deploys if tests fail or a
-#   migration fails.
+# - Push to main (or manual run on main): build images, run database
+#   migrations, then roll out church 1 (Carlisle). Nothing deploys if tests
+#   fail or a migration fails.
+# - Push to the limelight branch: the same, for church 2 (Limelight) only.
+#   Carlisle changes reach Limelight only when main is pushed there:
+#     git push https://suresammie@github.com/samafeni/ChurchOS.git main:limelight
 #
 # Azure access uses OIDC federation (see infrastructure/azure/setup-github.sh):
 # no Azure passwords or keys are stored in GitHub. The IDs below identify
@@ -12,7 +15,7 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, limelight]
   pull_request:
   workflow_dispatch:
 
@@ -136,14 +139,14 @@ jobs:
           if [ "$FAILED" -gt 0 ]; then echo "::warning::$FAILED website images failed to load"; fi
 
   # Church 2: RCCG The Limelight Church, Manchester. Same code, its own Azure
-  # subscription and tenant. Runs only once its LIMELIGHT_* repository
-  # variables exist (printed by CHURCH=limelight setup-github.sh), so until
-  # then nothing about church 1's deploy changes.
+  # subscription and tenant, and its own release: only a push to the
+  # limelight branch deploys it, never a push to main. Needs its LIMELIGHT_*
+  # repository variables (printed by CHURCH=limelight setup-github.sh).
   deploy-limelight:
     needs: test
     # No `environment:` here on purpose: it would change the OIDC subject and
     # no longer match the federated credential (main branch only).
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.LIMELIGHT_AZURE_SUBSCRIPTION_ID != ''
+    if: github.ref == 'refs/heads/limelight' && github.event_name != 'pull_request' && vars.LIMELIGHT_AZURE_SUBSCRIPTION_ID != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

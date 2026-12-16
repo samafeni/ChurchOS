@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One-time: lets GitHub Actions deploy to Azure WITHOUT any stored password.
 # GitHub proves its identity to Entra ID with a short-lived token (OIDC
-# federation), and only for the main branch of samafeni/ChurchOS.
+# federation), and only for this church's deploy branch of samafeni/ChurchOS
+# (main for church 1; DEPLOY_BRANCH in churches/<name>.env for the others).
 #
 # Run in Azure Cloud Shell (Bash) after deploy.sh:
 #   bash infrastructure/azure/setup-github.sh
@@ -46,8 +47,9 @@ add_trust() {
     }" --output none
   fi
 }
-add_trust github-main "repo:${GITHUB_REPO}:ref:refs/heads/main"
-add_trust github-main-immutable "repo:${OWNER}@${OWNER_ID}/${NAME}@${REPO_NUM_ID}:ref:refs/heads/main"
+BRANCH="${DEPLOY_BRANCH:-main}"
+add_trust "github-$BRANCH" "repo:${GITHUB_REPO}:ref:refs/heads/$BRANCH"
+add_trust "github-$BRANCH-immutable" "repo:${OWNER}@${OWNER_ID}/${NAME}@${REPO_NUM_ID}:ref:refs/heads/$BRANCH"
 
 echo "==> Granting least-privilege access (push images + update ChurchOS apps only)"
 az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \

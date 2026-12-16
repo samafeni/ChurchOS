@@ -199,3 +199,40 @@ Xero: the app at developer.xero.com must have the redirect address shown in Admi
 - [ ] Test a restore (section 4) to a new server, look at it, then delete it.
 - [ ] Re-read the privacy policy against what the site does.
 - [ ] Update "Last reviewed" at the top of this page.
+
+## 10. Two churches: Carlisle and Limelight
+
+One codebase serves both churches. Each has its own Azure subscription,
+database, website and settings, and its own release.
+
+| | Church 1: RCCG Carlisle Prayer Chapel | Church 2: RCCG The Limelight Church |
+|---|---|---|
+| Deploys from | `main` (every push) | `limelight` branch (only when pushed there) |
+| Settings | `packages/church-config/churches/carlisle.js` | `packages/church-config/churches/limelight.js` |
+| Website wording and photos | `apps/web/src/churches/carlisle/` | `apps/web/src/churches/limelight/` |
+| Infra scripts | run as they are | `CHURCH=limelight bash infrastructure/azure/<script>.sh` |
+
+**Service times, names, pastors, codes, bank details and page wording** are
+each church's own: change them in that church's files above. A change to one
+church's files never shows on the other's site.
+
+**Releasing to Limelight.** Push to `main` as usual (Carlisle updates). When
+the same changes should reach Limelight too, push `main` to its branch, on
+the Mac:
+
+```
+cd ~/Dev/ChurchOS && git push https://suresammie@github.com/samafeni/ChurchOS.git main:limelight
+```
+
+That runs the tests and deploys Limelight only. A fix for Limelight alone
+can be committed on the `limelight` branch, then brought back into `main`.
+
+**Database migrations change structure only.** Both churches' databases run
+the same migrations, so a migration must never insert one church's people,
+roles, events, sermons or wording. Use the church's config, `prisma/seed.ts`
+or the admin screens instead. `test/migrations-church-neutral.spec.ts` fails
+the build if a new migration names a church or inserts church data.
+
+**Before Limelight goes live**, set the repository variable `LIMELIGHT_LIVE`
+to `true`. From then on its deploy stops if `limelight.js` still has any
+`TODO` value (bank details, giving links, YouTube channel and so on).
