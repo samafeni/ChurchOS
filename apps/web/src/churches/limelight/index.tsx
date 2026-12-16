@@ -1,15 +1,16 @@
 import { CalendarDays, Church, Globe2 } from 'lucide-react';
 import { Accent } from '@/components/layout/PageHero';
 import type { ChurchContent } from '../types';
-import placeholder from '../../../public/images/limelight/placeholder.jpg';
+import heroPraise from '../../../public/images/limelight/praise-team.jpg';
 
 // Church 2: RCCG The Limelight Church, Manchester. Wording from the church's
 // own websites (rccgtlcmanchester.org, rccgthelimelightchurch.org), read on
 // 15/12/2026. The pastors' photo was supplied on 16/12/2026 (background
-// removed); other photos are plain placeholders until the church sends its
-// own with permission to use them, and empty lists hide their sections.
+// removed). Other photos are from the church's own Instagram
+// (@rccg_tlcmanchester, Nov–Dec 2026), cropped to drop the logo watermark;
+// swap in the media team's originals when they send them.
 const accent = 'font-accent font-normal normal-case italic tracking-normal';
-const PLACEHOLDER = '/images/limelight/placeholder.jpg';
+const IMG = '/images/limelight';
 
 export const limelight: ChurchContent = {
   meta: {
@@ -28,7 +29,7 @@ export const limelight: ChurchContent = {
       </>
     ),
     lede: 'A church that feels like home, in the heart of Manchester. Come as you are and experience the love and grace of God.',
-    heroImage: { src: placeholder, alt: 'RCCG The Limelight Church Manchester', className: 'object-center' },
+    heroImage: { src: heroPraise, alt: 'The praise team leading worship at RCCG The Limelight Church Manchester', className: 'object-[60%_center]' },
     glance: [
       ['SUNDAYS', 'Sunday Worship 9:45am'],
       ['WHERE', '12–14 Midland Street, M12 6LB'],
@@ -54,7 +55,7 @@ export const limelight: ChurchContent = {
         </p>
       </>
     ),
-    welcomeImage: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', className: 'object-center' },
+    welcomeImage: { src: `${IMG}/welcome-family.jpg`, alt: 'A mother and her young daughter smiling together at church', className: 'object-[center_30%]' },
     pastorsTitle: <>Pastor Muyiwa &amp; Pastor Lydia Oyewo</>,
     pastorsQuote: 'A Place of His Presence, A People of His Purpose.',
     pastorsBlurb: 'Pastor Muyiwa and Pastor Lydia Oyewo lead RCCG The Limelight Church Manchester.',
@@ -67,7 +68,11 @@ export const limelight: ChurchContent = {
     ],
     lifeEyebrow: 'LIFE AT THE LIMELIGHT',
     lifeIntro: 'A diverse, multi-generational community united by our love for God and one another.',
-    photos: [],
+    photos: [
+      { src: `${IMG}/joyful-worship.jpg`, alt: 'Members worshipping joyfully during a Sunday service', caption: 'Sunday worship', className: 'h-64 md:col-span-2 md:row-span-2 md:h-full', position: 'center 35%' },
+      { src: `${IMG}/band.jpg`, alt: 'Church musicians on saxophone and bass guitar', caption: 'Our musicians', className: 'h-64 md:h-[230px]', position: 'center 35%' },
+      { src: `${IMG}/fellowship.jpg`, alt: 'Two members laughing together after the service', caption: 'Fellowship', className: 'h-64 md:h-[230px]', position: 'center 30%' },
+    ],
     outreachCard: null,
     givingBody: 'Your tithes and offerings sustain worship, prayer, outreach and care for families across Manchester.',
   },
@@ -79,7 +84,7 @@ export const limelight: ChurchContent = {
       </>
     ),
     lede: 'A diverse, multi-generational community united by our love for God and one another.',
-    image: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', position: 'center' },
+    image: { src: `${IMG}/congregation.jpg`, alt: 'The congregation worshipping together at RCCG The Limelight Church Manchester', position: 'center 30%' },
     storyTitle: <>Building a <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">community of faith</span></>,
     story: (
       <>
@@ -101,7 +106,11 @@ export const limelight: ChurchContent = {
       </>
     ),
     pastorsQuote: 'A Place of His Presence, A People of His Purpose.',
-    photos: [],
+    photos: [
+      [`${IMG}/dancing.jpg`, 'A member rejoicing during worship', 'center 30%'],
+      [`${IMG}/mother-and-baby.jpg`, 'A mother and her baby at a Sunday service', '30% 30%'],
+      [`${IMG}/worship-tambourine.jpg`, 'Men worshipping with a tambourine', 'center 35%'],
+    ],
   },
 
   footer: {
@@ -126,20 +135,20 @@ export const limelight: ChurchContent = {
       ['Midweek', 'Thursdays at 6:30pm: the Midweek Empowerment Service.'],
     ],
     mapTitle: 'Map to RCCG The Limelight Church Manchester',
-    photo: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', className: 'object-center' },
+    photo: { src: `${IMG}/greeting.jpg`, alt: 'Members welcoming one another at a Sunday service', className: 'object-[center_30%]' },
   },
 
   heroes: {
-    watch: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', position: 'center' },
-    contact: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', position: 'center' },
-    give: { src: PLACEHOLDER, alt: '', position: 'center' },
-    imNew: { src: PLACEHOLDER, alt: '', position: 'center' },
-    prayer: { src: PLACEHOLDER, alt: '', position: 'center' },
-    training: { src: PLACEHOLDER, alt: '', position: 'center' },
-    giftAid: { src: PLACEHOLDER, alt: '', position: 'center' },
-    events: { src: PLACEHOLDER, alt: '', position: 'center' },
-    testimony: { src: PLACEHOLDER, alt: '', position: 'center' },
-    believe: { src: PLACEHOLDER, alt: '', position: 'center' },
+    watch: { src: `${IMG}/preaching.jpg`, alt: 'The Word being preached at a Sunday service', position: 'center 35%' },
+    contact: { src: `${IMG}/fellowship.jpg`, alt: 'Two members laughing together after the service', position: 'center 22%' },
+    give: { src: `${IMG}/rejoicing.jpg`, alt: 'Members rejoicing in worship', position: 'center 30%' },
+    imNew: { src: `${IMG}/greeting.jpg`, alt: 'Members welcoming one another at a Sunday service', position: 'center 30%' },
+    prayer: { src: `${IMG}/prayer.jpg`, alt: 'A man kneeling in prayer', position: 'center 55%' },
+    training: { src: `${IMG}/musicians.jpg`, alt: 'Church musicians serving in worship', position: 'center 40%' },
+    giftAid: { src: `${IMG}/christmas-service.jpg`, alt: 'Members at a Christmas service', position: 'center 35%' },
+    events: { src: `${IMG}/joy-conference.jpg`, alt: 'Ministering at the Joy Conference', position: 'center 35%' },
+    testimony: { src: `${IMG}/testimony.jpg`, alt: 'A member sharing a testimony on stage', position: 'center 45%' },
+    believe: { src: `${IMG}/hand-raised.jpg`, alt: 'A worshipper with his hand raised', position: 'center 30%' },
   },
   contactAddress: ['12–14 Midland Street', 'Manchester M12 6LB'],
   givingReach: 'Manchester',
