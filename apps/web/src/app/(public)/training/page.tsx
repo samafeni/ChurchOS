@@ -102,9 +102,11 @@ export default function TrainingPage() {
             <h3 className="mt-3 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight">Talk to us about next steps</h3>
             <p className="mt-3 text-[#3E4456]">Whether you are brand new to faith or looking to step into leadership, we will point you in the right direction.</p>
             <div className="mt-6 flex flex-wrap items-center gap-4">
-              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[17px] text-midnight">
-                <BrandIcon brand="whatsapp" className="h-4 w-4" /> Message us on WhatsApp
-              </a>
+              {churchProfile.whatsappCommunityLink ? (
+                <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="btn-glow bg-brass px-6 py-3.5 text-[17px] text-midnight">
+                  <BrandIcon brand="whatsapp" className="h-4 w-4" /> Message us on WhatsApp
+                </a>
+              ) : null}
               <Link href={TRAINING_PLATFORM} className="border-b border-brass pb-0.5 font-semibold text-midnight">
                 Go to the training platform
               </Link>

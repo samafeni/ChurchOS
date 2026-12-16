@@ -21,7 +21,7 @@ export default function ContactPage() {
       />
 
       <section className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:px-8 md:py-14 lg:grid-cols-[minmax(0,560px)_1fr] lg:gap-16">
-        <div className="flex flex-col gap-5 rounded-2xl bg-white p-6 shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] md:p-10">
+        <div className="flex flex-col gap-5 rounded-2xl bg-white p-6 shadow-[0_30px_60px_-40px_rgb(var(--midnight-rgb)/.35)] md:p-10">
           <p className="font-display text-[28px] font-semibold uppercase tracking-[0.01em] text-midnight">Ask us anything</p>
           <p className="text-[18px] leading-relaxed text-[#3E4456]">
             Our assistant answers straight away, day or night: service times, directions, events, giving, booking time with the pastor or a prayer request. Anything it can&apos;t help with goes to the church office, and a person will reply.
@@ -50,7 +50,9 @@ export default function ContactPage() {
             <div className="bg-white p-6">
               <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">CONNECT</p>
               <a href={`mailto:${churchProfile.email}`} className="mt-3 block text-midnight underline">{churchProfile.email}</a>
-              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-2 font-medium text-forest"><BrandIcon brand="whatsapp" className="h-4 w-4 text-[#25D366]" />Join our WhatsApp community</a>
+              {churchProfile.whatsappCommunityLink ? (
+                <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-2 font-medium text-forest"><BrandIcon brand="whatsapp" className="h-4 w-4 text-[#25D366]" />Join our WhatsApp community</a>
+              ) : null}
               <SocialRow tone="light" className="mt-4" />
             </div>
           </div>
@@ -63,7 +65,7 @@ export default function ContactPage() {
             <SectionTitle eyebrow="PASTORAL CARE" title={<>Book time <span className="font-accent italic font-normal normal-case tracking-normal text-brass-dark">with the pastor.</span></>} />
             <p className="mt-6 max-w-md text-[19px] leading-relaxed text-[#3E4456]">For counselling, prayer, dedications, marriage preparation or a simple conversation, choose a time that suits you.</p>
           </div>
-          <div className="[&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] [&_form]:gap-5 md:[&>div>div]:p-10">
+          <div className="[&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgb(var(--midnight-rgb)/.35)] [&_form]:gap-5 md:[&>div>div]:p-10">
             <PreferToChat what={`find a time with ${church.pastors.familiar}`} message={`I'd like to book a time with ${church.pastors.familiar}.`} />
             <BookAppointmentForm />
           </div>

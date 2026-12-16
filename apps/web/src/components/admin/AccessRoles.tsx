@@ -91,7 +91,7 @@ export function AccessRoles({ personId }: { personId: string }) {
             return (
               <li key={o.role}>
                 <label className={`flex items-start gap-3 rounded-xl border border-ivory-line p-3 ${disabled ? 'opacity-55' : 'cursor-pointer hover:border-brass'}`}>
-                  <input type="checkbox" className="mt-1 h-4 w-4 accent-[#0B4D2C]" checked={selected.includes(o.role)} disabled={disabled} onChange={() => toggle(o.role)} />
+                  <input type="checkbox" className="mt-1 h-4 w-4 accent-forest" checked={selected.includes(o.role)} disabled={disabled} onChange={() => toggle(o.role)} />
                   <span>
                     <span className="block text-[16px] font-semibold text-midnight">{o.label}</span>
                     <span className="block text-[14px] text-[#3E4456]">{o.note}</span>

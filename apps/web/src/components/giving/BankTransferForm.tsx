@@ -134,7 +134,7 @@ export function BankTransferForm() {
           <label className="flex items-start gap-3 text-[16px] text-ink">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 accent-[#0B4D2C]"
+              className="mt-1 h-4 w-4 accent-forest"
               checked={ukResident}
               onChange={(e) => {
                 setUkResident(e.target.checked);
@@ -145,7 +145,7 @@ export function BankTransferForm() {
           </label>
 
           <label className={`flex items-start gap-3 text-[16px] ${ukResident ? 'text-ink' : 'text-ink-faint'}`}>
-            <input type="checkbox" className="mt-1 h-4 w-4 accent-[#0B4D2C]" disabled={!ukResident} checked={giftAid} onChange={(e) => setGiftAid(e.target.checked)} />
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-forest" disabled={!ukResident} checked={giftAid} onChange={(e) => setGiftAid(e.target.checked)} />
             <span>
               <span className="flex items-center gap-1.5 font-semibold">
                 <BadgePercent className="h-4 w-4 text-brass-dark" aria-hidden /> Claim Gift Aid on my gift
@@ -161,7 +161,7 @@ export function BankTransferForm() {
                 less Income Tax and/or Capital Gains Tax than the amount of Gift Aid claimed on all my donations in that tax year it is my responsibility to pay any difference.
               </p>
               <label className="flex items-start gap-3 text-[15px] text-ink">
-                <input type="checkbox" name="coversFutureGifts" checked={future} onChange={(e) => setFuture(e.target.checked)} className="mt-1 h-4 w-4 accent-[#0B4D2C]" />
+                <input type="checkbox" name="coversFutureGifts" checked={future} onChange={(e) => setFuture(e.target.checked)} className="mt-1 h-4 w-4 accent-forest" />
                 This declaration covers my future gifts too (untick for this gift only)
               </label>
               <div className="grid gap-4 sm:grid-cols-[120px_1fr]">

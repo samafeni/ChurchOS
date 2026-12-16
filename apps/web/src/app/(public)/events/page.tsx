@@ -41,7 +41,7 @@ export default async function EventsPage() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => (
             <Link key={event.id} href={`/events/${event.id}`}>
-              <Card className="h-full transition hover:-translate-y-1 hover:shadow-[0_30px_60px_-40px_rgba(14,30,69,.45)]">
+              <Card className="h-full transition hover:-translate-y-1 hover:shadow-[0_30px_60px_-40px_rgb(var(--midnight-rgb)/.45)]">
                 <CardBody className="flex flex-col gap-3 p-7">
                   <Badge tone="gold">
                     <Countdown startsAt={event.startsAt} />

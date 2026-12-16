@@ -18,7 +18,7 @@ export function PageHero({ eyebrow, title, lede, image, children }: PageHeroProp
       {image && (
         <>
           <Image src={image.src} alt={image.alt} fill priority quality={75} sizes="100vw" className="-z-20 object-cover" style={{ objectPosition: image.position ?? 'center' }} />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(9,19,46,.94)_0%,rgba(9,19,46,.8)_45%,rgba(9,19,46,.35)_100%)]" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(var(--shade)/.94)_0%,rgb(var(--shade)/.8)_45%,rgb(var(--shade)/.35)_100%)]" />
         </>
       )}
       <div className="mx-auto max-w-7xl px-5 pb-14 pt-12 md:px-8 md:pb-14 md:pt-20">
@@ -41,7 +41,7 @@ export function FormLayout({ aside, children }: { aside: ReactNode; children: Re
   return (
     <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:px-8 md:py-14 lg:grid-cols-[1fr_minmax(0,560px)] lg:gap-16">
       <aside className="order-2 lg:order-1">{aside}</aside>
-      <div className="order-1 lg:order-2 [&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgba(14,30,69,.35)] [&_form]:gap-5 md:[&>div>div]:p-10">{children}</div>
+      <div className="order-1 lg:order-2 [&>div]:rounded-2xl [&>div]:shadow-[0_30px_60px_-40px_rgb(var(--midnight-rgb)/.35)] [&_form]:gap-5 md:[&>div>div]:p-10">{children}</div>
     </div>
   );
 }

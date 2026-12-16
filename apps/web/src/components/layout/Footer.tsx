@@ -34,10 +34,12 @@ export function Footer() {
             <Link href="/im-new" className="btn-glow bg-brass px-7 py-3.5 text-[17px] text-midnight hover:bg-brass-light">
               Plan your visit
             </Link>
-            <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-b border-ivory/40 pb-0.5 font-medium text-ivory">
-              <BrandIcon brand="whatsapp" className="h-[18px] w-[18px] text-[#25D366]" />
-              WhatsApp community
-            </a>
+            {churchProfile.whatsappCommunityLink ? (
+              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-b border-ivory/40 pb-0.5 font-medium text-ivory">
+                <BrandIcon brand="whatsapp" className="h-[18px] w-[18px] text-[#25D366]" />
+                WhatsApp community
+              </a>
+            ) : null}
           </div>
         </div>
       </div>
@@ -74,9 +76,11 @@ export function Footer() {
               </li>
             ))}
             <li>
-              <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ivory">
-                All links
-              </a>
+              {churchProfile.linktreeUrl ? (
+                <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ivory">
+                  All links
+                </a>
+              ) : null}
             </li>
           </ul>
         </nav>

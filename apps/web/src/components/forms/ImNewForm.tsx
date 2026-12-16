@@ -290,7 +290,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
 
             {children.length > 0 && (
               <label className="flex items-start gap-3 text-[16px] text-midnight">
-                <input type="checkbox" name="guardianConfirmed" className="mt-1 h-5 w-5 accent-[#0B4D2C]" />
+                <input type="checkbox" name="guardianConfirmed" className="mt-1 h-5 w-5 accent-forest" />
                 I am 18 or over and the parent or legal guardian of the children I have added.
               </label>
             )}

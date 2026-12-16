@@ -159,7 +159,7 @@ function ChoiceCard({ icon, title, body, onClick }: { icon: React.ReactNode; tit
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-4 rounded-2xl border border-ivory-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brass hover:shadow-[0_20px_40px_-30px_rgba(14,30,69,.5)]"
+      className="group flex items-center gap-4 rounded-2xl border border-ivory-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brass hover:shadow-[0_20px_40px_-30px_rgb(var(--midnight-rgb)/.5)]"
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brass/15 text-brass-dark">{icon}</span>
       <span className="flex-1">

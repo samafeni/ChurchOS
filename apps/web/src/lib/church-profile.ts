@@ -8,6 +8,10 @@
 // built now since nothing today needs it to be dynamic.
 import { church } from '@churchos/church-config';
 
+// A link the church hasn't sent yet (empty or TODO) counts as no link, so
+// pages can leave it out instead of pointing nowhere.
+const link = (url: string) => (/^https:\/\//.test(url) ? url : '');
+
 export const churchProfile = {
   name: church.name,
   tagline: church.tagline,
@@ -15,7 +19,7 @@ export const churchProfile = {
   charityNumber: church.charityNumber,
   email: church.email,
   facebookUrl: church.facebookUrl,
-  whatsappCommunityLink: church.whatsappCommunityLink,
+  whatsappCommunityLink: link(church.whatsappCommunityLink),
   // The Pastor's Assistant on WhatsApp (digits only, no +). Empty until the
   // number is bought and approved by Meta; the green button appears once set.
   assistantWhatsapp: church.assistantWhatsapp,
@@ -29,9 +33,9 @@ export const churchProfile = {
   bankDetails: church.bank,
   // Giving is handled by Stewardship (no card payments on this site). These
   // are the church's own links, as published on its Linktree.
-  stewardshipGivingUrl: church.stewardshipGivingUrl,
-  buildingFundUrl: church.buildingFundUrl,
-  linktreeUrl: church.linktreeUrl,
+  stewardshipGivingUrl: link(church.stewardshipGivingUrl),
+  buildingFundUrl: link(church.buildingFundUrl),
+  linktreeUrl: link(church.linktreeUrl),
   // Where members open or sign in to their own Stewardship Giving Account.
   stewardshipAccountUrl: church.stewardshipAccountUrl,
   socials: church.socials,

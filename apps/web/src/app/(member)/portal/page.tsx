@@ -239,9 +239,11 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ intent: 'secondary', size: 'sm' })}>
-              WhatsApp
-            </a>
+            {churchProfile.whatsappCommunityLink ? (
+              <a href={churchProfile.whatsappCommunityLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ intent: 'secondary', size: 'sm' })}>
+                WhatsApp
+              </a>
+            ) : null}
             <Button intent="primary" size="sm" onClick={shareReferralLink}>
               <Share2 className="h-4 w-4" /> Share
             </Button>

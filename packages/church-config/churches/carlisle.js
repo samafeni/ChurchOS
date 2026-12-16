@@ -90,6 +90,30 @@ module.exports = {
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(carlisle prayer chapel|prayer chapel|kingdom life sanctuary|kls)(,?\\s*rccg)?(,?\\s*carlisle(,?\\s*uk)?)?|\\bcarlisle(,?\\s*uk)?\\b|\\brccg\\b',
 
+  // Navy, brass and forest green: the 2026 redesign palette.
+  theme: {
+    paper: '#FAF6EC',
+    ivory: '#FAF6EC',
+    ivoryLine: '#E6DDC7',
+    midnight: '#0E1E45',
+    midnightDeep: '#0A1636',
+    midnightInk: '#09132E',
+    forest: '#0B4D2C',
+    brass: '#C8922A',
+    brassLight: '#E8C77A',
+    brassDark: '#8A6416',
+    ink: '#181B2E',
+    inkSoft: '#4B4F68',
+    inkFaint: '#8589A3',
+    portraitBackground: 'radial-gradient(120% 90% at 50% 100%,#F1E6CC 0%,#F7F1E3 55%,#FBF8F1 100%)',
+    glow: {
+      gold: 'linear-gradient(137deg,#F3DDA4 0%,#C8922A 48%,#E8C77A 100%)',
+      green: 'linear-gradient(137deg,#C8E6A0 0%,#1E7A4A 48%,#0B4D2C 100%)',
+      navy: 'linear-gradient(137deg,#9FB4EE 0%,#2D4BA0 48%,#E8C77A 100%)',
+    },
+  },
+  emailColours: { navy: '#14213D', gold: '#C9A24A', ink: '#2B3142', paper: '#F7F3EA' },
+
   seed: {
     parishId: 'rccg-carlisle',
     pastorEmail: 'pastor@rccgcarlisle.org',

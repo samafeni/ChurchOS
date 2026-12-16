@@ -1,4 +1,12 @@
 import type { Config } from 'tailwindcss';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { church } = require('@churchos/church-config');
+
+// The church's own palette (packages/church-config): NEXT_PUBLIC_CHURCH_ID
+// picks it at build time. Carlisle's is the original navy, brass and forest.
+const t = church.theme;
+// "9 19 46" from "#09132E": for shading over photos with rgb(var(--shade) / .85).
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
 
 // Brand colours per docs/architecture and ParishSettings.brandColorsJson —
 // the four DEFAULT values are the church's actual brand hexes; the shade
@@ -11,18 +19,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: '#FAF6EC',
+        paper: t.paper,
         // 2026 redesign palette — ivory base with deep navy, forest green and
         // brass accents. brass-dark is the only gold that passes contrast as
         // text on ivory; brass-light is for text on navy.
-        ivory: { DEFAULT: '#FAF6EC', line: '#E6DDC7' },
-        midnight: { DEFAULT: '#0E1E45', deep: '#0A1636', ink: '#09132E' },
-        forest: '#0B4D2C',
-        brass: { DEFAULT: '#C8922A', light: '#E8C77A', dark: '#8A6416' },
+        ivory: { DEFAULT: t.ivory, line: t.ivoryLine },
+        midnight: { DEFAULT: t.midnight, deep: t.midnightDeep, ink: t.midnightInk },
+        forest: t.forest,
+        brass: { DEFAULT: t.brass, light: t.brassLight, dark: t.brassDark },
         ink: {
-          DEFAULT: '#181B2E',
-          soft: '#4B4F68',
-          faint: '#8589A3',
+          DEFAULT: t.ink,
+          soft: t.inkSoft,
+          faint: t.inkFaint,
         },
         navy: {
           50: '#EEF0FA',
@@ -63,7 +71,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // The church's darkest colours as CSS variables, for photo shading and
+    // soft shadows that need transparency.
+    ({ addBase }: { addBase: (base: Record<string, Record<string, string>>) => void }) =>
+      addBase({ ':root': { '--shade': rgb(t.midnightInk), '--midnight-rgb': rgb(t.midnight) } }),
+  ],
 };
 
 export default config;

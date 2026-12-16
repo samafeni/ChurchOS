@@ -62,7 +62,7 @@ export default function HomePage() {
             sizes="100vw"
             className={`object-cover ${home.heroImage.className}`}
           />
-          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,.85)_14%,rgba(9,19,46,.35)_30%,rgba(9,19,46,0)_42%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
+          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgb(var(--shade))_0%,rgb(var(--shade)/0)_25%,rgb(var(--shade)/0)_70%,rgb(var(--shade))_100%)] md:bg-[linear-gradient(180deg,rgb(var(--shade))_0%,rgb(var(--shade)/.85)_14%,rgb(var(--shade)/.35)_30%,rgb(var(--shade)/0)_42%,rgb(var(--shade)/0)_80%,rgb(var(--shade)/.9)_100%)]" />
         </div>
 
         <div className="relative z-10 mx-auto mt-auto w-full max-w-7xl px-5 pb-6 md:px-8 md:pb-8">

@@ -121,6 +121,33 @@ export interface ChurchConfig {
   /** Regular-expression source for the church's own name in YouTube titles, stripped when tidying sermon titles. */
   youtubeTitleChurchPattern: string;
 
+  // ── Colours ────────────────────────────────────────────────────────────
+  /** Website palette. The names are the roles the pages use (midnight = the
+   *  dark sections, brass = buttons and highlights), not literal colours. */
+  theme: {
+    paper: string;
+    ivory: string;
+    ivoryLine: string;
+    midnight: string;
+    midnightDeep: string;
+    midnightInk: string;
+    forest: string;
+    brass: string;
+    /** Highlight text on the dark sections. */
+    brassLight: string;
+    /** Highlight text on the light page (must stay readable: 4.5:1). */
+    brassDark: string;
+    ink: string;
+    inkSoft: string;
+    inkFaint: string;
+    /** Soft background behind the pastors' cut-out photo (CSS gradient). */
+    portraitBackground: string;
+    /** Glowing card edges: light → main → end colour. */
+    glow: { gold: string; green: string; navy: string };
+  };
+  /** Colours of the emails the API sends. */
+  emailColours: { navy: string; gold: string; ink: string; paper: string };
+
   // ── First-time database set-up (prisma/seed.ts) ────────────────────────
   seed: {
     parishId: string;

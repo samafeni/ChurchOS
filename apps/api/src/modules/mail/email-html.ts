@@ -5,10 +5,11 @@ import { church } from '@churchos/church-config';
 // add HTML. A web address on its own line becomes a button with a short
 // label, so long links (with their sign-in codes) are never shown.
 
-const NAVY = '#14213D';
-const GOLD = '#C9A24A';
-const INK = '#2B3142';
-const PAPER = '#F7F3EA';
+// The church's own email colours (church-config); Carlisle's are navy and gold.
+const NAVY = church.emailColours.navy;
+const GOLD = church.emailColours.gold;
+const INK = church.emailColours.ink;
+const PAPER = church.emailColours.paper;
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

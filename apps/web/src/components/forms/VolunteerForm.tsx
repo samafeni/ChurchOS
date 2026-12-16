@@ -101,7 +101,7 @@ export function VolunteerForm({ outreachName }: { outreachName: string }) {
           />
           <Textarea label="Anything we should know? (optional)" name="message" rows={3} />
           <label className="flex items-start gap-3 text-[15px] text-[#5A5F6E]">
-            <input type="checkbox" required className="mt-1 h-4 w-4 accent-[#0B4D2C]" />
+            <input type="checkbox" required className="mt-1 h-4 w-4 accent-forest" />
             I&apos;m 18 or over, or I&apos;ll come with a parent or guardian who is volunteering too.
           </label>
           {error && <p className="text-[15px] text-red-700">{error}</p>}

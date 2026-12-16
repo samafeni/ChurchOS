@@ -71,7 +71,7 @@ export default function GivePage() {
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-14 md:grid-cols-2 md:px-8 md:py-20">
         {WAYS.map((w, i) => (
-          <GlowCard key={w.eyebrow} href={w.href} external tone={i === 0 ? 'navy' : 'green'} fill={i === 0 ? '#0E1E45' : '#0B4D2C'} bodyClassName="min-h-[240px] justify-between p-8 text-ivory md:p-11">
+          <GlowCard key={w.eyebrow} href={w.href} external tone={i === 0 ? 'navy' : 'green'} fill={i === 0 ? church.theme.midnight : church.theme.forest} bodyClassName="min-h-[240px] justify-between p-8 text-ivory md:p-11">
             <div>
               <p className="text-[14px] font-semibold tracking-[0.22em] text-brass-light">{w.eyebrow}</p>
               <p className="mt-4 font-display text-[30px] font-semibold uppercase leading-tight tracking-[0.01em] md:text-[36px]">{w.title}</p>
@@ -104,9 +104,11 @@ export default function GivePage() {
             <p className="text-[14px] font-semibold tracking-[0.22em] text-forest">QUESTIONS</p>
             <p className="mt-3 font-display text-2xl uppercase tracking-[0.01em] text-midnight">Good to know</p>
             <p className="mt-3 text-[#3E4456]">Need a hand setting up? Ask the protocol team on Sunday and we&apos;ll walk you through it.</p>
-            <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
-              All our links
-            </a>
+            {churchProfile.linktreeUrl ? (
+              <a href={churchProfile.linktreeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block border-b border-brass pb-0.5 font-medium text-midnight">
+                All our links
+              </a>
+            ) : null}
           </div>
           <dl className="divide-y divide-ivory-line">
             {GIVING_FAQ.map(([q, a]) => (

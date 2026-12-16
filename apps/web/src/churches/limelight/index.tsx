@@ -5,34 +5,37 @@ import placeholder from '../../../public/images/limelight/placeholder.jpg';
 
 // Church 2: RCCG The Limelight Church, Manchester. Wording from the church's
 // own websites (rccgtlcmanchester.org, rccgthelimelightchurch.org), read on
-// 15/12/2026. Photos are plain placeholders until the church sends its own
-// with permission to use them; empty lists hide their sections.
+// 15/12/2026. The pastors' photo was supplied on 16/12/2026 (background
+// removed); other photos are plain placeholders until the church sends its
+// own with permission to use them, and empty lists hide their sections.
 const accent = 'font-accent font-normal normal-case italic tracking-normal';
 const PLACEHOLDER = '/images/limelight/placeholder.jpg';
 
 export const limelight: ChurchContent = {
   meta: {
     description:
-      'RCCG The Limelight Church Manchester: a parish of the Redeemed Christian Church of God at 12–14 Midland Street, M12 6LB. Sunday Worship 9am, Midweek Empowerment Service Thursday 6:30pm.',
+      'RCCG The Limelight Church Manchester: a parish of the Redeemed Christian Church of God at 12–14 Midland Street, M12 6LB. Sunday Worship 9:45am, Midweek Empowerment Service Thursday 6:30pm.',
   },
-  pastorsPhoto: { src: '/images/limelight/pastor-placeholder.png', alt: 'Pastor Muyiwa Oyewo' },
+  pastorsPhoto: { src: '/images/limelight/pastors-cut.png', alt: 'Pastor Lydia Oyewo and Pastor Muyiwa Oyewo' },
 
   home: {
-    badge: 'SUNDAYS 9AM · MANCHESTER',
+    badge: 'SUNDAYS 9:45AM · MANCHESTER',
     title: (
       <>
-        Raising the <span className={`${accent} text-brass-light`}>new breed</span>
+        A place of His presence,
+        <br />
+        <span className={`${accent} text-brass-light`}>a people of His purpose</span>
       </>
     ),
     lede: 'A church that feels like home, in the heart of Manchester. Come as you are and experience the love and grace of God.',
     heroImage: { src: placeholder, alt: 'RCCG The Limelight Church Manchester', className: 'object-center' },
     glance: [
-      ['SUNDAYS', 'Sunday Worship 9am'],
+      ['SUNDAYS', 'Sunday Worship 9:45am'],
       ['WHERE', '12–14 Midland Street, M12 6LB'],
       ['MIDWEEK', 'Empowerment Service · Thu 6:30pm'],
     ],
     stats: [
-      { icon: Church, n: '9am', label: 'Sunday worship', sub: 'Prayers, worship and the Word' },
+      { icon: Church, n: '9:45am', label: 'Sunday worship', sub: 'Prayers, worship and the Word' },
       { icon: CalendarDays, n: '6:30pm', label: 'Thursday midweek', sub: 'Empowerment Service' },
       { icon: Globe2, n: '190+', label: 'Countries worldwide', sub: 'The RCCG family' },
     ],
@@ -52,12 +55,12 @@ export const limelight: ChurchContent = {
       </>
     ),
     welcomeImage: { src: PLACEHOLDER, alt: 'RCCG The Limelight Church Manchester', className: 'object-center' },
-    pastorsTitle: <>Pastor Muyiwa Oyewo</>,
-    pastorsQuote: '',
-    pastorsBlurb: 'Pastor Muyiwa Oyewo is the Lead Pastor of RCCG The Limelight Church Manchester.',
+    pastorsTitle: <>Pastor Muyiwa &amp; Pastor Lydia Oyewo</>,
+    pastorsQuote: 'A Place of His Presence, A People of His Purpose.',
+    pastorsBlurb: 'Pastor Muyiwa and Pastor Lydia Oyewo lead RCCG The Limelight Church Manchester.',
     gatherIntro: 'We gather together to worship, learn, and grow in fellowship. Everyone is welcome.',
     schedule: [
-      { day: 'Sunday', time: '9:00am', tone: 'bg-brass text-midnight', name: 'Sunday Worship', body: 'Join us for prayers, worship and the Word.' },
+      { day: 'Sunday', time: '9:45am', tone: 'bg-brass text-midnight', name: 'Sunday Worship', body: 'Join us for prayers, worship and the Word.' },
       { day: 'Thursday', time: '6:30pm', tone: 'bg-midnight-deep', name: 'Midweek Empowerment', body: 'A time of deeper study and fellowship.' },
       { day: 'Every night', time: '10:00 – 11:00pm', tone: 'bg-forest', name: 'Night Prayers', body: 'Close the day in prayer together.' },
       { day: 'Live', time: 'Mixlr & YouTube', tone: 'bg-forest', name: 'Listen or watch live', body: "Can't make it in person? Stream our services live." },
@@ -87,29 +90,29 @@ export const limelight: ChurchContent = {
           Our congregation represents many nations, cultures and walks of life. Whether you are a student, a professional, a family or a retiree, you will find a warm welcome here, with programmes for children, youth, women and men.
         </p>
         <p className="font-display text-[24px] font-semibold uppercase leading-tight tracking-[0.01em] text-midnight md:text-[28px]">
-          Dynamic worship, practical Bible teaching and genuine fellowship. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">Raising the new breed.</span>
+          A place of His presence. <span className="font-accent font-normal normal-case italic tracking-normal text-brass-dark">A people of His purpose.</span>
         </p>
       </>
     ),
-    pastorsTitle: <>Pastor Muyiwa Oyewo</>,
+    pastorsTitle: <>Pastor Muyiwa &amp; Pastor Lydia Oyewo</>,
     pastorsBio: (
       <>
-        <p>Pastor Muyiwa Oyewo is the Lead Pastor of RCCG The Limelight Church Manchester.</p>
+        <p>Pastor Muyiwa and Pastor Lydia Oyewo lead RCCG The Limelight Church Manchester.</p>
       </>
     ),
-    pastorsQuote: '',
+    pastorsQuote: 'A Place of His Presence, A People of His Purpose.',
     photos: [],
   },
 
   footer: {
-    sundayLine: 'Sunday Worship 9am · Thursday Empowerment 6:30pm · 12–14 Midland Street',
+    sundayLine: 'Sunday Worship 9:45am · Thursday Empowerment 6:30pm · 12–14 Midland Street',
     blurb: 'A parish of the Redeemed Christian Church of God, transforming lives through the gospel in Manchester.',
     visitLines: ['12–14 Midland Street', 'Manchester M12 6LB'],
   },
   exploreExtra: [],
 
   ticker: [
-    { text: 'Sundays: Sunday Worship 9am', href: '/im-new' },
+    { text: 'Sundays: Sunday Worship 9:45am', href: '/im-new' },
     { text: 'Thursdays: Midweek Empowerment Service 6:30pm' },
     { text: 'Night Prayers every day, 10–11pm' },
     { text: 'Listen live on Mixlr or watch on YouTube', href: '/watch' },
@@ -118,7 +121,7 @@ export const limelight: ChurchContent = {
 
   firstSunday: {
     items: [
-      ['When', 'Sundays at 9:00am: prayers, worship and the Word.'],
+      ['When', 'Sundays at 9:45am: prayers, worship and the Word.'],
       ['Where', '12–14 Midland Street, Manchester M12 6LB.'],
       ['Midweek', 'Thursdays at 6:30pm: the Midweek Empowerment Service.'],
     ],

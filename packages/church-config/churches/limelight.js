@@ -18,7 +18,7 @@ module.exports = {
   logoLines: ['THE LIMELIGHT', 'CHURCH'],
   menuLines: ['RCCG The Limelight', 'Church'],
   certificateName: 'The Limelight Church',
-  tagline: 'raising the new breed',
+  tagline: 'A Place of His Presence, A People of His Purpose.',
   town: 'Manchester',
   region: 'Greater Manchester',
   charityNumber: '1213328',
@@ -35,14 +35,14 @@ module.exports = {
   directionsUrl: 'https://maps.app.goo.gl/XAtkw9zC9MKTETCc9',
 
   serviceTimes: [
-    { label: 'Sunday Worship', time: '9:00am' }, // confirm the finish time
+    { label: 'Sunday Worship', time: '9:45am' }, // confirm the finish time
     { label: 'Midweek Empowerment Service (Thursday)', time: '6:30pm' },
     { label: 'Daily Night Prayers', time: '10:00pm – 11:00pm' },
   ],
-  sundayServices: ['Sunday Worship 9am'],
+  sundayServices: ['Sunday Worship 9:45am'],
   midweekLine: 'Our Thursday Midweek Empowerment Service (6:30pm)',
   assistantServices: [
-    'Sunday 9:00am: Sunday Worship (prayers, worship and the Word)',
+    'Sunday 9:45am: Sunday Worship (prayers, worship and the Word)',
     'Thursday 6:30pm: Midweek Empowerment Service (deeper study and fellowship)',
     'Every night 10:00pm–11:00pm: Night Prayers',
     'Services stream live on YouTube and Mixlr. See {site}/events',
@@ -50,16 +50,19 @@ module.exports = {
 
   pastors: {
     lead: 'Pastor Muyiwa Oyewo',
-    signatories: ['Pastor Muyiwa Oyewo'],
-    together: 'Pastor Muyiwa Oyewo', // confirm: is a co-pastor named alongside him?
-    togetherShort: 'Pastor Muyiwa Oyewo',
-    textSignOff: 'Pastor Muyiwa',
+    signatories: ['Pastor Muyiwa Oyewo', 'Pastor Lydia Oyewo'],
+    together: 'Pastor Muyiwa & Pastor Lydia Oyewo',
+    togetherShort: 'Pastor Muyiwa & Lydia Oyewo',
+    textSignOff: 'Pastors Muyiwa & Lydia',
     familiar: 'Pastor Muyiwa', // confirm how members refer to him
     formal: 'Pastor Oyewo',
-    assistantLine: 'Pastor Muyiwa Oyewo',
-    youtubeSpeakers: [{ match: ['muyiwa oyewo', 'pastor muyiwa'], name: 'Pastor Muyiwa Oyewo' }],
+    assistantLine: 'Pastor Muyiwa Oyewo (with Pastor Lydia Oyewo)',
+    youtubeSpeakers: [
+      { match: ['muyiwa oyewo', 'pastor muyiwa'], name: 'Pastor Muyiwa Oyewo' },
+      { match: ['lydia oyewo', 'pastor lydia'], name: 'Pastor Lydia Oyewo' },
+    ],
   },
-  assistantFacts: ['Motto: "raising the new breed."'],
+  assistantFacts: ['Tagline: "A Place of His Presence, A People of His Purpose."'],
 
   codes: {
     memberPrefix: 'RCCG-TLC',
@@ -89,17 +92,43 @@ module.exports = {
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(the\\s+)?(limelight church|limelight|tlc)(,?\\s*rccg)?(,?\\s*manchester(,?\\s*uk)?)?|\\bmanchester(,?\\s*uk)?\\b|\\brccg\\b',
 
+  // From the church's own logo: lime green #98C030 (the circle) and dark
+  // green #387020 (the lettering and the MANCHESTER bar), as on its websites
+  // and socials. Every text/background pair passes WCAG AA (4.5:1).
+  theme: {
+    paper: '#F6F8F0',
+    ivory: '#F6F8F0',
+    ivoryLine: '#DCE4CC',
+    midnight: '#16290D',
+    midnightDeep: '#112008',
+    midnightInk: '#0B1705',
+    forest: '#387020',
+    brass: '#98C030',
+    brassLight: '#C4E27E',
+    brassDark: '#3D6E1C',
+    ink: '#18200F',
+    inkSoft: '#465040',
+    inkFaint: '#7E8875',
+    portraitBackground: 'radial-gradient(120% 90% at 50% 100%,#DDEBC0 0%,#EEF4E0 55%,#F8FAF3 100%)',
+    glow: {
+      gold: 'linear-gradient(137deg,#E4F2C2 0%,#98C030 48%,#C4E27E 100%)',
+      green: 'linear-gradient(137deg,#C8E6A0 0%,#4E8A28 48%,#387020 100%)',
+      navy: 'linear-gradient(137deg,#D7ECA8 0%,#387020 48%,#C4E27E 100%)',
+    },
+  },
+  emailColours: { navy: '#16290D', gold: '#7FA52A', ink: '#2A3122', paper: '#F6F8F0' },
+
   seed: {
     parishId: 'rccg-limelight',
     pastorEmail: 'pastorate@rccgtlcmanchester.org',
     pastorFirstName: 'Muyiwa',
     pastorLastName: 'Oyewo',
     serviceTimesJson: {
-      sundayWorship: { start: '09:00' },
+      sundayWorship: { start: '09:45' },
       thursdayEmpowerment: { start: '18:30' },
       nightPrayers: { start: '22:00', end: '23:00' },
     },
-    brandColorsJson: { navy: '#1A1A2E' },
+    brandColorsJson: { green: '#387020', lime: '#98C030' },
     socialLinksJson: { handle: '@rccglimelightchurch', platforms: ['youtube', 'facebook', 'instagram'] },
     events: [
       {
@@ -109,7 +138,7 @@ module.exports = {
         type: 'SUNDAY',
         format: 'HYBRID',
         weekday: 0,
-        start: '09:00',
+        start: '09:45',
         minutes: 150, // confirm
         inPerson: true,
         recurrenceRule: 'FREQ=WEEKLY;BYDAY=SU',

@@ -62,7 +62,7 @@ export default function CertificatePage({ params }: { params: { id: string } }) 
         </Button>
       </div>
 
-      <article className="mx-auto aspect-[297/210] w-full max-w-[1000px] bg-[#FAF6EC] p-[2.2%] shadow-xl print:h-[210mm] print:w-[297mm] print:max-w-none print:shadow-none">
+      <article className="mx-auto aspect-[297/210] w-full max-w-[1000px] bg-ivory p-[2.2%] shadow-xl print:h-[210mm] print:w-[297mm] print:max-w-none print:shadow-none">
         <div className="flex h-full flex-col items-center justify-between border-[3px] border-brass p-[1.2%]">
           <div className="flex h-full w-full flex-col items-center justify-between border border-brass-light px-[7%] py-[3.5%] text-center">
             <header className="flex flex-col items-center gap-2">

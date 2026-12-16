@@ -1,12 +1,9 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { church } from '@churchos/church-config';
 
-// Brand gradients for the glow and border.
-export const GLOW = {
-  gold: 'linear-gradient(137deg,#F3DDA4 0%,#C8922A 48%,#E8C77A 100%)',
-  green: 'linear-gradient(137deg,#C8E6A0 0%,#1E7A4A 48%,#0B4D2C 100%)',
-  navy: 'linear-gradient(137deg,#9FB4EE 0%,#2D4BA0 48%,#E8C77A 100%)',
-} as const;
+// Brand gradients for the glow and border (the church's own, church-config).
+export const GLOW = church.theme.glow;
 
 export type GlowTone = keyof typeof GLOW;
 
