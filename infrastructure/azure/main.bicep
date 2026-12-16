@@ -55,6 +55,12 @@ param dbZone string = '1'
 
 param whatsappCommunityLink string = 'https://chat.whatsapp.com/EvqeSAnlJ6mCsoXNFLmHEj'
 
+@description('Which church this deployment serves (packages/church-config). Church 1 is carlisle.')
+param churchId string = 'carlisle'
+
+@description('Bunny Stream library for sermon videos; empty if the church uses YouTube only.')
+param bunnyLibraryId string = '707055'
+
 var suffix = uniqueString(resourceGroup().id)
 var tags = { app: 'churchos', environment: 'production' }
 var apiAppName = 'ca-${prefix}-api'
@@ -313,7 +319,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'GRAPH_CLIENT_SECRET', secretRef: 'graph-client-secret' }
             { name: 'MAIL_FROM', value: mailFrom }
             { name: 'PASTORAL_ALERT_EMAIL', value: pastoralAlertEmail }
-            { name: 'BUNNY_STREAM_LIBRARY_ID', value: '707055' }
+            { name: 'BUNNY_STREAM_LIBRARY_ID', value: bunnyLibraryId }
+            { name: 'CHURCH_ID', value: churchId }
             { name: 'WHATSAPP_COMMUNITY_LINK', value: whatsappCommunityLink }
           ]
           probes: usingPlaceholderApi ? [] : [
@@ -418,7 +425,10 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
           // Never runs on the placeholder image: the pipeline swaps in the real API image first.
           command: [ 'sh', '-c', 'npx prisma migrate deploy && npx prisma db seed' ]
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [ { name: 'DATABASE_URL', secretRef: 'database-url' } ]
+          env: [
+            { name: 'DATABASE_URL', secretRef: 'database-url' }
+            { name: 'CHURCH_ID', value: churchId }
+          ]
         }
       ]
     }

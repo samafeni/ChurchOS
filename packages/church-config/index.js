@@ -1,10 +1,15 @@
 // @ts-check
 // Picks this deployment's church. See index.d.ts for what each value means.
-const carlisle = require('./churches/carlisle');
-const limelight = require('./churches/limelight');
-
+// A website build names its church (NEXT_PUBLIC_CHURCH_ID), and Next.js
+// turns that into a fixed value, so only that church's file is bundled into
+// the site. The API (and tests) set no NEXT_PUBLIC_CHURCH_ID and load all.
 /** @type {Record<string, import('./index').ChurchConfig>} */
-const churches = { carlisle, limelight };
+const churches =
+  process.env.NEXT_PUBLIC_CHURCH_ID === 'limelight'
+    ? { limelight: require('./churches/limelight') }
+    : process.env.NEXT_PUBLIC_CHURCH_ID === 'carlisle'
+      ? { carlisle: require('./churches/carlisle') }
+      : { carlisle: require('./churches/carlisle'), limelight: require('./churches/limelight') };
 
 /** @param {string | null | undefined} [id] */
 function getChurch(id) {

@@ -14,6 +14,12 @@ ARG NEXT_PUBLIC_BUNNY_LIBRARY_ID
 # Which church this website is for (packages/church-config). Carlisle if unset.
 ARG NEXT_PUBLIC_CHURCH_ID=carlisle
 ENV NEXT_PUBLIC_CHURCH_ID=${NEXT_PUBLIC_CHURCH_ID}
+# Only this church's photos go into its website: for any church but
+# Carlisle, church 1's photos (the files directly in public/images) are
+# removed, keeping the shared RCCG seal and the church's own folder.
+RUN if [ "$NEXT_PUBLIC_CHURCH_ID" != "carlisle" ]; then \
+      find apps/web/public/images -maxdepth 1 -type f ! -name 'rccg-logo.png' -delete; \
+    fi
 # Full address of the API container. Used for the /api proxy (baked into
 # the build) and for server-side page rendering.
 ARG API_PROXY_TARGET

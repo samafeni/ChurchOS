@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Puts the website on rccgcarlisle.org (and www.rccgcarlisle.org) with free
+# Puts the website on rccgcarlisle.org (and www.rccgcarlisle.org), or another
+# church's domain with CHURCH=<name>, with free
 # Azure-managed HTTPS certificates.
 #
 # Run in Azure Cloud Shell (Bash), from the repo root, in two steps:
@@ -8,11 +9,12 @@
 #
 # Email (Microsoft 365 MX, SPF, DKIM) is not touched.
 set -euo pipefail
+source "$(dirname "$0")/_church.sh"
 
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
 RG="${RESOURCE_GROUP:-rg-churchos-prod}"
-WEB="ca-churchos-web"
-API="ca-churchos-api"
+WEB="ca-$PREFIX-web"
+API="ca-$PREFIX-api"
 DOMAIN="${DOMAIN:-rccgcarlisle.org}"
 STEP="${1:-}"
 

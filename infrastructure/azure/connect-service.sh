@@ -12,15 +12,16 @@
 # If infrastructure/azure/deploy.sh is ever run again, run this again after
 # it for each service, as deploy.sh resets the API's settings.
 set -euo pipefail
+source "$(dirname "$0")/_church.sh"
 
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
 RG="${RESOURCE_GROUP:-rg-churchos-prod}"
-APP="ca-churchos-api"
+APP="ca-$PREFIX-api"
 SERVICE="${1:-}"
 
 az account set --subscription "$SUBSCRIPTION_ID"
 VAULT="$(az keyvault list -g "$RG" --query "[0].name" -o tsv)"
-IDENTITY="$(az identity list -g "$RG" --query "[?contains(name, 'churchos')].id | [0]" -o tsv)"
+IDENTITY="$(az identity list -g "$RG" --query "[?contains(name, '$PREFIX')].id | [0]" -o tsv)"
 
 store() { # name, value: Key Vault, then a Key Vault reference on the API
   az keyvault secret set --vault-name "$VAULT" -n "$1" --value "$2" -o none
@@ -61,7 +62,7 @@ case "$SERVICE" in
     az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
       "ANTHROPIC_API_KEY=secretref:anthropic-api-key" "TWILIO_WHATSAPP_FROM=whatsapp:${WA#whatsapp:}"
     echo "In Twilio, set the WhatsApp sender's 'When a message comes in' webhook to:"
-    echo "  https://rccgcarlisle.org/api/assistant/whatsapp   (HTTP POST)"
+    echo "  https://${DOMAIN:-rccgcarlisle.org}/api/assistant/whatsapp   (HTTP POST)"
     ;;
   *)
     echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero|assistant"; exit 1 ;;

@@ -6,6 +6,7 @@
 # Run in Azure Cloud Shell (Bash) after deploy.sh:
 #   bash infrastructure/azure/setup-github.sh
 set -euo pipefail
+source "$(dirname "$0")/_church.sh"
 
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
 RESOURCE_GROUP="${RESOURCE_GROUP:-rg-churchos-prod}"
@@ -54,17 +55,17 @@ az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-typ
 az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \
   --role "Contributor" --scope "$RG_ID" --output none 2>/dev/null || true
 
-API_URL="$(az containerapp show -g "$RESOURCE_GROUP" -n ca-churchos-api --query properties.configuration.ingress.fqdn -o tsv)"
+API_URL="$(az containerapp show -g "$RESOURCE_GROUP" -n "ca-$PREFIX-api" --query properties.configuration.ingress.fqdn -o tsv)"
 
 cat <<EOF
 
 ==> Done. Add these as GitHub repository VARIABLES (Settings → Secrets and
     variables → Actions → Variables tab). None of them are secrets.
 
-  AZURE_CLIENT_ID        $APP_ID
-  AZURE_TENANT_ID        $TENANT_ID
-  AZURE_SUBSCRIPTION_ID  $SUBSCRIPTION_ID
-  AZURE_RESOURCE_GROUP   $RESOURCE_GROUP
-  AZURE_REGISTRY         $REGISTRY
-  PUBLIC_API_URL         https://$API_URL/api
+  ${GITHUB_VAR_PREFIX:-}AZURE_CLIENT_ID        $APP_ID
+  ${GITHUB_VAR_PREFIX:-}AZURE_TENANT_ID        $TENANT_ID
+  ${GITHUB_VAR_PREFIX:-}AZURE_SUBSCRIPTION_ID  $SUBSCRIPTION_ID
+  ${GITHUB_VAR_PREFIX:-}AZURE_RESOURCE_GROUP   $RESOURCE_GROUP
+  ${GITHUB_VAR_PREFIX:-}AZURE_REGISTRY         $REGISTRY
+  ${GITHUB_VAR_PREFIX:-}PUBLIC_API_URL         https://$API_URL/api
 EOF

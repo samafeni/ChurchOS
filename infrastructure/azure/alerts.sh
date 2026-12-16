@@ -12,11 +12,12 @@
 #   - Database not responding
 #   - Database storage over 80% full
 set -euo pipefail
+source "$(dirname "$0")/_church.sh"
 
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
 RG="${RESOURCE_GROUP:-rg-churchos-prod}"
 ALERT_EMAILS="${ALERT_EMAILS:-samuel.afeni@rccgcarlisle.org,christabel.afeni@rccgcarlisle.org,samuel.ejeh@rccgcarlisle.org}"
-GROUP="ag-churchos-alerts"
+GROUP="ag-$PREFIX-alerts"
 
 az account set --subscription "$SUBSCRIPTION_ID"
 
@@ -28,11 +29,11 @@ for e in "${EMAILS[@]}"; do
   i=$((i + 1))
   ACTIONS+=(--action email "person$i" "$e")
 done
-az monitor action-group create -g "$RG" -n "$GROUP" --short-name churchos "${ACTIONS[@]}" --output none
+az monitor action-group create -g "$RG" -n "$GROUP" --short-name "${PREFIX:0:12}" "${ACTIONS[@]}" --output none
 GROUP_ID=$(az monitor action-group show -g "$RG" -n "$GROUP" --query id -o tsv)
 
-API_ID=$(az containerapp show -g "$RG" -n ca-churchos-api --query id -o tsv)
-WEB_ID=$(az containerapp show -g "$RG" -n ca-churchos-web --query id -o tsv)
+API_ID=$(az containerapp show -g "$RG" -n "ca-$PREFIX-api" --query id -o tsv)
+WEB_ID=$(az containerapp show -g "$RG" -n "ca-$PREFIX-web" --query id -o tsv)
 PG_ID=$(az postgres flexible-server list -g "$RG" --query "[0].id" -o tsv)
 
 alert() { # name, scope, condition, window, description

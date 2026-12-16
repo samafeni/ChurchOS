@@ -134,3 +134,114 @@ jobs:
           done < /tmp/images.txt
           echo "Website warmed up: $(wc -l < /tmp/images.txt) images, $FAILED failed"
           if [ "$FAILED" -gt 0 ]; then echo "::warning::$FAILED website images failed to load"; fi
+
+  # Church 2: RCCG The Limelight Church, Manchester. Same code, its own Azure
+  # subscription and tenant. Runs only once its LIMELIGHT_* repository
+  # variables exist (printed by CHURCH=limelight setup-github.sh), so until
+  # then nothing about church 1's deploy changes.
+  deploy-limelight:
+    needs: test
+    # No `environment:` here on purpose: it would change the OIDC subject and
+    # no longer match the federated credential (main branch only).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.LIMELIGHT_AZURE_SUBSCRIPTION_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.LIMELIGHT_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.LIMELIGHT_AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.LIMELIGHT_AZURE_SUBSCRIPTION_ID }}
+      RG: ${{ vars.LIMELIGHT_AZURE_RESOURCE_GROUP }}
+      REGISTRY: ${{ vars.LIMELIGHT_AZURE_REGISTRY }}
+      PUBLIC_API_URL: ${{ vars.LIMELIGHT_PUBLIC_API_URL }}
+      BUNNY_LIBRARY_ID: ${{ vars.LIMELIGHT_BUNNY_LIBRARY_ID }}
+      PREFIX: limelight
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Before launch (LIMELIGHT_LIVE unset) a missing value is only a warning,
+      # so the site can be built and tested; once live it stops the deploy.
+      - name: Church details complete?
+        run: |
+          MISSING=$(node -e "const c=require('./packages/church-config'); console.log(c.missingValues(c.getChurch('limelight')).join(' '))")
+          if [ -n "$MISSING" ]; then
+            if [ "${{ vars.LIMELIGHT_LIVE }}" = "true" ]; then echo "::error::Still TODO in church-config: $MISSING"; exit 1; fi
+            echo "::warning::Limelight still has TODO values: $MISSING"
+          fi
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push images
+        run: |
+          az acr login --name "$REGISTRY"
+          LOGIN_SERVER="$REGISTRY.azurecr.io"
+          docker build -f apps/api/Dockerfile -t "$LOGIN_SERVER/churchos-api:$TAG" .
+          docker build -f apps/web/Dockerfile \
+            --build-arg NEXT_PUBLIC_API_URL=/api \
+            --build-arg API_PROXY_TARGET="$PUBLIC_API_URL" \
+            --build-arg NEXT_PUBLIC_BUNNY_LIBRARY_ID="$BUNNY_LIBRARY_ID" \
+            --build-arg NEXT_PUBLIC_CHURCH_ID=limelight \
+            -t "$LOGIN_SERVER/churchos-web:$TAG" .
+          docker push "$LOGIN_SERVER/churchos-api:$TAG"
+          docker push "$LOGIN_SERVER/churchos-web:$TAG"
+          echo "API_IMAGE=$LOGIN_SERVER/churchos-api:$TAG" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$LOGIN_SERVER/churchos-web:$TAG" >> "$GITHUB_ENV"
+
+      - name: Run database migrations
+        run: |
+          az extension add --name containerapp --upgrade --yes --only-show-errors
+          az containerapp job update -g "$RG" -n "job-$PREFIX-migrate" --image "$API_IMAGE" --output none
+          EXEC=$(az containerapp job start -g "$RG" -n "job-$PREFIX-migrate" --query name -o tsv)
+          echo "Migration run: $EXEC"
+          for _ in $(seq 1 60); do
+            STATUS=$(az containerapp job execution show -g "$RG" -n "job-$PREFIX-migrate" \
+              --job-execution-name "$EXEC" --query properties.status -o tsv)
+            echo "  status: $STATUS"
+            [ "$STATUS" = "Succeeded" ] && exit 0
+            [ "$STATUS" = "Failed" ] && { echo "Migration failed — nothing was deployed."; exit 1; }
+            sleep 10
+          done
+          echo "Migration timed out — nothing was deployed."; exit 1
+
+      - name: Deploy API
+        run: |
+          az containerapp update -g "$RG" -n "ca-$PREFIX-api" --image "$API_IMAGE" --output none
+          az containerapp ingress update -g "$RG" -n "ca-$PREFIX-api" --target-port 3003 --output none
+
+      - name: Deploy website
+        run: |
+          az containerapp update -g "$RG" -n "ca-$PREFIX-web" --image "$WEB_IMAGE" --output none
+          az containerapp ingress update -g "$RG" -n "ca-$PREFIX-web" --target-port 3002 --output none
+
+      - name: Smoke test
+        run: |
+          API_FQDN=$(az containerapp show -g "$RG" -n "ca-$PREFIX-api" --query properties.configuration.ingress.fqdn -o tsv)
+          for _ in $(seq 1 18); do
+            if curl -fsS "https://$API_FQDN/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "API health check failed after deploy"; exit 1
+
+      # A new website version starts with no resized photos, so the first
+      # visitor would wait while each one is made. Visit the main pages and
+      # fetch every photo size they use, so real visitors get them at once.
+      - name: Warm up website
+        continue-on-error: true
+        run: |
+          WEB_FQDN=$(az containerapp show -g "$RG" -n "ca-$PREFIX-web" --query properties.configuration.ingress.fqdn -o tsv)
+          for _ in $(seq 1 18); do curl -fsS -o /dev/null "https://$WEB_FQDN/" && break; sleep 10; done
+          for page in / /watch /give /im-new /about /events /training /contact /prayer-request; do
+            curl -fsS "https://$WEB_FQDN$page" | grep -oE '/_next/image\?url=[^" ,]+' | sed 's/&amp;/\&/g' | sort -u
+          done | sort -u > /tmp/images.txt
+          FAILED=0
+          while read -r img; do
+            curl -fsS -o /dev/null -H 'Accept: image/webp,*/*' "https://$WEB_FQDN$img" || FAILED=$((FAILED+1))
+          done < /tmp/images.txt
+          echo "Website warmed up: $(wc -l < /tmp/images.txt) images, $FAILED failed"
+          if [ "$FAILED" -gt 0 ]; then echo "::warning::$FAILED website images failed to load"; fi
