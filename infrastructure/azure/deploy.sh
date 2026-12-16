@@ -56,8 +56,11 @@ if [[ -z "${MAIL_APP_ID:-}" ]]; then
     az ad sp create --id "$MAIL_APP_ID" --output none
   fi
   echo "==> Mail app: $MAIL_APP_ID"
-  echo "    A tenant admin must approve it once (sign in and click Accept):"
-  echo "    https://login.microsoftonline.com/$TENANT_ID/adminconsent?client_id=$MAIL_APP_ID"
+  # (The /adminconsent link fails with AADSTS500113 for an app with no reply
+  # address, so point to the portal button instead.)
+  echo "    A tenant admin must approve it once: open the link below, then click"
+  echo "    'Grant admin consent for <tenant>' → Yes (Mail.Send shows a green tick):"
+  echo "    https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/CallAnAPI/appId/$MAIL_APP_ID"
 fi
 VAULT="$(az keyvault list -g "$RESOURCE_GROUP" --query "[0].name" -o tsv 2>/dev/null || true)"
 
