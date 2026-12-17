@@ -1,9 +1,16 @@
 import Image from 'next/image';
-import { church } from '@churchos/church-config';
+import { church, site } from '@/churches';
 
 // The church's logo lockup: the RCCG seal with the church's name in two
 // lines of Cinzel ("CARLISLE" over "PRAYER CHAPEL"), the second in gold.
 export function Logo({ size = 'md' }: { size?: 'md' | 'sm' }) {
+  if (site.logo) {
+    // The church's own lockup (seal and name already in the artwork).
+    const h = size === 'md' ? 'h-12 md:h-16' : 'h-14';
+    return (
+      <Image src={site.logo.src} alt={site.logo.alt} width={site.logo.width} height={site.logo.height} className={`${h} w-auto`} priority={size === 'md'} />
+    );
+  }
   const seal = size === 'md' ? 'h-11 w-11 md:h-12 md:w-12' : 'h-10 w-10';
   return (
     <span className="flex items-center gap-3">

@@ -7,8 +7,9 @@ import heroPraise from '../../../public/images/limelight/praise-team.jpg';
 // own websites (rccgtlcmanchester.org, rccgthelimelightchurch.org), read on
 // 15/12/2026. The pastors' photo was supplied on 16/12/2026 (background
 // removed). Other photos are from the church's own Instagram
-// (@rccg_tlcmanchester, Nov–Dec 2026), cropped to drop the logo watermark;
-// swap in the media team's originals when they send them.
+// (@rccg_tlcmanchester, Nov–Dec 2026), cropped to drop the logo watermark,
+// and from the church's media folder (17/12/2026). Children are kept out of
+// close-ups until parents' consent is confirmed.
 const accent = 'font-accent font-normal normal-case italic tracking-normal';
 const IMG = '/images/limelight';
 
@@ -120,6 +121,11 @@ export const limelight: ChurchContent = {
   },
   exploreExtra: [],
 
+  // The church's logo with its lettering turned light (and the MANCHESTER bar
+  // lime) so it reads on the dark green header and footer. Original:
+  // /images/limelight/logo.png.
+  logo: { src: `${IMG}/logo-reversed.png`, alt: 'The Limelight Church Manchester', width: 604, height: 180 },
+
   ticker: [
     { text: 'Sundays: Sunday Worship 9:45am', href: '/im-new' },
     { text: 'Thursdays: Midweek Empowerment Service 6:30pm' },
@@ -140,13 +146,13 @@ export const limelight: ChurchContent = {
 
   heroes: {
     watch: { src: `${IMG}/preaching.jpg`, alt: 'The Word being preached at a Sunday service', position: 'center 35%' },
-    contact: { src: `${IMG}/fellowship.jpg`, alt: 'Two members laughing together after the service', position: 'center 22%' },
-    give: { src: `${IMG}/rejoicing.jpg`, alt: 'Members rejoicing in worship', position: 'center 30%' },
+    contact: { src: `${IMG}/group-selfie.jpg`, alt: 'Smiling church members together outside the church', position: 'center 35%' },
+    give: { src: `${IMG}/food-parcels.jpg`, alt: 'Volunteers packing food parcels for families', position: 'center 15%' },
     imNew: { src: `${IMG}/greeting.jpg`, alt: 'Members welcoming one another at a Sunday service', position: 'center 30%' },
     prayer: { src: `${IMG}/prayer.jpg`, alt: 'A man kneeling in prayer', position: 'center 55%' },
-    training: { src: `${IMG}/musicians.jpg`, alt: 'Church musicians serving in worship', position: 'center 40%' },
-    giftAid: { src: `${IMG}/christmas-service.jpg`, alt: 'Members at a Christmas service', position: 'center 35%' },
-    events: { src: `${IMG}/joy-conference.jpg`, alt: 'Ministering at the Joy Conference', position: 'center 35%' },
+    training: { src: `${IMG}/conference-panel.jpg`, alt: 'A panel discussion at a church conference', position: 'center 40%' },
+    giftAid: { src: `${IMG}/food-bank.jpg`, alt: 'Volunteers at the church food bank', position: 'center 30%' },
+    events: { src: `${IMG}/worship-night.jpg`, alt: 'A worship night on the church stage', position: 'center 30%' },
     testimony: { src: `${IMG}/testimony.jpg`, alt: 'A member sharing a testimony on stage', position: 'center 45%' },
     believe: { src: `${IMG}/hand-raised.jpg`, alt: 'A worshipper with his hand raised', position: 'center 30%' },
   },
