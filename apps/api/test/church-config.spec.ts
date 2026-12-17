@@ -32,9 +32,9 @@ describe('church config', () => {
     expect(() => cfg.getChurch('nowhere')).toThrow(/Unknown church/);
   });
 
-  it('lists what Limelight still has to send before launch', () => {
+  it('has every Limelight detail filled in (nothing left as TODO)', () => {
     const cfg = require('@churchos/church-config');
-    expect(cfg.missingValues(cfg.getChurch('limelight'))).toEqual(expect.arrayContaining(['bank.accountNumber', 'bank.sortCode']));
+    expect(cfg.missingValues(cfg.getChurch('limelight'))).toEqual([]);
   });
 
   it('gives Limelight its own codes', () => {

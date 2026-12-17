@@ -71,8 +71,8 @@ module.exports = {
     smsSender: 'RCCGTLC',
   },
 
-  bank: { accountName: TODO, accountNumber: TODO, sortCode: TODO },
-  stewardshipGivingUrl: TODO,
+  bank: { accountName: 'The Limelight Church RCCG', accountNumber: '37662768', sortCode: '30-99-50' },
+  stewardshipGivingUrl: 'https://www.stewardship.org.uk/partners/20734162',
   buildingFundUrl: '',
   stewardshipAccountUrl: 'https://www.stewardship.org.uk/giving-account',
 
@@ -84,10 +84,10 @@ module.exports = {
     { label: 'Instagram', href: 'https://www.instagram.com/rccg_tlcmanchester/' }, // confirm
   ],
   facebookUrl: 'https://www.facebook.com/profile.php?id=100090230643116',
-  linktreeUrl: TODO,
-  whatsappCommunityLink: TODO,
+  linktreeUrl: 'https://linktr.ee/rccgthelimelightchurch',
+  whatsappCommunityLink: 'https://chat.whatsapp.com/IMwGtUn48gmHX0d8bC75cw',
   assistantWhatsapp: '',
-  youtubeChannelId: TODO,
+  youtubeChannelId: 'UCA9EXYqK-gFEz5iVbHmORbQ',
   youtubeLiveUrl: 'https://www.youtube.com/@TheLimelightChurchRCCG/live',
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(the\\s+)?(limelight church|limelight|tlc)(,?\\s*rccg)?(,?\\s*manchester(,?\\s*uk)?)?|\\bmanchester(,?\\s*uk)?\\b|\\brccg\\b',
