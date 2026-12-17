@@ -8,8 +8,8 @@ import heroPraise from '../../../public/images/limelight/praise-team.jpg';
 // 15/12/2026. The pastors' photo was supplied on 16/12/2026 (background
 // removed). Other photos are from the church's own Instagram
 // (@rccg_tlcmanchester, Nov–Dec 2026), cropped to drop the logo watermark,
-// and from the church's media folder (17/12/2026). Children are kept out of
-// close-ups until parents' consent is confirmed.
+// and from the church's media folder (17/12/2026). Photos of children are
+// used with parents' permission, confirmed by the church on 17/12/2026.
 const accent = 'font-accent font-normal normal-case italic tracking-normal';
 const IMG = '/images/limelight';
 
@@ -73,6 +73,9 @@ export const limelight: ChurchContent = {
       { src: `${IMG}/joyful-worship.jpg`, alt: 'Members worshipping joyfully during a Sunday service', caption: 'Sunday worship', className: 'h-64 md:col-span-2 md:row-span-2 md:h-full', position: 'center 35%' },
       { src: `${IMG}/band.jpg`, alt: 'Church musicians on saxophone and bass guitar', caption: 'Our musicians', className: 'h-64 md:h-[230px]', position: 'center 35%' },
       { src: `${IMG}/fellowship.jpg`, alt: 'Two members laughing together after the service', caption: 'Fellowship', className: 'h-64 md:h-[230px]', position: 'center 30%' },
+      { src: `${IMG}/children-games.jpg`, alt: 'Children playing a circle game with a leader in the church hall', caption: "Children's games", className: 'h-64 md:h-[230px]', position: 'center 55%' },
+      { src: `${IMG}/kids-party.jpg`, alt: 'Children enjoying snacks together at a church party', caption: "Kids' party", className: 'h-64 md:h-[230px]', position: 'center 45%' },
+      { src: `${IMG}/food-bank-team.jpg`, alt: 'Church volunteers with bags of food for the food bank', caption: 'Food bank', className: 'h-64 md:h-[230px]', position: 'center 45%' },
     ],
     outreachCard: null,
     givingBody: 'Your tithes and offerings sustain worship, prayer, outreach and care for families across Manchester.',
@@ -141,7 +144,7 @@ export const limelight: ChurchContent = {
       ['Midweek', 'Thursdays at 6:30pm: the Midweek Empowerment Service.'],
     ],
     mapTitle: 'Map to RCCG The Limelight Church Manchester',
-    photo: { src: `${IMG}/greeting.jpg`, alt: 'Members welcoming one another at a Sunday service', className: 'object-[center_30%]' },
+    photo: { src: `${IMG}/sisters.jpg`, alt: 'Two young sisters at a church event', className: 'object-[center_40%]' },
   },
 
   heroes: {
