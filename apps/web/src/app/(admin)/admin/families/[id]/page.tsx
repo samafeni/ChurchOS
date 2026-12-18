@@ -95,7 +95,12 @@ export default function AdminFamilyDetailPage() {
   }
 
   async function changeMemberRole(personId: string, role: FamilyRole) {
-    await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyRole: role }) });
+    // Only one head at a time: making someone head moves the old head aside.
+    if (role === 'HEAD') {
+      await portalFetch(`/families/${id}/head`, { method: 'POST', body: JSON.stringify({ personId }) });
+    } else {
+      await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyRole: role }) });
+    }
     await load();
   }
 
@@ -204,7 +209,8 @@ export default function AdminFamilyDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <select
-                      defaultValue="DEPENDENT"
+                      key={`${member.id}-${member.familyRole ?? 'none'}`}
+                      defaultValue={member.familyRole ?? 'DEPENDENT'}
                       onChange={(e) => changeMemberRole(member.id, e.target.value as FamilyRole)}
                       className="h-9 rounded-md border border-ink/15 bg-white px-2 text-sm"
                     >

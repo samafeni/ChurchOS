@@ -85,6 +85,11 @@ export class PeopleController {
     return this.peopleService.removeHouseholdMember(person.sub, memberId);
   }
 
+  @Post('me/household/members/:memberId/make-head')
+  async makeHead(@Param('memberId') memberId: string, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.makeHouseholdHead(person.sub, memberId);
+  }
+
   @Post('me/household/partner')
   async addPartner(@Body() dto: AddPartnerDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.addPartner(person.sub, dto);

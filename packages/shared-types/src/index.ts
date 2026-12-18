@@ -32,6 +32,7 @@ export interface PersonSummary {
   status: PersonStatus;
   pastoralStatus: PastoralStatus;
   photoUrl: string | null;
+  familyRole?: FamilyRole | null;
 }
 
 export type FamilyRole = 'HEAD' | 'SPOUSE' | 'DEPENDENT';
