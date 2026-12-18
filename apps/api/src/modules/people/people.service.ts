@@ -457,6 +457,19 @@ export class PeopleService {
     return this.getMyHousehold(personId);
   }
 
+  // The head of household (or anyone, if the household has no head) can make
+  // another adult in it the head. Otherwise the church office can.
+  async makeHouseholdHead(personId: string, memberId: string) {
+    await this.ownMember(personId, memberId);
+    const me = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true, familyRole: true } });
+    const hasHead = await this.prisma.person.count({ where: { familyId: me.familyId!, familyRole: 'HEAD' } });
+    if (me.familyRole !== 'HEAD' && hasHead > 0) {
+      throw new BadRequestException('Only the head of household can change this. Please ask them, or the church office.');
+    }
+    await this.familyRegistration.transferHead(me.familyId!, memberId, personId);
+    return this.getMyHousehold(personId);
+  }
+
   private async ownMember(personId: string, memberId: string) {
     if (personId === memberId) throw new BadRequestException('You cannot remove yourself here.');
     const [me, m] = await Promise.all([

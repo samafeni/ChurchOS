@@ -9,6 +9,7 @@ const FAMILY_INCLUDE = {
     select: {
       id: true,
       memberNumber: true,
+      familyRole: true,
       firstName: true,
       lastName: true,
       email: true,
@@ -96,6 +97,13 @@ export class FamiliesService {
   async removeChild(familyId: string, childId: string) {
     await this.getChildOrThrow(familyId, childId);
     await this.prisma.familyChild.delete({ where: { id: childId } });
+  }
+
+  // Office: make someone in the household its head (one head at a time).
+  async setHead(id: string, personId: string, actorPersonId: string) {
+    await this.getOrThrow(id);
+    await this.registration.transferHead(id, personId, actorPersonId);
+    return this.getOrThrow(id);
   }
 
   // Super Admin only: remove a household (e.g. a test or duplicate one).

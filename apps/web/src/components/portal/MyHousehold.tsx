@@ -3,7 +3,7 @@
 import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
 import { formatDmy } from '@/lib/format';
-import { CheckCircle2, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
+import { CheckCircle2, Crown, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
 import { Button, Card, CardBody, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
@@ -118,6 +118,7 @@ export function MyHousehold({ surname, onSaved }: { surname: string; onSaved?: (
     ...adults.map((m) => ({ id: m.id, firstName: m.firstName, lastName: m.lastName, role: m.role, isYou: m.isYou, photoUrl: m.photoUrl })),
     ...(h?.invited ?? []).map((p, i) => ({ id: `invite-${i}`, firstName: p.firstName, lastName: p.lastName, role: null, isYou: false, photoUrl: null, pending: true })),
   ];
+  const iAmHead = (h?.members ?? []).some((m) => m.isYou && m.role === 'HEAD') || !(h?.members ?? []).some((m) => m.role === 'HEAD');
   const selAdult = selected?.kind === 'adult' ? adults.find((m) => m.id === selected.id) : undefined;
   const selInvite = selected?.kind === 'adult' && selected.id.startsWith('invite-') ? h?.invited[Number(selected.id.slice(7))] : undefined;
   const selChild = selected?.kind === 'child' ? h?.children.find((c) => c.id === selected.id) : undefined;
@@ -173,7 +174,7 @@ export function MyHousehold({ surname, onSaved }: { surname: string; onSaved?: (
             />
 
             {selected?.kind === 'empty' && <AddSomeone surname={surname} view={view} onDone={updated} onCancel={() => setSelected(null)} />}
-            {selAdult && <AdultDetails key={selAdult.id} m={selAdult} startEditing={editNow} onDone={updated} onCancel={() => setSelected(null)} />}
+            {selAdult && <AdultDetails key={selAdult.id} m={selAdult} iAmHead={iAmHead} startEditing={editNow} onDone={updated} onCancel={() => setSelected(null)} />}
             {selInvite && (
               <p className="rounded-xl bg-white p-4 text-[15px] text-ink">
                 We&apos;ve emailed <strong>{selInvite.firstName}</strong> to agree to join your household. They appear here once they do.
@@ -288,7 +289,7 @@ function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
 
 // One adult in the household. Adults without their own account can be
 // corrected here; anyone but you can be taken out of the household.
-function AdultDetails({ m, startEditing, onDone, onCancel }: { m: Member; startEditing: boolean; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
+function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Member; iAmHead: boolean; startEditing: boolean; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const canEdit = !m.isYou && !m.hasAccount;
@@ -307,6 +308,15 @@ function AdultDetails({ m, startEditing, onDone, onCancel }: { m: Member; startE
       toast(errText(err, 'Not saved. Please try again.'), 'error');
     } finally {
       setBusy(false);
+    }
+  }
+  async function makeHead() {
+    if (!window.confirm(`Make ${m.firstName} head of household? You will no longer be the head.`)) return;
+    try {
+      const v = await portalFetch<HouseholdView>(`/people/me/household/members/${m.id}/make-head`, { method: 'POST' });
+      onDone(v, `${m.firstName} is now head of household.`);
+    } catch (err) {
+      toast(errText(err, 'Not changed. Please try again.'), 'error');
     }
   }
   async function remove() {
@@ -365,7 +375,12 @@ function AdultDetails({ m, startEditing, onDone, onCancel }: { m: Member; startE
             : `${m.firstName} hasn't set up their account yet, so you can correct their details.`}
       </p>
       {!m.isYou && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {iAmHead && m.role !== 'HEAD' && (
+            <Button size="sm" intent="secondary" onClick={makeHead}>
+              <Crown className="mr-1.5 h-4 w-4" aria-hidden /> Make head of household
+            </Button>
+          )}
           {canEdit && (
             <Button size="sm" intent="secondary" onClick={() => setEdit(true)}>
               <Pencil className="mr-1.5 h-4 w-4" aria-hidden /> Edit

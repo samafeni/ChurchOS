@@ -173,6 +173,26 @@ export class FamilyRegistrationService {
     return { giftCollectedAt: updated.giftCollectedAt, alreadyCollected: false };
   }
 
+  // Make someone else head of household (e.g. the wife registered first and
+  // the husband should be head). The old head takes the new head's place:
+  // a partner swaps with them, an adult family member likewise. The new
+  // head becomes the household's main contact. Recorded in the audit log.
+  async transferHead(familyId: string, newHeadId: string, actorPersonId?: string) {
+    const family = await this.prisma.family.findUniqueOrThrow({ where: { id: familyId }, select: { parishId: true } });
+    const people = await this.prisma.person.findMany({ where: { familyId }, select: { id: true, familyRole: true, firstName: true } });
+    const target = people.find((p) => p.id === newHeadId);
+    if (!target) throw new BadRequestException('That person is not in this household.');
+    if (target.familyRole === FamilyRole.HEAD) return;
+    const oldHeads = people.filter((p) => p.familyRole === FamilyRole.HEAD).map((p) => p.id);
+    const oldHeadBecomes = target.familyRole === FamilyRole.DEPENDENT ? FamilyRole.DEPENDENT : FamilyRole.SPOUSE;
+    await this.prisma.$transaction([
+      this.prisma.person.updateMany({ where: { id: { in: oldHeads } }, data: { familyRole: oldHeadBecomes } }),
+      this.prisma.person.update({ where: { id: newHeadId }, data: { familyRole: FamilyRole.HEAD } }),
+      this.prisma.family.update({ where: { id: familyId }, data: { primaryContactId: newHeadId } }),
+    ]);
+    await this.audit(family.parishId, 'family.head-changed', familyId, { newHead: newHeadId, previousHeads: oldHeads }, actorPersonId);
+  }
+
   private async audit(parishId: string, action: string, familyId: string, after: Prisma.InputJsonValue, actorPersonId?: string) {
     await this.prisma.auditLog.create({
       data: { parishId, action, entityType: 'Family', entityId: familyId, afterJson: after, actorPersonId },
