@@ -247,6 +247,7 @@ model Parish {
   appointments    Appointment[]
   numberSequences NumberSequence[]
   auditLogs       AuditLog[]
+  attendance      AttendanceRecord[]
 }
 
 model ParishSettings {
@@ -1347,4 +1348,30 @@ model WaHandover {
   createdAt      DateTime         @default(now())
 
   @@index([resolvedAt, createdAt])
+}
+
+// Head-count after each meeting (entered by ushers/protocol from the
+// portal). Total = men + women + teens + children; Sunday school, new
+// comers and new converts are counted separately.
+model AttendanceRecord {
+  id           String   @id @default(uuid())
+  parishId     String
+  parish       Parish   @relation(fields: [parishId], references: [id])
+  date         DateTime @db.Date
+  service      String
+  men          Int      @default(0)
+  women        Int      @default(0)
+  teens        Int      @default(0)
+  children     Int      @default(0)
+  total        Int      @default(0)
+  sundaySchool Int?
+  newComers    Int?
+  newConverts  Int?
+  notes        String?
+  enteredById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([parishId, date, service])
+  @@index([parishId, date])
 }

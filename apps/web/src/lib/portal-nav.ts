@@ -31,6 +31,7 @@ export const PORTAL_NAV: NavGroup[] = [
       { href: '/portal/sermons', label: 'Sermons', keywords: 'watch video messages' },
       { href: '/portal/give', label: 'Give', keywords: 'tithe offering donate stewardship bank transfer gift aid' },
       { href: '/portal/gift-check', label: 'Gift check', roles: GIFT_CHECKERS, keywords: 'welcome gift code protocol' },
+      { href: '/portal/attendance', label: 'Attendance', roles: GIFT_CHECKERS, keywords: 'head count service ushers protocol numbers' },
     ],
   },
   {
