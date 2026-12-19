@@ -170,7 +170,8 @@ export class CommunicationsService implements OnApplicationBootstrap {
     if (!broadcast) throw new NotFoundException('Broadcast not found');
 
     const people = await this.people.findLeanForBroadcast({ personIds: broadcast.recipients.map((r) => r.personId) });
-    const peopleById = new Map(people.map((p) => [p.id, p]));
+    // Only what the admin needs to see: never the whole person record.
+    const peopleById = new Map(people.map((p) => [p.id, { id: p.id, firstName: p.firstName, lastName: p.lastName, email: p.email, phone: p.phone }]));
 
     return {
       ...broadcast,

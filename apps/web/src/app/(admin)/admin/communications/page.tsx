@@ -20,6 +20,11 @@ interface BroadcastRow {
   _count: { recipients: number };
 }
 
+interface BroadcastDetail extends BroadcastRow {
+  body: string;
+  recipients: { id: string; status: string; person: { firstName: string; lastName: string; email: string | null; phone: string | null } | null }[];
+}
+
 interface Template {
   key: string;
   channel: string;
@@ -68,6 +73,22 @@ const PASTORAL_SEGMENT_OPTIONS = [
 export default function AdminCommunicationsPage() {
   const toast = useToast();
   const { portalFetch } = usePortalApi();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<BroadcastDetail | null>(null);
+
+  async function toggleBroadcast(id: string) {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    setDetail(null);
+    try {
+      setDetail(await portalFetch<BroadcastDetail>(`/communications/broadcasts/${id}`));
+    } catch {
+      setOpenId(null);
+    }
+  }
   const [broadcasts, setBroadcasts] = useState<BroadcastRow[] | null>(null);
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [teams, setTeams] = useState<Team[] | null>(null);
@@ -254,14 +275,51 @@ export default function AdminCommunicationsPage() {
           ) : (
             <ul className="flex flex-col gap-2">
               {broadcasts.map((broadcast) => (
-                <li key={broadcast.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3 text-sm">
-                  <div>
-                    <p className="font-medium text-ink">{broadcast.subject ?? '(No subject)'}</p>
-                    <p className="text-ink-soft">
-                      {broadcast.scope} · {broadcast.channel} · {broadcast._count.recipients} recipients · {formatDate(broadcast.createdAt)}
-                    </p>
-                  </div>
-                  <Badge tone={broadcast.sentAt ? 'green' : 'gold'}>{broadcast.sentAt ? 'Sent' : 'Queued'}</Badge>
+                <li key={broadcast.id} className="rounded-md border border-ink/10 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => toggleBroadcast(broadcast.id)}
+                    aria-expanded={openId === broadcast.id}
+                    className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-ink/[0.03]"
+                  >
+                    <div>
+                      <p className="font-medium text-ink">{broadcast.subject ?? '(No subject)'}</p>
+                      <p className="text-ink-soft">
+                        {broadcast.scope} · {broadcast.channel} · {broadcast._count.recipients} recipients · {formatDate(broadcast.createdAt)}
+                      </p>
+                    </div>
+                    <span className="flex items-center gap-3">
+                      <Badge tone={broadcast.sentAt ? 'green' : 'gold'}>{broadcast.sentAt ? 'Sent' : 'Queued'}</Badge>
+                      <span className="text-[13px] font-semibold text-navy">{openId === broadcast.id ? 'Hide' : 'Read'}</span>
+                    </span>
+                  </button>
+                  {openId === broadcast.id && (
+                    <div className="border-t border-ink/10 p-4">
+                      {!detail ? (
+                        <Spinner label="Loading message" />
+                      ) : (
+                        <>
+                          <p className="text-[13px] font-semibold uppercase tracking-wider text-ink-soft">Message</p>
+                          <p className="mt-1 whitespace-pre-wrap rounded-md bg-ink/[0.03] p-3 text-[15px] leading-relaxed text-ink">{detail.body}</p>
+                          <p className="mt-4 text-[13px] font-semibold uppercase tracking-wider text-ink-soft">Sent to</p>
+                          <ul className="mt-1 flex flex-col gap-1">
+                            {detail.recipients.map((r) => (
+                              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
+                                <span className="text-ink">
+                                  {r.person ? `${r.person.firstName} ${r.person.lastName}` : 'Removed person'}
+                                  <span className="text-ink-soft">
+                                    {broadcast.channel === 'EMAIL' && r.person?.email ? ` · ${r.person.email}` : ''}
+                                    {broadcast.channel === 'SMS' && r.person?.phone ? ` · ${r.person.phone}` : ''}
+                                  </span>
+                                </span>
+                                <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-soft">{r.status.toLowerCase()}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
