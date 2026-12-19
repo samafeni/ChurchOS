@@ -1,0 +1,101 @@
+-- Attendance after each meeting.
+CREATE TABLE "AttendanceRecord" (
+  "id" TEXT NOT NULL,
+  "parishId" TEXT NOT NULL,
+  "date" DATE NOT NULL,
+  "service" TEXT NOT NULL,
+  "men" INTEGER NOT NULL DEFAULT 0,
+  "women" INTEGER NOT NULL DEFAULT 0,
+  "teens" INTEGER NOT NULL DEFAULT 0,
+  "children" INTEGER NOT NULL DEFAULT 0,
+  "total" INTEGER NOT NULL DEFAULT 0,
+  "sundaySchool" INTEGER,
+  "newComers" INTEGER,
+  "newConverts" INTEGER,
+  "notes" TEXT,
+  "enteredById" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "AttendanceRecord_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "AttendanceRecord_parishId_date_service_key" ON "AttendanceRecord"("parishId", "date", "service");
+CREATE INDEX "AttendanceRecord_parishId_date_idx" ON "AttendanceRecord"("parishId", "date");
+ALTER TABLE "AttendanceRecord" ADD CONSTRAINT "AttendanceRecord_parishId_fkey" FOREIGN KEY ("parishId") REFERENCES "Parish"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- History from RCCG Carlisle Prayer Chapel's paper sheets, loaded only into
+-- Carlisle's own database (charity 1217433), never another church's.
+-- History from the paper sheets (16/11/2025 to 06/12/2026). The column
+-- headed "New converts" was used for teens, and paper totals include them.
+INSERT INTO "AttendanceRecord" ("id", "parishId", "date", "service", "men", "women", "teens", "children", "total", "sundaySchool", "newComers", "notes")
+SELECT gen_random_uuid()::text, s."parishId", v.d::date, v.svc, v.m, v.w, v.t, v.c, v.tot, v.ss, v.nc, v.note
+FROM (SELECT "parishId" FROM "ParishSettings" WHERE "charityNumber" = '1217433' LIMIT 1) s
+CROSS JOIN (VALUES
+  ('2025-11-16', 'Sunday service', 20, 24, 0, 34, 78, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2025-11-23', 'Sunday service', 25, 23, 0, 36, 84, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2025-11-30', 'Sunday service', 20, 26, 0, 44, 90, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2025-12-07', 'Sunday service', 22, 32, 0, 39, 93, 57, NULL, 'From the paper attendance sheets.'),
+  ('2025-12-14', 'Sunday service', 21, 30, 0, 37, 88, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2025-12-21', 'Sunday service', 24, 24, 0, 45, 93, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2025-12-28', 'Sunday service', 24, 30, 0, 35, 89, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-01-04', 'Sunday service', 27, 35, 0, 56, 118, NULL, 1, 'From the paper attendance sheets.'),
+  ('2026-01-11', 'Sunday service', 25, 29, 0, 39, 93, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-01-18', 'Sunday service', 27, 33, 0, 46, 106, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-01-25', 'Sunday service', 19, 40, 0, 25, 84, 57, NULL, 'From the paper attendance sheets.'),
+  ('2026-02-01', 'Sunday service', 25, 35, 0, 44, 104, NULL, 3, 'From the paper attendance sheets.'),
+  ('2026-02-08', 'Sunday service', 19, 26, 0, 37, 82, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-02-15', 'Sunday service', 24, 31, 0, 46, 101, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-02-22', 'Sunday service', 23, 38, 0, 32, 93, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-03-01', 'Sunday service', 30, 34, 0, 44, 108, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-03-08', 'Sunday service', 22, 30, 0, 33, 85, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-03-15', 'Sunday service', 28, 33, 0, 37, 98, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-03-22', 'Sunday service', 19, 20, 11, 42, 92, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-03-29', 'Sunday service', 19, 24, 0, 34, 77, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-04-05', 'Sunday service', 28, 42, 0, 44, 114, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-04-12', 'Sunday service', 18, 26, 0, 26, 70, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-04-19', 'Sunday service', 16, 28, 12, 40, 96, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-04-26', 'Sunday service', 18, 28, 10, 39, 95, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-05-03', 'Sunday service', 20, 36, 12, 39, 107, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-05-10', 'Sunday service', 24, 41, 0, 38, 103, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-05-17', 'Sunday service', 19, 25, 11, 31, 86, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-05-24', 'Sunday service', 14, 22, 8, 38, 82, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-05-31', 'Sunday service', 21, 31, 17, 49, 118, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-06-07', 'Sunday service', 20, 28, 9, 39, 96, NULL, NULL, 'Paper sheet total was 87 (teens not added in).'),
+  ('2026-06-14', 'Sunday service', 22, 27, 13, 41, 103, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-06-21', 'Sunday service', 26, 36, 0, 43, 105, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-06-28', 'Sunday service', 19, 25, 13, 36, 93, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-07-05', 'Sunday service', 22, 37, 0, 41, 100, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-07-12', 'Sunday service', 20, 25, 8, 36, 89, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-07-19', 'Sunday service', 16, 31, 10, 39, 96, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-07-26', 'Sunday service', 15, 33, 11, 46, 105, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-02', 'Sunday service', 20, 32, 0, 43, 95, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-09', 'Sunday service', 16, 25, 17, 35, 93, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-16', 'Sunday service', 18, 30, 12, 49, 109, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-23', 'Sunday service', 24, 36, 13, 46, 119, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-29', 'Revival Tent', 9, 11, 5, 16, 41, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-08-30', 'Sunday service', 20, 30, 10, 34, 94, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-06', '1st service', 4, 7, 0, 12, 23, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-06', '2nd service', 22, 33, 11, 42, 108, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-13', '1st service', 10, 8, 4, 14, 36, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-13', '2nd service', 20, 28, 9, 45, 102, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-20', '1st service', 5, 7, 6, 11, 29, NULL, NULL, 'Paper sheet had no total.'),
+  ('2026-09-20', '2nd service', 20, 30, 8, 45, 103, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-27', '1st service', 3, 5, 4, 9, 21, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-09-27', '2nd service', 19, 34, 13, 47, 113, 45, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-04', '1st service', 5, 5, 4, 11, 25, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-04', '2nd service', 23, 32, 11, 48, 114, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-11', '1st service', 5, 4, 5, 9, 23, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-11', '2nd service', 14, 28, 10, 36, 88, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-18', '1st service', 6, 5, 4, 10, 25, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-18', '2nd service', 18, 27, 11, 44, 100, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-25', '1st service', 6, 6, 4, 11, 27, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-10-25', '2nd service', 15, 23, 5, 32, 75, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-01', '2nd service', 18, 27, 15, 44, 104, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-08', '1st service', 6, 4, 4, 8, 22, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-08', '2nd service', 19, 29, 15, 52, 115, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-15', '2nd service', 15, 23, 17, 40, 95, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-22', '1st service', 4, 4, 3, 7, 18, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-22', '2nd service', 20, 33, 11, 49, 113, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-11-29', '2nd service', 21, 33, 13, 35, 102, NULL, NULL, 'From the paper attendance sheets.'),
+  ('2026-12-06', '2nd service', 17, 38, 9, 51, 115, NULL, NULL, 'From the paper attendance sheets.')
+) AS v(d, svc, m, w, t, c, tot, ss, nc, note)
+ON CONFLICT ("parishId", "date", "service") DO NOTHING;

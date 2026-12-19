@@ -83,8 +83,96 @@ function ActivityReport({ data }: { data: { counts: Record<string, number>; peop
   );
 }
 
+interface AttendanceDay { date: string; total: number; men: number; women: number; teens: number; children: number; services: { service: string; total: number }[] }
+interface AttendanceData {
+  meetings: number;
+  latest: AttendanceDay | null;
+  average4: number;
+  average12: number;
+  highest: { date: string; total: number } | null;
+  makeUp12: { men: number; women: number; teens: number; children: number };
+  newComers12: number;
+  newConverts12: number;
+  weeks: AttendanceDay[];
+  monthly: { month: string; meetings: number; average: number; highest: number }[];
+}
+
+const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+// Weekly head-count: all services on a day added together.
+function AttendanceReport({ data }: { data: AttendanceData }) {
+  if (!data.meetings) {
+    return (
+      <p className="text-sm text-ink-soft">
+        No attendance yet. Ushers and protocol enter it from <Link href="/portal/attendance" className="font-semibold text-navy underline">Church life › Attendance</Link>.
+      </p>
+    );
+  }
+  const max = Math.max(...data.weeks.map((w) => w.total), 1);
+  const mk = data.makeUp12;
+  const mkTotal = mk.men + mk.women + mk.teens + mk.children || 1;
+  const stat = (label: string, value: string, sub?: string) => (
+    <div className="rounded-lg border border-ink/10 p-4">
+      <p className="text-[13px] font-medium text-ink-soft">{label}</p>
+      <p className="font-display text-[28px] font-semibold text-midnight">{value}</p>
+      {sub && <p className="text-[13px] text-ink-soft">{sub}</p>}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stat('Last meeting day', String(data.latest?.total ?? 0), data.latest ? `${uk(data.latest.date)} · ${data.latest.services.map((s) => `${s.service} ${s.total}`).join(', ')}` : undefined)}
+        {stat('Average, last 4 weeks', String(data.average4))}
+        {stat('Average, last 12 weeks', String(data.average12))}
+        {stat('Highest', String(data.highest?.total ?? 0), data.highest ? uk(data.highest.date) : undefined)}
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-medium text-ink-soft">Each week (last {data.weeks.length} meeting days)</p>
+        <div className="flex h-48 items-end gap-1 overflow-x-auto rounded-lg border border-ink/10 p-3" role="img" aria-label="Weekly attendance">
+          {data.weeks.map((w) => (
+            <div key={w.date} className="flex min-w-[18px] flex-1 flex-col items-center justify-end gap-1" title={`${uk(w.date)}: ${w.total}`}>
+              <span className="text-[10px] text-ink-soft">{w.total}</span>
+              <div className="w-full rounded-t bg-navy" style={{ height: `${Math.max(4, (w.total / max) * 130)}px` }} />
+              <span className="text-[9px] text-ink-soft">{w.date.slice(8, 10)}/{w.date.slice(5, 7)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink-soft">Who comes (average, last 12 weeks)</p>
+          <ul className="flex flex-col gap-2 text-sm text-ink">
+            {(['men', 'women', 'teens', 'children'] as const).map((k) => (
+              <li key={k}>
+                <div className="flex justify-between"><span className="capitalize">{k}</span><span>{mk[k]} ({Math.round((mk[k] / mkTotal) * 100)}%)</span></div>
+                <div className="mt-1 h-2 rounded bg-ink/10"><div className="h-2 rounded bg-brass" style={{ width: `${(mk[k] / mkTotal) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-ink-soft">Last 12 weeks: {data.newComers12} new comers · {data.newConverts12} new converts recorded</p>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink-soft">By month (average per meeting day)</p>
+          <table className="w-full text-sm text-ink">
+            <thead className="text-left text-[12px] uppercase tracking-wider text-ink-soft"><tr><th className="py-1">Month</th><th className="text-right">Days</th><th className="text-right">Average</th><th className="text-right">Highest</th></tr></thead>
+            <tbody>
+              {data.monthly.map((m) => (
+                <tr key={m.month} className="border-t border-ink/10"><td className="py-1">{monthName(m.month)}</td><td className="text-right">{m.meetings}</td><td className="text-right font-semibold">{m.average}</td><td className="text-right">{m.highest}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p className="text-[13px] text-ink-soft">{data.meetings} meetings recorded. Enter new counts from <Link href="/portal/attendance" className="font-semibold text-navy underline">Church life › Attendance</Link>.</p>
+    </div>
+  );
+}
+
 const TABS = [
   { key: 'activity', label: "Who's gone quiet" },
+  { key: 'attendance', label: 'Attendance' },
   { key: 'people-growth', label: 'People Growth' },
   { key: 'training', label: 'Training' },
   { key: 'giving', label: 'Giving' },
@@ -171,6 +259,7 @@ export default function AdminReportsPage() {
         <Card>
           <CardBody className="flex flex-col gap-6">
             {activeTab === 'activity' && <ActivityReport data={data as never} />}
+            {activeTab === 'attendance' && <AttendanceReport data={data as never} />}
 
             {activeTab === 'people-growth' && (
               <>

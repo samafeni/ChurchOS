@@ -19,6 +19,50 @@ function daysAgo(days: number): Date {
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Attendance: weekly totals (all services on a day added together),
+  // recent averages, monthly averages and the make-up of the congregation.
+  async attendance() {
+    const records = await this.prisma.attendanceRecord.findMany({ orderBy: [{ date: 'asc' }, { service: 'asc' }] });
+    const byDay = new Map<string, { date: string; total: number; men: number; women: number; teens: number; children: number; newComers: number; newConverts: number; services: { service: string; total: number }[] }>();
+    for (const r of records) {
+      const key = r.date.toISOString().slice(0, 10);
+      const d = byDay.get(key) ?? { date: key, total: 0, men: 0, women: 0, teens: 0, children: 0, newComers: 0, newConverts: 0, services: [] };
+      d.total += r.total;
+      d.men += r.men;
+      d.women += r.women;
+      d.teens += r.teens;
+      d.children += r.children;
+      d.newComers += r.newComers ?? 0;
+      d.newConverts += r.newConverts ?? 0;
+      d.services.push({ service: r.service, total: r.total });
+      byDay.set(key, d);
+    }
+    const days = [...byDay.values()];
+    const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+    const last = (n: number) => days.slice(-n);
+    const recent = last(12);
+    const months = new Map<string, number[]>();
+    for (const d of days) months.set(d.date.slice(0, 7), [...(months.get(d.date.slice(0, 7)) ?? []), d.total]);
+    const highest = days.reduce<(typeof days)[number] | null>((best, d) => (!best || d.total > best.total ? d : best), null);
+    return {
+      meetings: records.length,
+      latest: days.at(-1) ?? null,
+      average4: avg(last(4).map((d) => d.total)),
+      average12: avg(recent.map((d) => d.total)),
+      highest: highest ? { date: highest.date, total: highest.total } : null,
+      makeUp12: {
+        men: avg(recent.map((d) => d.men)),
+        women: avg(recent.map((d) => d.women)),
+        teens: avg(recent.map((d) => d.teens)),
+        children: avg(recent.map((d) => d.children)),
+      },
+      newComers12: recent.reduce((a, d) => a + d.newComers, 0),
+      newConverts12: recent.reduce((a, d) => a + d.newConverts, 0),
+      weeks: last(26),
+      monthly: [...months.entries()].map(([month, totals]) => ({ month, meetings: totals.length, average: avg(totals), highest: Math.max(...totals) })).reverse(),
+    };
+  }
+
   async peopleGrowth() {
     const [total, byStatus, byLifecycleStage, byPastoralStatus, newLast30Days] = await Promise.all([
       this.prisma.person.count({ where: LIVE }),

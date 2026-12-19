@@ -14,6 +14,11 @@ export class ReportsController {
     return this.reportsService.peopleGrowth();
   }
 
+  @Get('attendance')
+  async attendance() {
+    return this.reportsService.attendance();
+  }
+
   @Get('training')
   async training() {
     return this.reportsService.training();
