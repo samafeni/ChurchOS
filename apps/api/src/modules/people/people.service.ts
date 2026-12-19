@@ -371,8 +371,10 @@ export class PeopleService {
       household: family
         ? {
             householdName: family.householdName,
-            giftCode: family.giftCode,
+            // Hidden until the household is complete (or already redeemed).
+            giftCode: family.giftCode && (progress!.complete || family.giftCollectedAt) ? family.giftCode : null,
             giftCollected: !!family.giftCollectedAt,
+            gaps: progress!.gaps,
             giftCollectedAt: family.giftCollectedAt,
             expectedSize: progress!.expected,
             addedCount: progress!.added,
@@ -387,6 +389,7 @@ export class PeopleService {
               email: m.email,
               phone: m.phone,
               dateOfBirth: m.id === person.id ? m.dateOfBirth : null,
+              hasDateOfBirth: !!m.dateOfBirth,
               photoUrl: m.photoUrl,
               hasAccount: !!m.passwordHash,
             })),
@@ -430,9 +433,11 @@ export class PeopleService {
 
   // Fix an adult added by mistake or with a typo. Only for adults who have
   // not set up their own account: once they have, they keep their own details.
-  async updateHouseholdMember(personId: string, memberId: string, dto: { firstName?: string; lastName?: string; email?: string; phone?: string }) {
+  async updateHouseholdMember(personId: string, memberId: string, dto: { firstName?: string; lastName?: string; email?: string; phone?: string; dateOfBirth?: string }) {
     const m = await this.ownMember(personId, memberId);
     if (m.passwordHash) throw new BadRequestException(`${m.firstName} has their own account, so only they can change their details.`);
+    const dob = dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined;
+    if (dob && (Number.isNaN(dob.getTime()) || dob > new Date())) throw new BadRequestException('Please check their date of birth.');
     try {
       await this.prisma.person.update({
         where: { id: memberId },
@@ -441,12 +446,15 @@ export class PeopleService {
           lastName: dto.lastName?.trim() || undefined,
           email: dto.email?.trim() ? dto.email.trim().toLowerCase() : undefined,
           phone: dto.phone?.trim() || undefined,
+          dateOfBirth: dob,
         },
       });
     } catch (err) {
       if ((err as { code?: string }).code === 'P2002') throw new BadRequestException('Someone else already uses that email.');
       throw err;
     }
+    const meFam = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { familyId: true } });
+    if (meFam.familyId) await this.afterHouseholdChange(personId, meFam.familyId);
     return this.getMyHousehold(personId);
   }
 
@@ -685,6 +693,9 @@ export class PeopleService {
     const before = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
     const dob = dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined;
     if (dob && (Number.isNaN(dob.getTime()) || dob > new Date())) throw new BadRequestException('Please check your date of birth.');
+    // Name, date of birth and phone are required for every adult.
+    if (!dob && !before.dateOfBirth) throw new BadRequestException('Please add your date of birth.');
+    if (!(dto.phone ?? before.phone)?.trim()) throw new BadRequestException('Please add your phone number.');
     const joined = dto.joinedChurchOn ? parseJoinedMonth(dto.joinedChurchOn) : null;
     if (dto.joinedChurchOn && !joined) throw new BadRequestException('Please check the month you joined.');
     const person = await this.prisma.person.update({
@@ -722,6 +733,7 @@ export class PeopleService {
         },
       });
     }
+    if (person.familyId) await this.afterHouseholdChange(personId, person.familyId);
     return this.omitSensitive(person);
   }
 

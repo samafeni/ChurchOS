@@ -46,7 +46,8 @@ export class FamiliesService {
   }
 
   async findById(id: string) {
-    return this.getOrThrow(id);
+    const family = await this.getOrThrow(id);
+    return { ...family, gaps: await this.registration.householdGaps(id) };
   }
 
   async create(dto: CreateFamilyDto) {

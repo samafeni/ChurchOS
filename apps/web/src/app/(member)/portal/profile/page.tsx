@@ -90,6 +90,14 @@ export default function ProfilePage() {
     setError(null);
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    if (!formData.get('dateOfBirth')) {
+      setIsSubmitting(false);
+      return setError('Please add your date of birth.');
+    }
+    if (!((formData.get('addressLine1') as string) || '').trim()) {
+      setIsSubmitting(false);
+      return setError('Please add your home address (search by postcode, or type the first line).');
+    }
     if (!isValidPhone(formData.get('phone'))) {
       setIsSubmitting(false);
       return setError(PHONE_ERROR);
@@ -160,7 +168,7 @@ export default function ProfilePage() {
                 <Input name="lastName" label="Last name" defaultValue={profile.lastName} required maxLength={60} />
               </div>
               <div className="sm:max-w-[240px]">
-                <Input name="dateOfBirth" label="Date of birth" type="date" max={new Date().toISOString().slice(0, 10)} defaultValue={profile.dateOfBirth?.slice(0, 10) ?? ''} />
+                <Input name="dateOfBirth" label="Date of birth" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={profile.dateOfBirth?.slice(0, 10) ?? ''} />
               </div>
               <div>
                 <Input label="Email (you sign in with this)" defaultValue={profile.email} disabled />

@@ -4,7 +4,7 @@ import { PeopleService } from '../src/modules/people/people.service';
 jest.mock('../src/common/member-number', () => ({ assignMemberNumber: jest.fn(async () => 'RCCG-CPC-0020'), backfillMemberNumbers: jest.fn(async () => 0) }));
 
 const me = { id: 'me', parishId: 'p', firstName: 'Ada', lastName: 'Okafor', email: 'ada@example.com', familyId: 'f1', familyRole: 'HEAD', addressLine1: '1 Road', postcode: 'CA1 1AA', address: '1 Road, CA1 1AA' };
-const dto = { firstName: 'Ben', lastName: 'Okafor', email: 'Ben@Example.com', phone: '+447700900123' };
+const dto = { firstName: 'Ben', lastName: 'Okafor', email: 'Ben@Example.com', phone: '+447700900123', dateOfBirth: '1990-01-01' };
 
 function setup(existing: any) {
   const prisma: any = {
@@ -51,8 +51,11 @@ describe('add your partner', () => {
 describe('household size and the welcome gift', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { FamilyRegistrationService } = require('../src/modules/families/family-registration.service');
-  const make = (expectedSize: number | null, members: number, children: number, invited: number, giftCode: string | null = null) => {
+  const make = (expectedSize: number | null, members: number, children: number, invited: number, giftCode: string | null = null, adultRecords?: any[]) => {
+    const adults = adultRecords ?? Array.from({ length: members }, (_, i) => ({ firstName: `A${i}`, lastName: 'X', dateOfBirth: new Date('1990-01-01'), phone: '07700900000', email: `a${i}@x.com`, addressLine1: '1 Road' }));
     const prisma: any = {
+      person: { findMany: jest.fn(async () => adults) },
+      familyChild: { findMany: jest.fn(async () => Array.from({ length: children }, (_, i) => ({ firstName: `C${i}`, lastName: 'X', dateOfBirth: new Date('2015-01-01') }))) },
       family: {
         findUniqueOrThrow: jest.fn(async ({ select }: any) =>
           select?._count ? { expectedSize, _count: { members, children } } : { giftCode, giftCollectedAt: null },
@@ -85,14 +88,38 @@ describe('household size and the welcome gift', () => {
     expect(r).toMatchObject({ giftCode: null, newlyIssued: false });
   });
 
+  it('holds the gift while an adult has no date of birth', async () => {
+    const adults = [
+      { firstName: 'Ada', lastName: 'Okafor', dateOfBirth: new Date('1990-01-01'), phone: '07700900000', email: 'ada@x.com', addressLine1: '1 Road' },
+      { firstName: 'Ben', lastName: 'Okafor', dateOfBirth: null, phone: '07700900001', email: 'ben@x.com', addressLine1: null },
+    ];
+    const svc = make(2, 2, 0, 0, null, adults);
+    const r = await svc.issueGiftIfComplete('f');
+    expect(r).toMatchObject({ giftCode: null, newlyIssued: false });
+    expect(await svc.householdGaps('f')).toEqual(['Ben Okafor: date of birth']);
+  });
+
+  it('hides a code issued earlier while details are missing', async () => {
+    const adults = [{ firstName: 'Ada', lastName: 'Okafor', dateOfBirth: null, phone: '07700900000', email: 'ada@x.com', addressLine1: '1 Road' }];
+    const r = await make(1, 1, 0, 0, 'CPC-AAA-111', adults).issueGiftIfComplete('f');
+    expect(r.giftCode).toBeNull();
+  });
+
+  it('needs a home address', async () => {
+    const adults = [{ firstName: 'Ada', lastName: 'Okafor', dateOfBirth: new Date('1990-01-01'), phone: '07700900000', email: 'ada@x.com', addressLine1: null }];
+    expect(await make(1, 1, 0, 0, null, adults).householdGaps('f')).toEqual(['Home address']);
+  });
+
   it('issues it straight away for a household of one', async () => {
     const r = await make(1, 1, 0, 0).issueGiftIfComplete('f');
     expect(r.newlyIssued).toBe(true);
   });
 
-  it('never takes back a code already issued', async () => {
-    const r = await make(5, 1, 0, 0, 'CPC-AAA-BBB').issueGiftIfComplete('f');
-    expect(r).toMatchObject({ giftCode: 'CPC-AAA-BBB', remaining: 4 });
+  it('keeps an earlier code on record but hides it until the household is complete again', async () => {
+    const hidden = await make(5, 1, 0, 0, 'CPC-AAA-BBB').issueGiftIfComplete('f');
+    expect(hidden).toMatchObject({ giftCode: null, remaining: 4, newlyIssued: false });
+    const shown = await make(1, 1, 0, 0, 'CPC-AAA-BBB').issueGiftIfComplete('f');
+    expect(shown).toMatchObject({ giftCode: 'CPC-AAA-BBB', newlyIssued: false });
   });
 });
 

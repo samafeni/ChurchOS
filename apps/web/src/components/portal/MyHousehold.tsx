@@ -3,7 +3,7 @@
 import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
 import { formatDmy } from '@/lib/format';
-import { CheckCircle2, Crown, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crown, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
 import { Button, Card, CardBody, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
@@ -23,6 +23,7 @@ interface Member {
   dateOfBirth: string | null;
   photoUrl: string | null;
   hasAccount: boolean;
+  hasDateOfBirth?: boolean;
 }
 interface Child {
   id: string;
@@ -39,6 +40,7 @@ interface Household {
   expectedSize: number | null;
   addedCount: number;
   complete: boolean;
+  gaps?: string[];
   members: Member[];
   invited: { firstName: string; lastName: string }[];
   children: Child[];
@@ -196,6 +198,7 @@ export function MyHousehold({ surname, onSaved }: { surname: string; onSaved?: (
               }}
             />
 
+            {!!h.gaps?.length && !h.giftCollected && <RecordIncomplete gaps={h.gaps} members={h.members} />}
             {expected !== null && <GiftStatus h={h} remaining={remaining} />}
           </div>
         )}
@@ -242,6 +245,29 @@ function Progress({ added, expected }: { added: number; expected: number }) {
   );
 }
 
+// Shown while anything required is missing from the household's record.
+function RecordIncomplete({ gaps, members }: { gaps: string[]; members: Member[] }) {
+  const ownAccount = members.filter((m) => !m.isYou && m.hasAccount && m.hasDateOfBirth === false).map((m) => m.firstName);
+  return (
+    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[15px] text-amber-900">
+      <p className="flex items-center gap-2 font-semibold">
+        <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden /> Your household record is not complete yet
+      </p>
+      <p className="mt-1">
+        The church keeps a complete, accurate record for every household, as data protection law (UK GDPR) expects.
+        Please add the details below. Your family welcome gift code will appear here once everything is complete.
+      </p>
+      <ul className="mt-2 list-disc pl-5 font-medium">
+        {gaps.map((g) => <li key={g}>{g}</li>)}
+      </ul>
+      <p className="mt-2 text-[14px]">
+        Your own details are in the form above. Tap <strong>Edit</strong> next to anyone else in the list below to add theirs.
+        {ownAccount.length > 0 && <> {ownAccount.join(' and ')} {ownAccount.length === 1 ? 'has' : 'have'} their own account, so they need to add their date of birth in their own profile.</>}
+      </p>
+    </div>
+  );
+}
+
 function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
   if (h.giftCode && h.giftCollected) {
     return (
@@ -268,6 +294,7 @@ function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
       </p>
     );
   }
+  if (remaining <= 0 && h.gaps?.length) return null;
   // Invited adults only count once they have accepted.
   const waiting = h.invited.map((p) => p.firstName);
   const toAdd = Math.max(0, remaining - waiting.length);
@@ -294,7 +321,7 @@ function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Membe
   const toast = useToast();
   const canEdit = !m.isYou && !m.hasAccount;
   const [edit, setEdit] = useState(startEditing && canEdit);
-  const [f, setF] = useState({ firstName: m.firstName, lastName: m.lastName, email: m.email ?? '', phone: m.phone ?? '' });
+  const [f, setF] = useState({ firstName: m.firstName, lastName: m.lastName, email: m.email ?? '', phone: m.phone ?? '', dateOfBirth: '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((c) => ({ ...c, [k]: e.target.value }));
 
@@ -302,7 +329,8 @@ function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Membe
     if (f.phone && !isValidPhone(f.phone)) return toast(PHONE_ERROR, 'error');
     setBusy(true);
     try {
-      const v = await portalFetch<HouseholdView>(`/people/me/household/members/${m.id}`, { method: 'PATCH', body: JSON.stringify(f) });
+      if (!m.hasDateOfBirth && !f.dateOfBirth) return toast(`Please add ${f.firstName}'s date of birth.`, 'error');
+      const v = await portalFetch<HouseholdView>(`/people/me/household/members/${m.id}`, { method: 'PATCH', body: JSON.stringify({ ...f, dateOfBirth: f.dateOfBirth || undefined }) });
       onDone(v, `${f.firstName}'s details have been saved.`);
     } catch (err) {
       toast(errText(err, 'Not saved. Please try again.'), 'error');
@@ -338,6 +366,7 @@ function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Membe
           <Input label="Surname" value={f.lastName} onChange={set('lastName')} />
           <Input label="Email" type="email" value={f.email} onChange={set('email')} />
           <Input label="Phone" type="tel" value={f.phone} onChange={set('phone')} />
+          <Input label={m.hasDateOfBirth ? 'Date of birth (already added; fill in only to change it)' : 'Date of birth'} type="date" max={today()} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
         </div>
         <div className="flex gap-2">
           <Button size="sm" intent="primary" onClick={save} disabled={busy}>
@@ -367,6 +396,7 @@ function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Membe
         </p>
       )}
       {m.isYou && m.dateOfBirth && <p>Born {ukDate(m.dateOfBirth)}</p>}
+      {m.hasDateOfBirth === false && <p className="font-semibold text-amber-800">Date of birth still needed</p>}
       <p className="text-[14px] text-ink-soft">
         {m.isYou
           ? 'Change your own details in the form above.'
@@ -561,6 +591,7 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
         onDone(v, `${f.firstName} has been added.`);
       } else {
         if (!f.email.trim()) throw new Error('Please add their email.');
+        if (!f.dateOfBirth) throw new Error('Please add their date of birth.');
         if (!isValidPhone(f.phone)) throw new Error(PHONE_ERROR);
         const v = await portalFetch<HouseholdView>('/people/me/household/partner', {
           method: 'POST',
@@ -610,7 +641,7 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
         <Input label="Surname" value={f.lastName} onChange={set('lastName')} />
         {kind !== 'CHILD' && <Input label="Email" type="email" value={f.email} onChange={set('email')} />}
         {kind !== 'CHILD' && <Input label="Phone" type="tel" value={f.phone} onChange={set('phone')} />}
-        <Input label={kind === 'CHILD' ? 'Date of birth' : 'Date of birth (optional)'} type="date" max={today()} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
+        <Input label="Date of birth" type="date" max={today()} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
       </div>
       {kind === 'CHILD' ? (
         <label className="flex items-start gap-2 text-[15px] text-ink">

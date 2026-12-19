@@ -98,18 +98,46 @@ export class FamilyRegistrationService {
     return { added, existing };
   }
 
+  // What is still missing from a household's record. Every adult needs a
+  // name, date of birth, phone and email; every child a name and date of
+  // birth; and the household a home address. Until nothing is missing the
+  // household is not complete and its gift code stays hidden.
+  async householdGaps(familyId: string): Promise<string[]> {
+    const [adults, children] = await Promise.all([
+      this.prisma.person.findMany({
+        where: { familyId, NOT: { email: { endsWith: '@deleted.invalid' } } },
+        select: { firstName: true, lastName: true, dateOfBirth: true, phone: true, email: true, addressLine1: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.familyChild.findMany({ where: { familyId }, select: { firstName: true, lastName: true, dateOfBirth: true } }),
+    ]);
+    const gaps: string[] = [];
+    for (const a of adults) {
+      const missing = [
+        !a.dateOfBirth && 'date of birth',
+        !a.phone?.trim() && 'phone number',
+        !a.email?.trim() && 'email',
+      ].filter(Boolean);
+      if (missing.length) gaps.push(`${a.firstName} ${a.lastName}: ${missing.join(', ')}`);
+    }
+    for (const c of children) if (!c.dateOfBirth) gaps.push(`${c.firstName} ${c.lastName}: date of birth`);
+    if (adults.length && !adults.some((a) => a.addressLine1?.trim())) gaps.push('Home address');
+    return gaps;
+  }
+
   // How full the household is: the size they told us against the people
   // actually in it (adults and children). Adults invited but not yet joined
-  // do not count, and a household that has not told us its size is never
-  // complete, so the gift code waits until everyone is really there.
-  async progress(familyId: string): Promise<{ expected: number | null; added: number; invited: number; complete: boolean }> {
+  // do not count, a household that has not told us its size is never
+  // complete, and neither is one with details still missing (gaps).
+  async progress(familyId: string): Promise<{ expected: number | null; added: number; invited: number; gaps: string[]; complete: boolean }> {
     const family = await this.prisma.family.findUniqueOrThrow({
       where: { id: familyId },
       select: { expectedSize: true, _count: { select: { members: true, children: true } } },
     });
     const invited = await this.prisma.householdInvite.count({ where: { familyId, acceptedAt: null, expiresAt: { gt: new Date() } } });
+    const gaps = await this.householdGaps(familyId);
     const added = family._count.members + family._count.children;
-    return { expected: family.expectedSize, added, invited, complete: family.expectedSize !== null && added >= family.expectedSize };
+    return { expected: family.expectedSize, added, invited, gaps, complete: family.expectedSize !== null && added >= family.expectedSize && gaps.length === 0 };
   }
 
   // The welcome gift code is issued once everyone in the household has been
@@ -118,7 +146,10 @@ export class FamilyRegistrationService {
     const family = await this.prisma.family.findUniqueOrThrow({ where: { id: familyId }, select: { giftCode: true, giftCollectedAt: true } });
     const p = await this.progress(familyId);
     const remaining = p.expected === null ? 0 : Math.max(0, p.expected - p.added);
-    if (family.giftCode) return { giftCode: family.giftCode, collected: !!family.giftCollectedAt, remaining, newlyIssued: false };
+    // A code issued earlier stays on record, but is only shown and usable
+    // while the household's details are complete (or once it is redeemed).
+    if (family.giftCode && (p.complete || family.giftCollectedAt)) return { giftCode: family.giftCode, collected: !!family.giftCollectedAt, remaining, newlyIssued: false };
+    if (family.giftCode) return { giftCode: null, collected: false, remaining, newlyIssued: false };
     if (!p.complete) return { giftCode: null, collected: false, remaining, newlyIssued: false };
     return { ...(await this.ensureGiftCode(familyId)), remaining: 0, newlyIssued: true };
   }
@@ -151,8 +182,10 @@ export class FamilyRegistrationService {
       },
     });
     if (!family) throw new NotFoundException('No family found with that gift code');
+    const gaps = family.giftCollectedAt ? [] : await this.householdGaps(family.id);
     return {
       id: family.id,
+      gaps,
       householdName: family.householdName,
       giftCode: family.giftCode,
       giftCollectedAt: family.giftCollectedAt,
@@ -165,6 +198,8 @@ export class FamilyRegistrationService {
     const family = await this.prisma.family.findUnique({ where: { id: familyId } });
     if (!family?.giftCode) throw new NotFoundException('Family not found');
     if (family.giftCollectedAt) return { giftCollectedAt: family.giftCollectedAt, alreadyCollected: true };
+    const gaps = await this.householdGaps(familyId);
+    if (gaps.length) throw new BadRequestException(`This household's details are not complete yet, so the gift cannot be given. Missing: ${gaps.join('; ')}.`);
     const updated = await this.prisma.family.update({
       where: { id: familyId },
       data: { giftCollectedAt: new Date(), giftCollectedById: actorPersonId },
