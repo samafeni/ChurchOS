@@ -12,6 +12,7 @@ interface GiftLookup {
   householdName: string;
   giftCode: string;
   giftCollectedAt: string | null;
+  gaps: string[];
   adults: string[];
   children: string[];
 }
@@ -117,6 +118,17 @@ export function GiftCheck() {
                   <span className="block font-normal">Do not issue another gift.</span>
                 </span>
               </p>
+            ) : family.gaps?.length ? (
+              <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[17px] text-amber-900">
+                <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" aria-hidden />
+                <div>
+                  <p className="font-semibold">Not ready yet: this household&apos;s details are incomplete.</p>
+                  <p className="mt-1">Please do not issue the gift. Ask them to add these on the website first:</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {family.gaps.map((g) => <li key={g}>{g}</li>)}
+                  </ul>
+                </div>
+              </div>
             ) : (
               <>
                 <p className="flex gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-[18px] font-semibold text-green-900">

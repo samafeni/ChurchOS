@@ -172,6 +172,20 @@ export default function AdminFamilyDetailPage() {
         </CardBody>
       </Card>
 
+      {!!family.gaps?.length && !family.giftCollectedAt && (
+        <Card>
+          <CardBody>
+            <p className="text-[14px] font-semibold tracking-[0.2em] text-amber-700">RECORD INCOMPLETE</p>
+            <p className="mt-1 text-[15px] text-ink">
+              {family.giftCode ? 'The gift code is hidden from the family and cannot be redeemed' : 'No gift code will be issued'} until these are added:
+            </p>
+            <ul className="mt-2 list-disc pl-5 text-[15px] text-ink">
+              {family.gaps.map((g) => <li key={g}>{g}</li>)}
+            </ul>
+          </CardBody>
+        </Card>
+      )}
+
       {family.giftCode && (
         <Card>
           <CardBody className="flex flex-wrap items-center justify-between gap-3">
@@ -183,7 +197,7 @@ export default function AdminFamilyDetailPage() {
               </p>
             </div>
             <p className={`text-[16px] ${family.giftCollectedAt ? 'font-semibold text-green-700' : 'text-ink-soft'}`}>
-              {family.giftCollectedAt ? `Redeemed on ${formatDmy(family.giftCollectedAt)}` : 'Not redeemed yet'}
+              {family.giftCollectedAt ? `Redeemed on ${formatDmy(family.giftCollectedAt)}` : family.gaps?.length ? 'On hold: record incomplete' : 'Not redeemed yet'}
             </p>
           </CardBody>
         </Card>

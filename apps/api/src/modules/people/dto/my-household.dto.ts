@@ -75,9 +75,8 @@ export class AddPartnerDto {
   @IsPhone()
   phone!: string;
 
-  @IsOptional()
-  @IsDateString()
-  dateOfBirth?: string;
+  @IsDateString({}, { message: 'Please add their date of birth.' })
+  dateOfBirth!: string;
 
   // PARTNER (husband, wife, partner) or OTHER (another adult who lives
   // there, e.g. a grown-up son or a parent).
@@ -135,6 +134,10 @@ export class UpdateMemberDto {
   @IsString()
   @MaxLength(30)
   phone?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
 }
 
 export class JoinHouseholdDto {
