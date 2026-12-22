@@ -1,0 +1,146 @@
+import 'reflect-metadata';
+import { TestimoniesService, upcomingSundays } from '../src/modules/testimonies/testimonies.service';
+import { FeedbackService } from '../src/modules/feedback/feedback.service';
+import { PrayerService } from '../src/modules/prayer/prayer.service';
+import { splitAgeGroups } from '../src/modules/reports/reports.service';
+
+const config: any = { get: () => 'https://rccgcarlisle.org' };
+
+describe('testimonies', () => {
+  const make = (booked: { liveSunday: Date; _count: { _all: number } }[] = []) => {
+    const prisma: any = {
+      testimony: {
+        groupBy: jest.fn(async () => booked),
+        create: jest.fn(async ({ data }: any) => ({ id: 't1', status: 'PENDING', ...data })),
+        findMany: jest.fn(async () => []),
+      },
+      prayerRequest: { findFirst: jest.fn(), findUnique: jest.fn() },
+      person: { findUnique: jest.fn(async () => ({ firstName: 'Ada', lastName: 'Obi' })) },
+    };
+    const videos: any = { enabled: false, verify: jest.fn(async () => 'video/mp4') };
+    const notifications: any = { alertPastors: jest.fn(async () => undefined) };
+    return { svc: new TestimoniesService(prisma, videos, notifications, config), prisma, notifications };
+  };
+
+  it('offers the next six Sundays (UK date), never today', () => {
+    // Sunday 27/12/2026 at 10am: the first slot is the following Sunday.
+    const s = upcomingSundays(6, new Date('2026-12-27T10:00:00Z'));
+    expect(s[0]).toBe('2027-01-03');
+    expect(s).toHaveLength(6);
+    // Tuesday 22/12/2026: this coming Sunday is the first.
+    expect(upcomingSundays(1, new Date('2026-12-22T12:00:00Z'))).toEqual(['2026-12-27']);
+  });
+
+  it('refuses a Sunday that already has three people', async () => {
+    const first = upcomingSundays(1)[0];
+    const { svc } = make([{ liveSunday: new Date(`${first}T00:00:00Z`), _count: { _all: 3 } }]);
+    await expect(svc.create({ type: 'LIVE', liveSunday: first, name: 'Ada', phone: '07700900000' } as any)).rejects.toThrow('full');
+  });
+
+  it('books a live slot, never anonymous, and alerts the pastors', async () => {
+    const first = upcomingSundays(1)[0];
+    const { svc, prisma, notifications } = make();
+    const r = await svc.create({ type: 'LIVE', liveSunday: first, name: 'Ada', phone: '07700900000', isAnonymous: true } as any);
+    expect(r.liveSunday?.toISOString().slice(0, 10)).toBe(first);
+    expect(prisma.testimony.create.mock.calls[0][0].data.isAnonymous).toBe(false);
+    expect(notifications.alertPastors).toHaveBeenCalled();
+  });
+
+  it('asks a visitor for a name and a phone or email', async () => {
+    const { svc } = make();
+    await expect(svc.create({ type: 'WRITTEN', content: 'God healed my mother last month, praise Him.' } as any)).rejects.toThrow('name');
+    await expect(svc.create({ type: 'WRITTEN', name: 'Ada', content: 'God healed my mother last month, praise Him.' } as any)).rejects.toThrow('phone');
+    await expect(svc.create({ type: 'WRITTEN', isAnonymous: true, content: 'God healed my mother last month, praise Him.' } as any)).resolves.toMatchObject({ id: 't1' });
+  });
+
+  it('needs guardian consent for an under-18 video', async () => {
+    const { svc } = make();
+    await expect(svc.create({ type: 'VIDEO', isAnonymous: true, isUnder18: true, videoBlobName: '2026-12/x.mp4' } as any)).rejects.toThrow('guardian');
+  });
+
+  it('the public list never includes contact details', async () => {
+    const { svc, prisma } = make();
+    await svc.findFeaturedPublic();
+    const select = prisma.testimony.findMany.mock.calls[0][0].select;
+    expect(select.submitterEmail).toBeUndefined();
+    expect(select.submitterPhone).toBeUndefined();
+    expect(select.person?.select?.email).toBeUndefined();
+  });
+});
+
+describe('feedback', () => {
+  it('alerts the pastors without the sender name when anonymous', async () => {
+    const prisma: any = { feedback: { create: jest.fn(async ({ data }: any) => ({ id: 'f1', status: 'NEW', ...data })) } };
+    const notifications: any = { alertPastors: jest.fn(async () => undefined) };
+    const svc = new FeedbackService(prisma, notifications, config);
+    const r = await svc.create({ type: 'SERMON', content: 'The sermon was a blessing', isAnonymous: true, guestName: 'Ada' } as any);
+    expect(r).toEqual({ id: 'f1', status: 'NEW' });
+    const [subject, body] = notifications.alertPastors.mock.calls[0];
+    expect(subject).toContain('Sunday service');
+    expect(body).not.toContain('Ada');
+  });
+});
+
+describe('prayer', () => {
+  const make = (status = 'RECEIVED') => {
+    const prisma: any = {
+      prayerRequest: {
+        create: jest.fn(async ({ data }: any) => ({ id: 'p1', ...data })),
+        findUnique: jest.fn(async () => ({ id: 'p1', status, personId: 'm1', guestEmail: null, guestName: null, answeredAt: null, closedAt: null, testimonyPromptCount: 0 })),
+        update: jest.fn(async ({ data }: any) => ({ id: 'p1', ...data })),
+      },
+      person: { findUnique: jest.fn(async () => ({ id: 'm1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Obi', phone: null })) },
+    };
+    const notifications: any = {
+      alertPastors: jest.fn(async () => undefined),
+      sendPrayerAcknowledgement: jest.fn(),
+      sendUrgentPrayerAlert: jest.fn(),
+      sendMessage: jest.fn(async () => undefined),
+      notifyPortal: jest.fn(async () => undefined),
+      portalUrl: 'https://rccgcarlisle.org/portal',
+    };
+    return { svc: new PrayerService(prisma, notifications, { promptTestimony: jest.fn() } as any), notifications };
+  };
+
+  it('tells the pastors about every prayer request, hiding the name when anonymous', async () => {
+    const { svc, notifications } = make();
+    await svc.create({ category: 'Healing', request: 'Please pray for my knee', shareAnonymously: true } as any, 'm1');
+    const [, body, link, type] = notifications.alertPastors.mock.calls[0];
+    expect(body).not.toContain('Ada');
+    expect(link).toBe('https://rccgcarlisle.org/admin/prayer');
+    expect(type).toBe('PRAYER');
+  });
+
+  it('messages the person once when the pastor starts praying', async () => {
+    const { svc, notifications } = make('RECEIVED');
+    await svc.updateStatus('p1', 'PRAYING' as any);
+    expect(notifications.sendMessage).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyPortal).toHaveBeenCalledWith(['m1'], 'PRAYER', 'Your pastor is praying for you', expect.any(String));
+    const again = make('PRAYING');
+    await again.svc.updateStatus('p1', 'PRAYING' as any);
+    expect(again.notifications.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('dashboard age groups', () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  it('splits adults by gender and children into teens (13–17) and under 13', () => {
+    const g = splitAgeGroups(
+      [
+        { gender: 'MALE', dateOfBirth: d('1980-05-01') },
+        { gender: 'FEMALE', dateOfBirth: null },
+        { gender: 'FEMALE', dateOfBirth: d('2010-01-01') }, // 16: teen account
+        { gender: 'NOT_SPECIFIED', dateOfBirth: d('1990-01-01') },
+      ],
+      [
+        { dateOfBirth: d('2013-12-22') }, // 13 today: teen
+        { dateOfBirth: d('2013-12-23') }, // 12: child
+        { dateOfBirth: null }, // unknown: child
+        { dateOfBirth: d('2005-01-01') }, // grown up: not counted
+      ],
+      now,
+    );
+    expect(g).toEqual({ male: 1, female: 1, adultsNotSpecified: 1, teens: 2, children: 2 });
+  });
+});

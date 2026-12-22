@@ -7,6 +7,36 @@ function startOfMonth(): Date {
 }
 
 // People who haven't been deleted (anonymised).
+export function ageOn(dob: Date, now: Date): number {
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const m = now.getUTCMonth() - dob.getUTCMonth();
+  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age--;
+  return age;
+}
+
+export function splitAgeGroups(
+  people: { gender: string; dateOfBirth: Date | null }[],
+  kids: { dateOfBirth: Date | null }[],
+  now: Date,
+) {
+  const g = { male: 0, female: 0, adultsNotSpecified: 0, teens: 0, children: 0 };
+  for (const p of people) {
+    const age = p.dateOfBirth ? ageOn(p.dateOfBirth, now) : null;
+    if (age !== null && age < 13) g.children++;
+    else if (age !== null && age < 18) g.teens++;
+    else if (p.gender === 'MALE') g.male++;
+    else if (p.gender === 'FEMALE') g.female++;
+    else g.adultsNotSpecified++;
+  }
+  for (const k of kids) {
+    const age = k.dateOfBirth ? ageOn(k.dateOfBirth, now) : null;
+    if (age !== null && age >= 18) continue; // grown up: not counted as a child
+    if (age !== null && age >= 13) g.teens++;
+    else g.children++;
+  }
+  return g;
+}
+
 const LIVE = { NOT: { email: { endsWith: '@deleted.invalid' } } };
 // Gifts that count: confirmed by finance and not rejected.
 const COUNTED = { confirmedAt: { not: null }, rejectedAt: null };
@@ -76,7 +106,19 @@ export class ReportsService {
       }),
     ]);
 
-    return { total, byStatus, byLifecycleStage, byPastoralStatus, newLast30Days };
+    return { total, byStatus, byLifecycleStage, byPastoralStatus, newLast30Days, groups: await this.ageGroups() };
+  }
+
+  // Dashboard split the pastors asked for: Male and Female adults, Teens
+  // (13–17) and Children (under 13). Adults are member accounts; children
+  // are the household children. Age comes from date of birth; an adult
+  // account under 18 counts as a teen, a child with no age counts as a child.
+  async ageGroups(now = new Date()) {
+    const [people, kids] = await Promise.all([
+      this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true } }),
+      this.prisma.familyChild.findMany({ select: { dateOfBirth: true } }),
+    ]);
+    return splitAgeGroups(people, kids, now);
   }
 
   async training() {

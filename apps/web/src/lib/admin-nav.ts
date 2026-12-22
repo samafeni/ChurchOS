@@ -43,7 +43,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/families/new', label: 'Add a family', keywords: 'create household' },
       { href: '/admin/vulnerable', label: 'Vulnerable', roles: PASTORS, keywords: 'safeguarding care' },
       { href: '/admin/gifts', label: 'Gift check', keywords: 'welcome gift code' },
-      { href: '/admin/referrals', label: 'Referrals', keywords: 'invite friends' },
+      { href: '/admin/referrals', label: 'Invitations', keywords: 'invite friends referrals' },
     ],
   },
   {

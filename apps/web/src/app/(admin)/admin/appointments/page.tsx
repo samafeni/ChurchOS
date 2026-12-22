@@ -58,7 +58,8 @@ function AppointmentCard({ a, onDone }: { a: Appointment; onDone: () => void }) 
         method: 'POST',
         body: JSON.stringify({
           action,
-          scheduledAt: local ? new Date(local).toISOString() : undefined,
+          // Sent as typed (UK wall-clock time); the server converts it.
+          scheduledAt: local || undefined,
           onlineLink: (form?.get('onlineLink') as string) || undefined,
           note: (form?.get('note') as string) || undefined,
         }),

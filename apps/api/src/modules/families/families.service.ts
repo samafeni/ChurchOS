@@ -107,7 +107,7 @@ export class FamiliesService {
     return this.getOrThrow(id);
   }
 
-  // Super Admin only: remove a household (e.g. a test or duplicate one).
+  // Admins only: remove a household (e.g. a test or duplicate one).
   // Adults stay as people, with their member numbers, just no longer in a
   // household; children and pending invites in it are removed. A household
   // that has redeemed its welcome gift is kept as the record of that gift.

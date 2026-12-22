@@ -13,7 +13,7 @@ interface ReferralData {
 }
 
 const MILESTONE_LABELS: Record<number, string> = {
-  1: 'First referral',
+  1: 'Your first invitation answered',
   3: 'Personal thank-you from Pastor Afeni',
   5: 'Personal email + church mention',
   10: 'Kingdom Builder badge 🌟 + a personal call',
@@ -30,7 +30,7 @@ export default function ReferralsPage() {
   if (!data) {
     return (
       <Container className="flex justify-center py-24">
-        <Spinner label="Loading referrals" />
+        <Spinner label="Loading invitations" />
       </Container>
     );
   }
@@ -48,16 +48,17 @@ export default function ReferralsPage() {
 
   return (
     <Container className="flex flex-col gap-8 py-8">
-      <h1 className="font-display text-2xl font-semibold text-ink">Referrals</h1>
+      <h1 className="font-display text-2xl font-semibold text-ink">Invite someone to church</h1>
+      <p className="-mt-6 text-[15px] text-ink-soft">Share your personal invitation link with friends, family and neighbours. When they join, it shows here.</p>
 
       <Card>
         <CardBody className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-display text-3xl font-semibold text-ink">{data.totalReferred}</p>
-            <p className="text-sm text-ink-soft">people joined through your link — code {data.referralCode}</p>
+            <p className="text-sm text-ink-soft">people joined through your invitation</p>
           </div>
           <Button intent="primary" onClick={share}>
-            <Share2 className="h-4 w-4" /> Share My Link
+            <Share2 className="h-4 w-4" /> Share my invitation
           </Button>
         </CardBody>
       </Card>

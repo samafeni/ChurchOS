@@ -133,8 +133,8 @@ export function AttendanceEntry() {
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <Input label="Men" type="number" inputMode="numeric" min={0} value={f.men} onChange={set('men')} />
                 <Input label="Women" type="number" inputMode="numeric" min={0} value={f.women} onChange={set('women')} />
-                <Input label="Teens" type="number" inputMode="numeric" min={0} value={f.teens} onChange={set('teens')} />
                 <Input label="Children" type="number" inputMode="numeric" min={0} value={f.children} onChange={set('children')} />
+                <Input label="Teens" type="number" inputMode="numeric" min={0} value={f.teens} onChange={set('teens')} />
               </div>
               <p className="flex items-center gap-2 rounded-md bg-navy/5 px-3 py-2 font-display text-[20px] text-midnight">
                 <Users className="h-5 w-5" aria-hidden /> Total: {total}
@@ -173,8 +173,8 @@ export function AttendanceEntry() {
                       <th className="pr-2">Service</th>
                       <th className="hidden pr-2 text-right sm:table-cell">Men</th>
                       <th className="hidden pr-2 text-right sm:table-cell">Women</th>
-                      <th className="hidden pr-2 text-right sm:table-cell">Teens</th>
                       <th className="hidden pr-2 text-right sm:table-cell">Children</th>
+                      <th className="hidden pr-2 text-right sm:table-cell">Teens</th>
                       <th className="pr-2 text-right">Total</th>
                       <th />
                     </tr>
@@ -186,8 +186,8 @@ export function AttendanceEntry() {
                         <td className="pr-2">{r.service}</td>
                         <td className="hidden pr-2 text-right sm:table-cell">{r.men}</td>
                         <td className="hidden pr-2 text-right sm:table-cell">{r.women}</td>
-                        <td className="hidden pr-2 text-right sm:table-cell">{r.teens}</td>
                         <td className="hidden pr-2 text-right sm:table-cell">{r.children}</td>
+                        <td className="hidden pr-2 text-right sm:table-cell">{r.teens}</td>
                         <td className="pr-2 text-right font-semibold">{r.total}</td>
                         <td className="whitespace-nowrap text-right">
                           <button type="button" onClick={() => edit(r)} className="inline-flex items-center gap-1 px-1 font-semibold text-navy" aria-label={`Edit ${r.service} on ${formatDmy(r.date)}`}>

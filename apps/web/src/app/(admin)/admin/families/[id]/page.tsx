@@ -26,7 +26,7 @@ export default function AdminFamilyDetailPage() {
   const { portalFetch } = usePortalApi();
   const router = useRouter();
   const { person } = useAuth();
-  const isSuperAdmin = person?.roles.includes('SUPER_ADMIN') ?? false;
+  const canDelete = (['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const).some((r) => person?.roles.includes(r));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -312,7 +312,7 @@ export default function AdminFamilyDetailPage() {
           </form>
         </CardBody>
       </Card>
-      {isSuperAdmin && (
+      {canDelete && (
         <Card>
           <CardBody className="flex flex-col gap-3">
             <h2 className="font-display text-lg font-semibold text-ink">Delete household</h2>

@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { FeedbackType } from '@prisma/client';
 
 export class CreateFeedbackDto {
@@ -6,6 +6,8 @@ export class CreateFeedbackDto {
   type!: FeedbackType;
 
   @IsString()
+  @MinLength(5, { message: 'Please write a little more.' })
+  @MaxLength(4000)
   content!: string;
 
   @IsOptional()

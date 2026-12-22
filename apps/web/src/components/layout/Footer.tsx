@@ -11,6 +11,8 @@ const EXPLORE = [
   { href: '/training', label: 'Training' },
   { href: '/clean-carlisle', label: 'Clean Carlisle' },
   { href: '/prayer-request', label: 'Prayer' },
+  { href: '/testimony', label: 'Testimony' },
+  { href: '/feedback', label: 'Feedback' },
   { href: '/give', label: 'Give' },
 ];
 

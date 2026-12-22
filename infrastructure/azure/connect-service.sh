@@ -8,6 +8,7 @@
 #   bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes)
 #   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
 #   bash infrastructure/azure/connect-service.sh assistant # Pastor's Assistant: Claude key + WhatsApp sender
+#   bash infrastructure/azure/connect-service.sh storage   # private storage for testimony videos (nothing to type)
 #
 # If infrastructure/azure/deploy.sh is ever run again, run this again after
 # it for each service, as deploy.sh resets the API's settings.
@@ -63,8 +64,32 @@ case "$SERVICE" in
     echo "In Twilio, set the WhatsApp sender's 'When a message comes in' webhook to:"
     echo "  https://rccgcarlisle.org/api/assistant/whatsapp   (HTTP POST)"
     ;;
+  storage)
+    # Private storage for testimony videos recorded on the website. Videos
+    # upload straight from the phone with a short-lived link and only admins
+    # can play them. No public access; UK South; nothing for you to type.
+    LOCATION="$(az group show -n "$RG" --query location -o tsv)"
+    SA="$(az storage account list -g "$RG" --query "[?starts_with(name, 'stchurchos')].name | [0]" -o tsv)"
+    if [ -z "$SA" ]; then
+      SA="stchurchos$(echo -n "$SUBSCRIPTION_ID$RG" | sha1sum | cut -c1-8)"
+      echo "Creating storage account $SA in $LOCATION (about a minute)..."
+      az storage account create -g "$RG" -n "$SA" -l "$LOCATION" --sku Standard_LRS --kind StorageV2 \
+        --min-tls-version TLS1_2 --allow-blob-public-access false --https-only true -o none
+    fi
+    KEY="$(az storage account keys list -g "$RG" -n "$SA" --query "[0].value" -o tsv)"
+    az storage container create --account-name "$SA" --account-key "$KEY" -n testimony-videos --public-access off -o none
+    # Let the website (and only the website) upload from people's browsers.
+    az storage cors clear --services b --account-name "$SA" --account-key "$KEY" -o none
+    az storage cors add --services b --methods GET HEAD PUT OPTIONS \
+      --origins "https://rccgcarlisle.org" "https://www.rccgcarlisle.org" \
+      --allowed-headers "*" --exposed-headers "*" --max-age 3600 \
+      --account-name "$SA" --account-key "$KEY" -o none
+    CS="$(az storage account show-connection-string -g "$RG" -n "$SA" --query connectionString -o tsv)"
+    store testimony-storage-connection "$CS"
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "AZURE_STORAGE_CONNECTION_STRING=secretref:testimony-storage-connection"
+    ;;
   *)
-    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero|assistant"; exit 1 ;;
+    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero|assistant|storage"; exit 1 ;;
 esac
 
 echo "Done. The API restarts with $SERVICE switched on in about a minute."

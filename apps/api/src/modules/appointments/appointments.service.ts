@@ -132,11 +132,14 @@ export class AppointmentsService {
         break;
       case 'RESCHEDULE': {
         if (!dto.scheduledAt) throw new BadRequestException('Choose the new date and time.');
-        const when = new Date(dto.scheduledAt);
+        // "2026-12-23T14:00" from the admin screen is UK time, whatever
+        // timezone the pastor's phone is set to.
+        const local = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(dto.scheduledAt);
+        const when = local ? londonToUtc(local[1], local[2]) : new Date(dto.scheduledAt);
         if (Number.isNaN(when.getTime()) || when < new Date()) throw new BadRequestException('Choose a future date and time.');
         data = { status: AppointmentStatus.CONFIRMED, confirmedAt: new Date(), scheduledAt: when, teamsLink, responseNote: note, reminderSentAt: null };
         subject = `New time: your appointment on ${londonLabel(when)}`;
-        body = `Your appointment with the pastor has moved to ${londonLabel(when)}.\n${this.where(appt.mode, appt.venue, teamsLink)}\n\nIf this time doesn't suit you, just reply to this email.`;
+        body = `Your appointment with the pastor has moved.\n\nNew time: ${londonLabel(when)}\n(It was ${londonLabel(appt.scheduledAt)}.)\n\n${this.where(appt.mode, appt.venue, teamsLink)}\n\nIf you added the old time to your calendar, please use the new link below to update it. If this time doesn't suit you, just reply to this email.`;
         break;
       }
       case 'DECLINE':
@@ -194,8 +197,12 @@ export class AppointmentsService {
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//RCCG Carlisle Prayer Chapel//Appointments//EN',
+      'METHOD:PUBLISH',
       'BEGIN:VEVENT',
       `UID:${a.id}@rccgcarlisle.org`,
+      // Goes up each time the appointment changes, so calendars replace the old time.
+      `SEQUENCE:${Math.floor((a.confirmedAt ?? a.createdAt).getTime() / 1000) % 2147483647}`,
+      `LAST-MODIFIED:${fmt(a.confirmedAt ?? a.createdAt)}`,
       `DTSTAMP:${fmt(new Date())}`,
       `DTSTART:${fmt(a.scheduledAt)}`,
       `DTEND:${fmt(end)}`,

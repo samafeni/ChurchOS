@@ -104,6 +104,7 @@ enum PrayerStatus {
 enum TestimonyType {
   WRITTEN
   VIDEO
+  LIVE
 }
 
 enum TestimonyStatus {
@@ -753,6 +754,18 @@ model Testimony {
   content     String?
   videoUrl    String?
   isAnonymous Boolean @default(false)
+
+  // Who sent it (visitors have no account) and how to reach them.
+  submitterName  String?
+  submitterEmail String?
+  submitterPhone String?
+  // LIVE: the Sunday they would like to share in church.
+  liveSunday     DateTime? @db.Date
+  // VIDEO recorded or uploaded on the website: private storage, admins only.
+  videoBlobName  String?
+  videoMimeType  String?
+  isUnder18       Boolean @default(false)
+  guardianConsent Boolean @default(false)
   status      TestimonyStatus @default(PENDING)
   isFeatured  Boolean @default(false)
 

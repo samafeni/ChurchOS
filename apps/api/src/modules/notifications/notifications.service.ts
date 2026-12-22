@@ -182,6 +182,30 @@ export class NotificationsService {
     return rows;
   }
 
+  /**
+   * Tell the pastors (Super Admins) about something new waiting for them:
+   * an email each and a portal notification. Falls back to the pastoral
+   * alert mailbox if no Super Admin is set up.
+   */
+  async alertPastors(subject: string, body: string, link: string, type: NotificationType = NotificationType.ANNOUNCEMENT) {
+    const admins = await this.superAdmins();
+    const text = `${body.trim()}\n\nOpen it here: ${link}`;
+    if (!admins.length) {
+      await this.sendPastoralNote(subject, text);
+      return;
+    }
+    for (const a of admins) {
+      await this.mail.send({
+        to: a.email,
+        personId: a.id,
+        templateKey: 'pastor.alert',
+        subject,
+        body: `Hi ${a.firstName || 'Pastor'},\n\n${text}\n\nRCCG Carlisle Prayer Chapel`,
+      });
+    }
+    await this.notifyPortal(admins.map((a) => a.id), type, subject, body.trim());
+  }
+
   // Urgent prayer requests go to the Super Admins (falls back to
   // PASTORAL_ALERT_EMAIL if none are set up).
   async sendUrgentPrayerAlert(details: { name?: string | null; email?: string | null; phone?: string | null; category?: string | null }) {
