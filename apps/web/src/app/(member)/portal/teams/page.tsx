@@ -9,8 +9,41 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 interface TeamSummary {
   id: string;
   name: string;
+  kind: 'DEPARTMENT' | 'FELLOWSHIP';
+  headLabel: string;
   isHod: boolean;
-  members: { id: string }[];
+  isUnitLeader: boolean;
+  myUnit: string | null;
+  memberCount: number;
+  hod: { firstName: string; lastName: string } | null;
+}
+
+function Section({ title, teams }: { title: string; teams: TeamSummary[] }) {
+  if (!teams.length) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {teams.map((t) => (
+          <Link key={t.id} href={`/portal/teams/${t.id}`}>
+            <Card className="h-full transition-shadow hover:shadow-md">
+              <CardBody className="flex flex-col gap-2">
+                <p className="font-display text-lg font-semibold text-ink">{t.name}</p>
+                <p className="text-sm text-ink-soft">
+                  {t.memberCount} members{t.hod ? ` · ${t.kind === 'FELLOWSHIP' ? 'Head' : 'HOD'}: ${t.hod.firstName} ${t.hod.lastName}` : ''}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {t.isHod && <Badge tone="gold">{t.headLabel}</Badge>}
+                  {t.isUnitLeader && t.myUnit && <Badge tone="green">{t.myUnit} leader</Badge>}
+                  {!t.isUnitLeader && t.myUnit && <Badge>{t.myUnit}</Badge>}
+                </div>
+              </CardBody>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function MyTeamsPage() {
@@ -24,33 +57,25 @@ export default function MyTeamsPage() {
   if (!teams) {
     return (
       <Container className="flex justify-center py-24">
-        <Spinner label="Loading teams" />
+        <Spinner label="Loading" />
       </Container>
     );
   }
 
   return (
-    <Container className="py-8">
-      <h1 className="font-display text-2xl font-semibold text-ink">My Ministry Teams</h1>
-
+    <Container className="flex flex-col gap-8 py-8">
+      <h1 className="font-display text-2xl font-semibold text-ink">My fellowship &amp; departments</h1>
       {teams.length === 0 ? (
-        <div className="mt-6">
-          <EmptyState icon={<Users className="h-8 w-8 text-ink-faint" />} title="Not on a team yet" description="Ministry team placements come from your HOD or an admin." />
-        </div>
+        <EmptyState
+          icon={<Users className="h-8 w-8 text-ink-faint" />}
+          title="Not in a fellowship or department yet"
+          description="Fellowships are filled from your gender and date of birth, so check your profile is complete. Departments are joined through your HOD or the church office."
+        />
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {teams.map((team) => (
-            <Link key={team.id} href={`/portal/teams/${team.id}`}>
-              <Card className="h-full transition-shadow hover:shadow-md">
-                <CardBody className="flex flex-col gap-2">
-                  <p className="font-display text-lg font-semibold text-ink">{team.name}</p>
-                  <p className="text-sm text-ink-soft">{team.members.length} members</p>
-                  {team.isHod && <Badge tone="gold">HOD</Badge>}
-                </CardBody>
-              </Card>
-            </Link>
-          ))}
-        </div>
+        <>
+          <Section title="Fellowship" teams={teams.filter((t) => t.kind === 'FELLOWSHIP')} />
+          <Section title="Departments" teams={teams.filter((t) => t.kind === 'DEPARTMENT')} />
+        </>
       )}
     </Container>
   );

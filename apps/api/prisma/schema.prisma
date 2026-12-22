@@ -548,15 +548,72 @@ model ImportBatch {
 // Ministry Teams
 // ============================================================
 
+enum GroupKind {
+  DEPARTMENT
+  FELLOWSHIP
+}
+
+// Fellowships fill themselves from gender and date of birth.
+enum FellowshipRule {
+  MEN
+  WOMEN
+  YOUTH
+}
+
+// Departments and fellowships share one structure:
+// Minister in Charge → Head (HOD / Head of Fellowship) → unit leaders → members.
 model MinistryTeam {
-  id        String   @id @default(uuid())
-  parishId  String
-  parish    Parish   @relation(fields: [parishId], references: [id])
-  name      String
-  createdAt DateTime @default(now())
+  id          String          @id @default(uuid())
+  parishId    String
+  parish      Parish          @relation(fields: [parishId], references: [id])
+  name        String
+  kind        GroupKind       @default(DEPARTMENT)
+  autoRule    FellowshipRule?
+  description String?
+  createdAt   DateTime        @default(now())
 
   memberships     TeamMembership[]
   trainingCourses TrainingCourse[]
+  units           TeamUnit[]
+  exclusions      TeamExclusion[]
+}
+
+// A named sub-group inside a department or fellowship, e.g. Choir → Singers.
+model TeamUnit {
+  id        String       @id @default(uuid())
+  teamId    String
+  team      MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime     @default(now())
+
+  memberships TeamMembership[]
+  attendance  UnitAttendance[]
+
+  @@unique([teamId, name])
+}
+
+// Someone taken out of an automatic fellowship stays out.
+model TeamExclusion {
+  teamId    String
+  team      MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  personId  String
+  createdAt DateTime     @default(now())
+
+  @@id([teamId, personId])
+}
+
+model UnitAttendance {
+  id         String   @id @default(uuid())
+  unitId     String
+  unit       TeamUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  presentIds String[]
+  memberCount Int
+  takenById  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([unitId, date])
 }
 
 model TeamMembership {
@@ -566,6 +623,10 @@ model TeamMembership {
   personId             String
   person               Person    @relation(fields: [personId], references: [id])
   isHod                Boolean   @default(false)
+  unitId               String?
+  unit                 TeamUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  isUnitLeader         Boolean   @default(false)
+  autoPlaced           Boolean   @default(false)
   hodSince             DateTime?
   hodHandoverExpiresAt DateTime?
   joinedAt             DateTime  @default(now())

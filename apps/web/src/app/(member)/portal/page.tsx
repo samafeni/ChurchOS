@@ -28,6 +28,10 @@ interface TeamSummary {
   id: string;
   name: string;
   isHod: boolean;
+  kind?: 'DEPARTMENT' | 'FELLOWSHIP';
+  headLabel?: string;
+  isUnitLeader?: boolean;
+  myUnit?: string | null;
 }
 
 interface ReferralSummary {
@@ -212,15 +216,18 @@ export default function DashboardPage() {
       {/* Ministry teams */}
       {teams.length > 0 && (
         <section>
-          <h2 className="mb-3 font-display text-lg font-semibold text-ink">My Ministry Teams</h2>
+          <h2 className="mb-3 font-display text-lg font-semibold text-ink">My fellowship &amp; departments</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             {teams.map((team) => (
               <Card key={team.id}>
                 <CardBody className="flex flex-col gap-2">
                   <p className="font-medium text-ink">{team.name}</p>
-                  {team.isHod && <Badge tone="gold">HOD</Badge>}
+                  <div className="flex flex-wrap gap-2">
+                    {team.isHod && <Badge tone="gold">{team.headLabel ?? 'HOD'}</Badge>}
+                    {team.isUnitLeader && team.myUnit && <Badge tone="green">{team.myUnit} leader</Badge>}
+                  </div>
                   <Link href={`/portal/teams/${team.id}`} className="text-sm font-medium text-navy hover:underline">
-                    Go to Team
+                    Open
                   </Link>
                 </CardBody>
               </Card>

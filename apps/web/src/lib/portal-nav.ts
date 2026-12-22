@@ -21,7 +21,7 @@ export const PORTAL_NAV: NavGroup[] = [
     links: [
       { href: '/portal/training', label: 'Training', keywords: 'courses foundation class baptism class learn' },
       { href: '/portal/certificates', label: 'My certificates', keywords: 'certificate download pdf' },
-      { href: '/portal/teams', label: 'Ministry teams', keywords: 'department volunteer serve' },
+      { href: '/portal/teams', label: 'Fellowship & departments', keywords: 'ministry teams department fellowship unit volunteer serve' },
     ],
   },
   {

@@ -1,31 +1,78 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationType } from '@prisma/client';
+import { FellowshipRule, GroupKind, NotificationType } from '@prisma/client';
 
+const PERSON_CARD = { id: true, firstName: true, lastName: true, photoUrl: true } as const;
 const TEAM_INCLUDE = {
-  memberships: { include: { person: { select: { id: true, firstName: true, lastName: true, photoUrl: true } } } },
+  memberships: { include: { person: { select: PERSON_CARD } }, orderBy: { joinedAt: 'asc' } },
+  units: { orderBy: { name: 'asc' } },
 } as const;
 
-function toTeamView(
-  team: { id: string; name: string; memberships: { isHod: boolean; person: unknown }[] },
-  isHod: boolean,
-  handoverUntil: Date | null = null,
-) {
+export const STAFF_ROLES = ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const;
+export function isStaff(roles: string[]): boolean {
+  return STAFF_ROLES.some((r) => roles.includes(r));
+}
+
+/** Age in whole years on `now` (UTC dates). */
+export function ageOn(dob: Date, now: Date): number {
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const m = now.getUTCMonth() - dob.getUTCMonth();
+  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age--;
+  return age;
+}
+
+/**
+ * Who belongs in an automatic fellowship. Men's and Good Women: 18 and over
+ * (an adult with no date of birth counts as an adult). Youth: 13–25, which
+ * needs a date of birth, so a 22-year-old man is in Youth and Men's.
+ */
+export function fitsFellowship(rule: FellowshipRule, p: { gender: string; dateOfBirth: Date | null }, now: Date): boolean {
+  const age = p.dateOfBirth ? ageOn(p.dateOfBirth, now) : null;
+  if (rule === FellowshipRule.YOUTH) return age !== null && age >= 13 && age <= 25;
+  const adult = age === null || age >= 18;
+  if (rule === FellowshipRule.MEN) return adult && p.gender === 'MALE';
+  return adult && p.gender === 'FEMALE';
+}
+
+type TeamWithMembers = {
+  id: string;
+  name: string;
+  kind: GroupKind;
+  autoRule: FellowshipRule | null;
+  description: string | null;
+  memberships: { personId: string; isHod: boolean; unitId: string | null; isUnitLeader: boolean; autoPlaced: boolean; person: unknown }[];
+  units: { id: string; name: string }[];
+};
+
+function headLabel(kind: GroupKind) {
+  return kind === GroupKind.FELLOWSHIP ? 'Head of Fellowship' : 'Head of Department';
+}
+
+function toTeamView(team: TeamWithMembers, me: { isHod: boolean; handoverUntil?: Date | null }) {
+  const hod = team.memberships.find((m) => m.isHod);
   return {
     id: team.id,
     name: team.name,
-    isHod,
-    // Former head of department during their 7-day view-only handover.
-    handoverUntil: handoverUntil && handoverUntil > new Date() ? handoverUntil : null,
-    hod: (team.memberships.find((m) => m.isHod)?.person as { id: string } | undefined) ?? null,
+    kind: team.kind,
+    autoRule: team.autoRule,
+    description: team.description,
+    headLabel: headLabel(team.kind),
+    isHod: me.isHod,
+    // Former head during their 7-day view-only handover.
+    handoverUntil: me.handoverUntil && me.handoverUntil > new Date() ? me.handoverUntil : null,
+    hod: (hod?.person as { id: string } | undefined) ?? null,
+    memberCount: team.memberships.length,
+    units: team.units.map((u) => ({ id: u.id, name: u.name })),
     members: team.memberships.map((m) => m.person),
   };
 }
 
 @Injectable()
 export class MinistryTeamsService {
+  private readonly logger = new Logger(MinistryTeamsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
@@ -34,50 +81,176 @@ export class MinistryTeamsService {
 
   private static readonly PERSON = { id: true, email: true, firstName: true, lastName: true } as const;
 
-  // "Card per team" (§10.5) for a member's own view; the same endpoint
-  // shows every team in the church for ADMIN/SUPER_ADMIN (§11.5) — one
-  // contract, role-aware, per the x-roles already committed to in Phase 4.
-  async findTeamsFor(personId: string, isAdmin: boolean) {
-    if (isAdmin) {
-      const teams = await this.prisma.ministryTeam.findMany({ include: TEAM_INCLUDE, orderBy: { createdAt: 'asc' } });
+  // Departments and fellowships a member belongs to; staff see every group.
+  async findTeamsFor(personId: string, staff: boolean) {
+    if (staff) {
+      const teams = await this.prisma.ministryTeam.findMany({ include: TEAM_INCLUDE, orderBy: [{ kind: 'desc' }, { createdAt: 'asc' }] });
       return teams.map((team) => {
-        const membership = team.memberships.find((m) => (m.person as { id: string }).id === personId);
-        return toTeamView(team, membership?.isHod ?? false);
+        const mine = team.memberships.find((m) => m.personId === personId);
+        return { ...toTeamView(team, { isHod: mine?.isHod ?? false }), myUnit: mine?.unitId ? team.units.find((u) => u.id === mine.unitId)?.name ?? null : null, isUnitLeader: mine?.isUnitLeader ?? false };
       });
     }
-
-    const memberships = await this.prisma.teamMembership.findMany({
-      where: { personId },
-      include: { team: { include: TEAM_INCLUDE } },
-    });
-    return memberships.map((m) => toTeamView(m.team, m.isHod, m.hodHandoverExpiresAt));
+    const memberships = await this.prisma.teamMembership.findMany({ where: { personId }, include: { team: { include: TEAM_INCLUDE } } });
+    return memberships
+      .sort((a, b) => (a.team.kind === b.team.kind ? a.team.name.localeCompare(b.team.name) : a.team.kind === GroupKind.FELLOWSHIP ? -1 : 1))
+      .map((m) => ({
+        ...toTeamView(m.team, { isHod: m.isHod, handoverUntil: m.hodHandoverExpiresAt }),
+        myUnit: m.unitId ? m.team.units.find((u) => u.id === m.unitId)?.name ?? null : null,
+        isUnitLeader: m.isUnitLeader,
+      }));
   }
 
-  async findByIdFor(teamId: string, personId: string, isAdmin: boolean) {
-    const membership = await this.prisma.teamMembership.findUnique({
-      where: { teamId_personId: { teamId, personId } },
-    });
-    if (!membership && !isAdmin) throw new ForbiddenException('Not a member of this team');
+  /** What this person may do in this group. */
+  async access(teamId: string, personId: string, roles: string[]) {
+    const membership = await this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId } } });
+    const staff = isStaff(roles);
+    const isHod = !!membership?.isHod;
+    return {
+      membership,
+      staff,
+      isHod,
+      canManage: staff || isHod,
+      canAppointHead: staff,
+      ledUnitId: membership?.isUnitLeader ? membership.unitId : null,
+    };
+  }
+
+  private async assertManage(teamId: string, personId: string, roles: string[]) {
+    const a = await this.access(teamId, personId, roles);
+    if (!a.canManage) throw new ForbiddenException('Only the head of this group or church admins can do that.');
+    return a;
+  }
+
+  async findByIdFor(teamId: string, personId: string, roles: string[] | boolean) {
+    const roleList = Array.isArray(roles) ? roles : roles ? ['ADMIN'] : [];
+    const a = await this.access(teamId, personId, roleList);
+    if (!a.membership && !a.staff) throw new ForbiddenException('Not a member of this group');
 
     const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId }, include: TEAM_INCLUDE });
-    if (!team) throw new NotFoundException('Team not found');
+    if (!team) throw new NotFoundException('Group not found');
 
-    return toTeamView(team, membership?.isHod ?? false, membership?.hodHandoverExpiresAt ?? null);
+    // Contact details only for the head and church admins (UK GDPR: their own group only).
+    const contacts = a.canManage
+      ? new Map(
+          (await this.prisma.person.findMany({ where: { id: { in: team.memberships.map((m) => m.personId) } }, select: { id: true, email: true, phone: true } })).map((p) => [
+            p.id,
+            { email: p.email.endsWith('@deleted.invalid') ? null : p.email, phone: p.phone },
+          ]),
+        )
+      : null;
+
+    const view = toTeamView(team, { isHod: a.isHod, handoverUntil: a.membership?.hodHandoverExpiresAt ?? null });
+    return {
+      ...view,
+      canManage: a.canManage,
+      canAppointHead: a.canAppointHead,
+      ledUnitId: a.ledUnitId,
+      myUnitId: a.membership?.unitId ?? null,
+      units: team.units.map((u) => ({
+        id: u.id,
+        name: u.name,
+        leaders: team.memberships.filter((m) => m.unitId === u.id && m.isUnitLeader).map((m) => m.person),
+        memberCount: team.memberships.filter((m) => m.unitId === u.id).length,
+      })),
+      members: team.memberships.map((m) => ({
+        ...(m.person as object),
+        isHod: m.isHod,
+        unitId: m.unitId,
+        isUnitLeader: m.isUnitLeader,
+        autoPlaced: m.autoPlaced,
+        ...(contacts ? contacts.get(m.personId) ?? {} : {}),
+      })),
+    };
   }
 
-  async create(name: string) {
+  async create(name: string, kind: GroupKind = GroupKind.DEPARTMENT, description?: string) {
+    const clean = name?.trim();
+    if (!clean) throw new BadRequestException('Please give the group a name.');
     const parishId = await this.parishes.getActiveParishId();
-    return this.prisma.ministryTeam.create({ data: { parishId, name } });
+    return this.prisma.ministryTeam.create({ data: { parishId, name: clean, kind, description: description?.trim() || null } });
+  }
+
+  async update(teamId: string, data: { name?: string; description?: string }) {
+    return this.prisma.ministryTeam.update({
+      where: { id: teamId },
+      data: { name: data.name?.trim() || undefined, description: data.description === undefined ? undefined : data.description.trim() || null },
+    });
+  }
+
+  // ---- Units --------------------------------------------------------------
+
+  async addUnit(teamId: string, name: string, personId: string, roles: string[]) {
+    await this.assertManage(teamId, personId, roles);
+    const clean = name?.trim();
+    if (!clean) throw new BadRequestException('Please give the unit a name.');
+    const exists = await this.prisma.teamUnit.findUnique({ where: { teamId_name: { teamId, name: clean } } });
+    if (exists) throw new ConflictException('There is already a unit with that name.');
+    return this.prisma.teamUnit.create({ data: { teamId, name: clean } });
+  }
+
+  async renameUnit(teamId: string, unitId: string, name: string, personId: string, roles: string[]) {
+    await this.assertManage(teamId, personId, roles);
+    await this.unitOrThrow(teamId, unitId);
+    const clean = name?.trim();
+    if (!clean) throw new BadRequestException('Please give the unit a name.');
+    return this.prisma.teamUnit.update({ where: { id: unitId }, data: { name: clean } });
+  }
+
+  // Members of a removed unit stay in the group, just without a unit.
+  async removeUnit(teamId: string, unitId: string, personId: string, roles: string[]) {
+    await this.assertManage(teamId, personId, roles);
+    await this.unitOrThrow(teamId, unitId);
+    await this.prisma.$transaction([
+      this.prisma.teamMembership.updateMany({ where: { teamId, unitId }, data: { unitId: null, isUnitLeader: false } }),
+      this.prisma.teamUnit.delete({ where: { id: unitId } }),
+    ]);
+  }
+
+  private async unitOrThrow(teamId: string, unitId: string) {
+    const unit = await this.prisma.teamUnit.findFirst({ where: { id: unitId, teamId } });
+    if (!unit) throw new NotFoundException('Unit not found');
+    return unit;
+  }
+
+  /** Put a member in a unit (or none) and make them its leader or not. */
+  async setPlacement(teamId: string, memberId: string, dto: { unitId?: string | null; isUnitLeader?: boolean }, personId: string, roles: string[]) {
+    await this.assertManage(teamId, personId, roles);
+    const m = await this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId: memberId } } });
+    if (!m) throw new NotFoundException('Not a member of this group');
+    const unitId = dto.unitId === undefined ? m.unitId : dto.unitId;
+    if (unitId) await this.unitOrThrow(teamId, unitId);
+    const isUnitLeader = unitId ? (dto.isUnitLeader ?? (unitId === m.unitId ? m.isUnitLeader : false)) : false;
+    const updated = await this.prisma.teamMembership.update({ where: { id: m.id }, data: { unitId, isUnitLeader } });
+
+    if (isUnitLeader && !m.isUnitLeader && unitId) {
+      const [team, unit, person] = await Promise.all([
+        this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } }),
+        this.prisma.teamUnit.findUniqueOrThrow({ where: { id: unitId } }),
+        this.prisma.person.findUniqueOrThrow({ where: { id: memberId }, select: MinistryTeamsService.PERSON }),
+      ]);
+      this.notifications.deliver([person], {
+        type: NotificationType.ANNOUNCEMENT,
+        subject: `You now lead the ${unit.name} unit`,
+        body: `You are now the unit leader for ${unit.name} in ${team.name}. You can message your unit and take its attendance in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+        templateKey: 'team.unit-leader',
+        respectPreferences: false,
+      });
+    }
+    return updated;
   }
 
   // "HOD notified (no approval needed)" (§11.5): the new member gets a
   // welcome and the head of department is told (email + portal).
-  async addMember(teamId: string, personId: string) {
+  async addMember(teamId: string, personId: string, actor?: { id: string; roles: string[] }, unitId?: string) {
+    if (actor) await this.assertManage(teamId, actor.id, actor.roles);
+    if (unitId) await this.unitOrThrow(teamId, unitId);
+    // Added by hand: a past removal from an automatic fellowship no longer applies.
+    await this.prisma.teamExclusion.deleteMany({ where: { teamId, personId } });
     const existing = await this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId } } });
     const membership = await this.prisma.teamMembership.upsert({
       where: { teamId_personId: { teamId, personId } },
-      update: {},
-      create: { teamId, personId },
+      update: { autoPlaced: false, ...(unitId ? { unitId } : {}) },
+      create: { teamId, personId, unitId: unitId ?? null },
     });
     if (!existing) {
       const team = await this.prisma.ministryTeam.findUniqueOrThrow({
@@ -88,8 +261,8 @@ export class MinistryTeamsService {
       const hod = team.memberships[0]?.person;
       this.notifications.deliver([member], {
         type: NotificationType.ANNOUNCEMENT,
-        subject: `Welcome to the ${team.name} team`,
-        body: `You've been added to the ${team.name} team. Thank you for serving!${hod ? ` Your head of department is ${hod.firstName} ${hod.lastName}.` : ''}\n\nSee your team in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+        subject: `Welcome to ${team.name}`,
+        body: `You've been added to ${team.name}.${team.kind === GroupKind.DEPARTMENT ? ' Thank you for serving!' : ''}${hod ? ` Your ${headLabel(team.kind).toLowerCase()} is ${hod.firstName} ${hod.lastName}.` : ''}\n\nSee it in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
         templateKey: 'team.member-welcome',
         respectPreferences: false,
       });
@@ -97,7 +270,7 @@ export class MinistryTeamsService {
         this.notifications.deliver([hod], {
           type: NotificationType.ANNOUNCEMENT,
           subject: `New member in ${team.name}`,
-          body: `${member.firstName} ${member.lastName} has joined the ${team.name} team.`,
+          body: `${member.firstName} ${member.lastName} has joined ${team.name}.`,
           templateKey: 'team.hod-new-member',
           respectPreferences: false,
         });
@@ -106,8 +279,14 @@ export class MinistryTeamsService {
     return membership;
   }
 
-  async removeMember(teamId: string, personId: string) {
-    await this.prisma.teamMembership.delete({ where: { teamId_personId: { teamId, personId } } });
+  async removeMember(teamId: string, personId: string, actor?: { id: string; roles: string[] }) {
+    if (actor) await this.assertManage(teamId, actor.id, actor.roles);
+    const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
+    await this.prisma.teamMembership.deleteMany({ where: { teamId, personId } });
+    // Taken out of an automatic fellowship: keep them out of later updates.
+    if (team.autoRule) {
+      await this.prisma.teamExclusion.upsert({ where: { teamId_personId: { teamId, personId } }, update: {}, create: { teamId, personId } });
+    }
   }
 
   // "New HOD immediate access, old HOD 7-day read-only then removed"
@@ -139,24 +318,151 @@ export class MinistryTeamsService {
       const until = sevenDaysFromNow.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' });
       this.notifications.deliver(outgoing.map((m) => m.person), {
         type: NotificationType.ANNOUNCEMENT,
-        subject: `Thank you for leading the ${team.name} team`,
-        body: `Thank you for serving as head of department for the ${team.name} team. ${hod.firstName} ${hod.lastName} now leads the team.\n\nYou can still view the team for handover until ${until}: ${this.notifications.portalUrl}/teams/${team.id}`,
+        subject: `Thank you for leading ${team.name}`,
+        body: `Thank you for serving as ${headLabel(team.kind).toLowerCase()} for ${team.name}. ${hod.firstName} ${hod.lastName} now leads it.\n\nYou can still view it for handover until ${until}: ${this.notifications.portalUrl}/teams/${team.id}`,
         templateKey: 'team.hod-handover',
         respectPreferences: false,
       });
     }
     this.notifications.deliver([hod], {
       type: NotificationType.ANNOUNCEMENT,
-      subject: `You now lead the ${team.name} team`,
-      body: `You are now head of department for the ${team.name} team. Manage your team in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+      subject: `You now lead ${team.name}`,
+      body: `You are now ${headLabel(team.kind).toLowerCase()} for ${team.name}. You can add members, set up units and appoint unit leaders in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
       templateKey: 'team.new-hod',
       respectPreferences: false,
     });
 
-    return this.findByIdFor(teamId, newHodPersonId, true);
+    return this.findByIdFor(teamId, newHodPersonId, ['ADMIN']);
   }
 
-  // Used by Communications to resolve TEAM-scoped broadcast recipients
+    /** People a head can add: name and member number only, no contact details. */
+  async candidates(teamId: string, q: string, personId: string, roles: string[]) {
+    await this.assertManage(teamId, personId, roles);
+    const term = (q ?? '').trim();
+    if (term.length < 2) return [];
+    const words = term.split(/\s+/).slice(0, 3);
+    const people = await this.prisma.person.findMany({
+      where: {
+        NOT: [{ email: { endsWith: '@deleted.invalid' } }, { teamMemberships: { some: { teamId } } }],
+        AND: words.map((w) => ({ OR: [{ firstName: { contains: w, mode: 'insensitive' as const } }, { lastName: { contains: w, mode: 'insensitive' as const } }, { memberNumber: { contains: w, mode: 'insensitive' as const } }] })),
+      },
+      select: { id: true, firstName: true, lastName: true, photoUrl: true, memberNumber: true },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      take: 8,
+    });
+    return people;
+  }
+
+  // ---- Messages -----------------------------------------------------------
+
+  /** Head/admins: whole group or one unit. Unit leaders: their own unit only. */
+  async message(teamId: string, dto: { subject: string; body: string; unitId?: string }, personId: string, roles: string[]) {
+    const subject = dto.subject?.trim();
+    const body = dto.body?.trim();
+    if (!subject || !body) throw new BadRequestException('Please write a subject and a message.');
+    const a = await this.access(teamId, personId, roles);
+    const unitId = dto.unitId || null;
+    if (!a.canManage) {
+      if (!a.ledUnitId || unitId !== a.ledUnitId) throw new ForbiddenException('You can only message the unit you lead.');
+    }
+    if (unitId) await this.unitOrThrow(teamId, unitId);
+    const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
+    const unit = unitId ? await this.prisma.teamUnit.findUniqueOrThrow({ where: { id: unitId } }) : null;
+    const sender = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { firstName: true, lastName: true } });
+    const people = await this.prisma.person.findMany({
+      where: { teamMemberships: { some: { teamId, ...(unitId ? { unitId } : {}) } }, NOT: { id: personId } },
+      select: { id: true, email: true, firstName: true, lastName: true, phone: true, notificationPreferences: true },
+    });
+    const to = unit ? `${unit.name} (${team.name})` : team.name;
+    this.notifications.deliver(people, {
+      type: NotificationType.ANNOUNCEMENT,
+      subject: `${to}: ${subject}`,
+      body: `${body}\n\nFrom ${sender.firstName} ${sender.lastName}, ${to}`,
+      templateKey: 'team.message',
+      respectPreferences: true,
+    });
+    return { sent: people.length };
+  }
+
+  // ---- Unit attendance ----------------------------------------------------
+
+  private async assertUnitLead(teamId: string, unitId: string, personId: string, roles: string[]) {
+    const a = await this.access(teamId, personId, roles);
+    if (!a.canManage && a.ledUnitId !== unitId) throw new ForbiddenException('Only the unit leader or the head can take this attendance.');
+    return this.unitOrThrow(teamId, unitId);
+  }
+
+  async unitAttendance(teamId: string, unitId: string, personId: string, roles: string[]) {
+    const unit = await this.assertUnitLead(teamId, unitId, personId, roles);
+    const [members, records] = await Promise.all([
+      this.prisma.teamMembership.findMany({ where: { teamId, unitId }, include: { person: { select: PERSON_CARD } }, orderBy: { joinedAt: 'asc' } }),
+      this.prisma.unitAttendance.findMany({ where: { unitId }, orderBy: { date: 'desc' }, take: 12 }),
+    ]);
+    return {
+      unit: { id: unit.id, name: unit.name },
+      members: members.map((m) => ({ ...m.person, isUnitLeader: m.isUnitLeader })),
+      records: records.map((r) => ({ date: r.date.toISOString().slice(0, 10), present: r.presentIds.length, memberCount: r.memberCount, presentIds: r.presentIds })),
+    };
+  }
+
+  async saveUnitAttendance(teamId: string, unitId: string, dto: { date: string; presentIds: string[] }, personId: string, roles: string[]) {
+    await this.assertUnitLead(teamId, unitId, personId, roles);
+    const date = dto.date?.slice(0, 10);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('Please choose a date.');
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    if (date > today) throw new BadRequestException('That date is in the future.');
+    const members = await this.prisma.teamMembership.findMany({ where: { teamId, unitId }, select: { personId: true } });
+    const ids = new Set(members.map((m) => m.personId));
+    const presentIds = [...new Set(dto.presentIds ?? [])].filter((id) => ids.has(id));
+    const at = new Date(`${date}T00:00:00Z`);
+    const saved = await this.prisma.unitAttendance.upsert({
+      where: { unitId_date: { unitId, date: at } },
+      update: { presentIds, memberCount: ids.size, takenById: personId },
+      create: { unitId, date: at, presentIds, memberCount: ids.size, takenById: personId },
+    });
+    return { date, present: saved.presentIds.length, memberCount: saved.memberCount };
+  }
+
+  // ---- Automatic fellowships ----------------------------------------------
+
+  /**
+   * Fills Redeemer Men's, Good Women and Youth from gender and date of
+   * birth. Only touches automatic places: people added by hand, heads and
+   * unit leaders are never removed, and anyone taken out stays out.
+   * Silent: no welcome emails for automatic placement.
+   */
+  async syncFellowships(now = new Date()) {
+    const fellowships = await this.prisma.ministryTeam.findMany({
+      where: { autoRule: { not: null } },
+      include: { memberships: true, exclusions: true },
+    });
+    if (!fellowships.length) return { added: 0, removed: 0 };
+    const people = await this.prisma.person.findMany({
+      where: { NOT: { email: { endsWith: '@deleted.invalid' } } },
+      select: { id: true, gender: true, dateOfBirth: true },
+    });
+    let added = 0;
+    let removed = 0;
+    for (const f of fellowships) {
+      const excluded = new Set(f.exclusions.map((e) => e.personId));
+      const target = new Set(people.filter((p) => !excluded.has(p.id) && fitsFellowship(f.autoRule!, p, now)).map((p) => p.id));
+      const current = new Map(f.memberships.map((m) => [m.personId, m]));
+      const toAdd = [...target].filter((id) => !current.has(id));
+      const toRemove = f.memberships.filter((m) => m.autoPlaced && !m.isHod && !m.isUnitLeader && !target.has(m.personId)).map((m) => m.id);
+      if (toAdd.length) {
+        const r = await this.prisma.teamMembership.createMany({ data: toAdd.map((personId) => ({ teamId: f.id, personId, autoPlaced: true })), skipDuplicates: true });
+        added += r.count;
+      }
+      if (toRemove.length) {
+        const r = await this.prisma.teamMembership.deleteMany({ where: { id: { in: toRemove } } });
+        removed += r.count;
+      }
+    }
+    if (added || removed) this.logger.log(`Fellowships updated: ${added} added, ${removed} removed`);
+    return { added, removed };
+  }
+
+// Used by Communications to resolve TEAM-scoped broadcast recipients
   // (ADR-009 — it goes through this rather than querying TeamMembership
   // directly).
   async findMemberIds(teamId: string): Promise<string[]> {
