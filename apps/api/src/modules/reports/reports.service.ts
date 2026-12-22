@@ -14,26 +14,26 @@ export function ageOn(dob: Date, now: Date): number {
   return age;
 }
 
+/**
+ * Dashboard: Men, Women and Children (under 13), counting member accounts
+ * and household children. 13 and over are counted as men or women by
+ * gender; anyone with no age given counts as an adult.
+ */
 export function splitAgeGroups(
   people: { gender: string; dateOfBirth: Date | null }[],
-  kids: { dateOfBirth: Date | null }[],
+  kids: { gender?: string; dateOfBirth: Date | null }[],
   now: Date,
 ) {
-  const g = { male: 0, female: 0, adultsNotSpecified: 0, teens: 0, children: 0 };
-  for (const p of people) {
-    const age = p.dateOfBirth ? ageOn(p.dateOfBirth, now) : null;
+  const g = { men: 0, women: 0, children: 0, notSpecified: 0 };
+  const add = (gender: string | undefined, dob: Date | null) => {
+    const age = dob ? ageOn(dob, now) : null;
     if (age !== null && age < 13) g.children++;
-    else if (age !== null && age < 18) g.teens++;
-    else if (p.gender === 'MALE') g.male++;
-    else if (p.gender === 'FEMALE') g.female++;
-    else g.adultsNotSpecified++;
-  }
-  for (const k of kids) {
-    const age = k.dateOfBirth ? ageOn(k.dateOfBirth, now) : null;
-    if (age !== null && age >= 18) continue; // grown up: not counted as a child
-    if (age !== null && age >= 13) g.teens++;
-    else g.children++;
-  }
+    else if (gender === 'MALE') g.men++;
+    else if (gender === 'FEMALE') g.women++;
+    else g.notSpecified++;
+  };
+  for (const p of people) add(p.gender, p.dateOfBirth);
+  for (const k of kids) add(k.gender, k.dateOfBirth);
   return g;
 }
 
@@ -116,9 +116,10 @@ export class ReportsService {
   async ageGroups(now = new Date()) {
     const [people, kids] = await Promise.all([
       this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true } }),
-      this.prisma.familyChild.findMany({ select: { dateOfBirth: true } }),
+      this.prisma.familyChild.findMany({ select: { gender: true, dateOfBirth: true } }),
     ]);
-    return splitAgeGroups(people, kids, now);
+    const families = await this.prisma.family.count();
+    return { ...splitAgeGroups(people, kids, now), families };
   }
 
   async training() {

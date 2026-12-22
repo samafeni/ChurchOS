@@ -28,6 +28,9 @@ export default () => ({
   // Comma-separated; who gets server alerts. Defaults to the Super Admins.
   alertEmails: process.env.ALERT_EMAILS,
 
+  // The church's Teams meeting link for group meetings (a built-in default is used if unset).
+  churchTeamsLink: process.env.CHURCH_TEAMS_LINK,
+
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID,
     authToken: process.env.TWILIO_AUTH_TOKEN,

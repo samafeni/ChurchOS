@@ -117,11 +117,16 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     } catch (err) {
       this.logger.warn(`Member numbers failed: ${(err as Error).message}`);
     }
+    // Fellowships: new members are placed within the hour.
+    try {
+      if (await this.claim('fellowships', `${today.date}T${today.hour}`)) await this.teams.syncFellowships(now);
+    } catch (err) {
+      this.logger.warn(`Fellowship update failed: ${(err as Error).message}`);
+    }
     if (today.hour < RUN_FROM_HOUR) return;
     try {
       if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);
       if (await this.claim('hod-handovers', today.date)) await this.handovers(now);
-      if (await this.claim('fellowships', today.date)) await this.teams.syncFellowships(now);
       if (await this.claim('appointment-reminders', today.date)) await this.appointments.sendReminders(now);
       if (await this.claim('greetings', today.date)) {
         const summary = await this.sendGreetings(today);

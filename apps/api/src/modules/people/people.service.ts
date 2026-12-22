@@ -695,6 +695,9 @@ export class PeopleService {
     // Name, date of birth and phone are required for every adult.
     if (!dob && !before.dateOfBirth) throw new BadRequestException('Please add your date of birth.');
     if (!(dto.phone ?? before.phone)?.trim()) throw new BadRequestException('Please add your phone number.');
+    // Male/Female and marital status are required for everyone.
+    if (!dto.gender && before.gender === 'NOT_SPECIFIED') throw new BadRequestException('Please choose male or female.');
+    if (!dto.maritalStatus && !before.maritalStatus) throw new BadRequestException('Please choose your marital status.');
     const joined = dto.joinedChurchOn ? parseJoinedMonth(dto.joinedChurchOn) : null;
     if (dto.joinedChurchOn && !joined) throw new BadRequestException('Please check the month you joined.');
     const person = await this.prisma.person.update({
@@ -704,6 +707,8 @@ export class PeopleService {
         firstName: dto.firstName?.trim() || undefined,
         lastName: dto.lastName?.trim() || undefined,
         dateOfBirth: dob,
+        gender: dto.gender,
+        maritalStatus: dto.maritalStatus,
         phone: dto.phone,
         alternativePhone: dto.alternativePhone,
         address: dto.address,

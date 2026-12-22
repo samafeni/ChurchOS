@@ -1,10 +1,19 @@
 import { IsPhone } from '../../../common/validation/phone';
-import { IsBoolean, IsDateString, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 // Members edit their own details freely (church decision, 03/12/2026);
 // name and date-of-birth changes are logged. Email changes go through
 // POST /auth/email/change, which confirms the new address first.
 export class UpdateMyProfileDto {
+  // Required for everyone (fellowship placement), church decision 22/12/2026.
+  @IsOptional()
+  @IsIn(['MALE', 'FEMALE'])
+  gender?: 'MALE' | 'FEMALE';
+
+  @IsOptional()
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus?: string;
+
   @IsOptional()
   @IsString()
   @MinLength(1)
