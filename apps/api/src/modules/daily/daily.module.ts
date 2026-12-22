@@ -8,9 +8,10 @@ import { FollowUpModule } from '../followup/followup.module';
 import { GivingModule } from '../giving/giving.module';
 import { AssistantModule } from '../assistant/assistant.module';
 import { MinistryTeamsModule } from '../ministry-teams/ministry-teams.module';
+import { WhatsAppModule } from '../assistant/whatsapp.module';
 
 @Module({
-  imports: [EventsModule, NotificationsModule, AppointmentsModule, SermonsModule, FollowUpModule, GivingModule, AssistantModule, MinistryTeamsModule],
+  imports: [EventsModule, NotificationsModule, AppointmentsModule, SermonsModule, FollowUpModule, GivingModule, AssistantModule, MinistryTeamsModule, WhatsAppModule],
   providers: [DailyJobsService],
 })
 export class DailyModule {}

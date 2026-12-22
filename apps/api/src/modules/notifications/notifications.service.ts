@@ -15,6 +15,12 @@ import {
   HOUSEHOLD_PENDING_EMAIL,
   PARTNER_INVITE_EMAIL,
   BIRTHDAY_GREETING_EMAIL,
+  BIRTHDAY_GREETING_SMS,
+  ANNIVERSARY_GREETING_SMS,
+  BIRTHDAY_GREETING_WHATSAPP,
+  ANNIVERSARY_GREETING_WHATSAPP,
+  CHURCH_FAMILY_CELEBRATION_EMAIL,
+  COMMUNITY_CELEBRATION_WHATSAPP,
   ANNIVERSARY_GREETING_EMAIL,
   PASTORS_DIGEST_EMAIL,
   PASSWORD_RESET_EMAIL,
@@ -49,7 +55,10 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
   // Texts only go out when a message is sent "also as a text"; members can
   // switch them off in Settings (church notices to members, UK PECR).
   ANNOUNCEMENT: ['EMAIL', 'PORTAL', 'SMS'],
-  BIRTHDAY_ANNIVERSARY: ['EMAIL', 'PORTAL'],
+  BIRTHDAY_ANNIVERSARY: ['EMAIL', 'PORTAL', 'SMS'],
+  // Not a message type: "Let the church family know about my birthday or
+  // anniversary" (on unless the member switches it off).
+  SHARE_CELEBRATIONS: ['ON'],
   FOLLOW_UP: ['EMAIL', 'PORTAL', 'SMS'],
   PRAYER: ['EMAIL', 'PORTAL', 'SMS'],
   TRAINING: ['EMAIL', 'PORTAL'],
@@ -165,10 +174,46 @@ export class NotificationsService {
     return { title: MailService.render(subject, vars), body: MailService.render(body, vars) };
   }
 
-  async sendPastorsDigest(to: string[], date: string, list: string): Promise<void> {
+  async sendPastorsDigest(to: string[], date: string, list: string, community = ''): Promise<void> {
     for (const email of to) {
-      await this.sendTemplate(PASTORS_DIGEST_EMAIL, { email, firstName: '' }, { date, list });
+      await this.sendTemplate(PASTORS_DIGEST_EMAIL, { email, firstName: '' }, { date, list, community });
     }
+  }
+
+  /** The celebrant's greeting as a text or WhatsApp message (editable templates). */
+  async greetingMessage(kind: 'birthday' | 'anniversary', channel: 'sms' | 'whatsapp', firstName: string): Promise<string> {
+    const t = channel === 'sms'
+      ? kind === 'birthday' ? BIRTHDAY_GREETING_SMS : ANNIVERSARY_GREETING_SMS
+      : kind === 'birthday' ? BIRTHDAY_GREETING_WHATSAPP : ANNIVERSARY_GREETING_WHATSAPP;
+    const { body } = await this.resolveTemplate(t);
+    return MailService.render(body, { firstName: firstName || 'friend' });
+  }
+
+  /** The message for the church WhatsApp community, ready to forward. */
+  async communityCelebrationMessage(date: string, list: string): Promise<string> {
+    const { body } = await this.resolveTemplate(COMMUNITY_CELEBRATION_WHATSAPP);
+    return MailService.render(body, { date, list });
+  }
+
+  /**
+   * "Let's celebrate together today": one email to each registered person
+   * who wants church announcements by email, spaced for the mail limits.
+   */
+  async sendChurchFamilyCelebration(people: DeliverTo[], date: string, list: string): Promise<number> {
+    let sent = 0;
+    for (const p of people) {
+      if (!p.email || p.email.endsWith('@deleted.invalid')) continue;
+      if (!NotificationsService.wants(p.notificationPreferences, NotificationType.ANNOUNCEMENT, 'EMAIL')) continue;
+      if (await this.sendTemplate(CHURCH_FAMILY_CELEBRATION_EMAIL, p, { date, list, settingsLink: `${this.frontendUrl}/portal/settings` })) sent++;
+      await new Promise((r) => setTimeout(r, SEND_SPACING_MS));
+    }
+    return sent;
+  }
+
+  /** Whether a member lets the church family know about their celebrations. */
+  static sharesCelebrations(prefs: unknown): boolean {
+    const p = { ...DEFAULT_NOTIFICATION_PREFERENCES, ...((prefs as Record<string, string[]> | null) ?? {}) };
+    return (p.SHARE_CELEBRATIONS ?? []).includes('ON');
   }
 
   async sendPrayerAcknowledgement(to: Recipient): Promise<void> {
@@ -249,7 +294,7 @@ export class NotificationsService {
   // ---- Direct messaging (email + portal) --------------------------------
 
   /** Does this member want this kind of message on this channel? */
-  static wants(prefs: unknown, type: string, channel: 'EMAIL' | 'PORTAL' | 'SMS'): boolean {
+  static wants(prefs: unknown, type: string, channel: 'EMAIL' | 'PORTAL' | 'SMS' | 'WHATSAPP'): boolean {
     // A type the member has never set (e.g. one added later) uses the default.
     const p = (prefs as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
     return (p[type] ?? DEFAULT_NOTIFICATION_PREFERENCES[type] ?? []).includes(channel);

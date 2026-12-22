@@ -9,6 +9,8 @@ import { YoutubeSyncService } from '../sermons/youtube/youtube-sync.service';
 import { FollowUpService } from '../followup/follow-up.service';
 import { AssistantService } from '../assistant/assistant.service';
 import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
+import { WhatsAppService } from '../assistant/whatsapp.service';
+import { normalisePhone } from '../../common/validation/phone';
 import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
@@ -28,6 +30,28 @@ export function londonParts(at: Date): { date: string; month: number; day: numbe
 
 // Does a stored date (birthday, wedding day) fall on this UK month/day?
 // 29 February is celebrated on 28 February in non-leap years.
+/**
+ * Today's celebrants for the church family. Spouses sharing a wedding
+ * anniversary (same surname) are named together: "John & Mary Davies".
+ */
+export function celebrationList(items: { firstName: string; lastName: string; kind: 'birthday' | 'anniversary' }[]) {
+  const lines: { icon: string; text: string }[] = [];
+  for (const b of items.filter((i) => i.kind === 'birthday')) lines.push({ icon: '🎂', text: `${b.firstName} ${b.lastName}: birthday` });
+  const couples = new Map<string, string[]>();
+  for (const a of items.filter((i) => i.kind === 'anniversary')) {
+    const key = a.lastName.trim().toLowerCase();
+    couples.set(key, [...(couples.get(key) ?? []), a.firstName]);
+  }
+  for (const [key, names] of couples) {
+    const surname = items.find((i) => i.kind === 'anniversary' && i.lastName.trim().toLowerCase() === key)!.lastName;
+    lines.push({ icon: '💍', text: `${names.join(' & ')} ${surname}: wedding anniversary` });
+  }
+  return {
+    email: lines.map((l) => `${l.icon} ${l.text}`).join('\n'),
+    whatsapp: lines.map((l) => `${l.icon} *${l.text.replace(/: /, '*: ')}`).join('\n'),
+  };
+}
+
 export function isSameDay(stored: Date | null, today: { month: number; day: number; date: string }): boolean {
   if (!stored) return false;
   const m = stored.getUTCMonth() + 1;
@@ -63,6 +87,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly xero: XeroService,
     private readonly assistant: AssistantService,
     private readonly teams: MinistryTeamsService,
+    private readonly whatsapp: WhatsAppService,
   ) {}
 
   onApplicationBootstrap() {
@@ -134,12 +159,18 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
         OR: [{ dateOfBirth: { not: null } }, { weddingAnniversary: { not: null } }],
         NOT: { email: { endsWith: '@deleted.invalid' } },
       },
-      select: { id: true, email: true, firstName: true, lastName: true, dateOfBirth: true, weddingAnniversary: true, notificationPreferences: true },
+      select: { id: true, email: true, firstName: true, lastName: true, phone: true, dateOfBirth: true, weddingAnniversary: true, notificationPreferences: true },
     });
 
     const celebrated: string[] = [];
+    // Shared with the church family (email + WhatsApp community), only for
+    // celebrants who haven't switched "let the church family know" off.
+    const shared: { id: string; firstName: string; lastName: string; kind: 'birthday' | 'anniversary' }[] = [];
     let emails = 0;
     let portal = 0;
+    let texts = 0;
+    let whatsapps = 0;
+    const tw = this.config.get('twilio') ?? {};
 
     for (const p of people) {
       const kinds: ('birthday' | 'anniversary')[] = [];
@@ -147,11 +178,14 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (isSameDay(p.weddingAnniversary, today)) kinds.push('anniversary');
       if (!kinds.length) continue;
 
-      const prefs = (p.notificationPreferences as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
+      const prefs = { ...DEFAULT_NOTIFICATION_PREFERENCES, ...((p.notificationPreferences as Record<string, string[]> | null) ?? {}) };
       const channels = prefs.BIRTHDAY_ANNIVERSARY ?? [];
+      const shares = NotificationsService.sharesCelebrations(p.notificationPreferences);
+      const phone = normalisePhone(p.phone);
 
       for (const kind of kinds) {
-        celebrated.push(`- ${p.firstName} ${p.lastName}: ${kind === 'birthday' ? 'birthday' : 'wedding anniversary'}${channels.length ? '' : ' (greetings turned off)'}`);
+        celebrated.push(`- ${p.firstName} ${p.lastName}: ${kind === 'birthday' ? 'birthday' : 'wedding anniversary'}${channels.length ? '' : ' (greetings turned off)'}${shares ? '' : ' (not shared with the church)'}`);
+        if (shares) shared.push({ id: p.id, firstName: p.firstName, lastName: p.lastName, kind });
         if (channels.includes('EMAIL') && p.email) {
           const sent = kind === 'birthday' ? await this.notifications.sendBirthdayGreeting(p) : await this.notifications.sendAnniversaryGreeting(p);
           if (sent) emails++;
@@ -163,14 +197,43 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
           });
           portal++;
         }
+        if (channels.includes('SMS') && phone && this.notifications.smsEnabled) {
+          const text = await this.notifications.greetingMessage(kind, 'sms', p.firstName);
+          if (await this.notifications.sendText(phone, text, p.firstName, `greeting.${kind}.sms`, p.id)) texts++;
+        }
+        // WhatsApp: only with the church's Meta-approved greeting template.
+        const sid = kind === 'birthday' ? tw.waBirthdaySid : tw.waAnniversarySid;
+        if (channels.length && phone && sid && this.whatsapp.isConfigured) {
+          if (await this.whatsapp.sendTemplate(phone, sid, { '1': p.firstName || 'friend' })) whatsapps++;
+        }
       }
     }
 
-    if (celebrated.length) {
-      await this.notifications.sendPastorsDigest(this.digestRecipients(), ukDate(today.date), celebrated.join('\n'));
+    let community = '';
+    let familyEmails = 0;
+    if (shared.length) {
+      const list = celebrationList(shared);
+      const date = ukDate(today.date);
+      const message = await this.notifications.communityCelebrationMessage(date, list.whatsapp);
+      community = `For the church WhatsApp community, tap to post (choose the group):\nhttps://wa.me/?text=${encodeURIComponent(message)}\n\nOr copy this:\n\n${message}`;
+      // Everyone registered except today's celebrants; spaced, so not awaited.
+      const celebrantIds = new Set(shared.map((s) => s.id));
+      const family = await this.prisma.person.findMany({
+        where: { NOT: [{ email: { endsWith: '@deleted.invalid' } }, { id: { in: [...celebrantIds] } }] },
+        select: { id: true, email: true, firstName: true, notificationPreferences: true },
+      });
+      familyEmails = family.length;
+      void this.notifications
+        .sendChurchFamilyCelebration(family, date, list.email)
+        .then((n) => this.logger.log(`Church family celebration email: ${n} sent`))
+        .catch((err) => this.logger.warn(`Church family email failed: ${(err as Error).message}`));
     }
-    this.logger.log(`Greetings ${today.date}: ${celebrated.length} celebrations, ${emails} emails, ${portal} portal notes`);
-    return { celebrations: celebrated.length, emails, portal };
+
+    if (celebrated.length) {
+      await this.notifications.sendPastorsDigest(this.digestRecipients(), ukDate(today.date), celebrated.join('\n'), community);
+    }
+    this.logger.log(`Greetings ${today.date}: ${celebrated.length} celebrations, ${emails} emails, ${texts} texts, ${whatsapps} WhatsApp, ${portal} portal notes`);
+    return { celebrations: celebrated.length, emails, portal, texts, whatsapps, churchFamily: familyEmails };
   }
 
   // Former heads of department: reminder the day before their 7-day
