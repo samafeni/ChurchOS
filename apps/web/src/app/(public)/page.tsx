@@ -6,7 +6,7 @@ import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
 // Imported (not a path) so Next.js adds a tiny blurred preview that shows
 // instantly while the full photo arrives.
-import heroImage from '../../../public/images/hero-keith.jpg';
+import heroImage from '../../../public/images/hero-nations.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -66,16 +66,16 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[300px] md:h-auto">
+        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[400px] md:h-auto">
           <Image
             src={heroImage}
             placeholder="blur"
-            alt="Dr Keith preaching at a Sunday service at Botcherby Community Centre"
+            alt="Members of many nations sitting side by side during a Sunday service at Botcherby Community Centre"
             fill
             priority
             quality={80}
             sizes="100vw"
-            className="object-cover object-[55%_30%] md:object-[center_8%]"
+            className="object-cover object-[58%_20%] md:object-[center_4%]"
           />
           <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,.85)_14%,rgba(9,19,46,.35)_30%,rgba(9,19,46,0)_42%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
         </div>
@@ -195,7 +195,7 @@ export default function HomePage() {
           <Photo src="/images/worship-hands.jpg" alt="The congregation worshipping with hands raised" caption="Sunday worship" className="h-64 md:col-span-2 md:row-span-2 md:h-full" position="center 35%" />
           <Photo src="/images/choir-celebration.jpg" alt="The choir leading a celebration service" caption="Celebration service" className="h-64 md:h-[230px]" position="center 40%" />
           <Photo src="/images/baptism.jpg" alt="A newly baptised member with friends from the church" caption="Baptism day" className="h-64 md:h-[230px]" position="center 30%" />
-          <Photo src="/images/band.jpg" alt="Church musicians on drums and keyboard" caption="Our musicians" className="h-64 md:h-[230px]" position="center 40%" />
+          <Photo src="/images/all-people.jpg" alt="Preaching under the Carlisle Prayer Chapel banner, a Church for All People" caption="A church for all people" className="h-64 md:h-[230px]" position="center 40%" />
           <Photo src="/images/warm-welcome.jpg" alt="Smiling members at a Sunday service" caption="A warm welcome" className="h-64 md:h-[230px]" position="center 35%" />
           <Photo src="/images/outing.jpg" alt="Smiling church members together on a summer outing by a lake" caption="Summer outing" className="h-64 md:h-[230px]" position="center" />
         </div>
