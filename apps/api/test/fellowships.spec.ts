@@ -29,9 +29,12 @@ function make(over: any = {}) {
       deleteMany: jest.fn(async ({ where }: any) => ({ count: where.id?.in?.length ?? 1 })),
     },
     teamExclusion: { upsert: jest.fn(), deleteMany: jest.fn() },
+    teamOverseer: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []), create: jest.fn(async ({ data }: any) => data), deleteMany: jest.fn() },
+    teamActivity: { create: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
     teamUnit: { findFirst: jest.fn(async () => ({ id: 'u1', name: 'Singers' })), findUniqueOrThrow: jest.fn(async () => ({ id: 'u1', name: 'Singers' })) },
-    person: { findMany: jest.fn(async () => []), findUniqueOrThrow: jest.fn(async () => ({ firstName: 'Ada', lastName: 'Obi' })) },
+    person: { findMany: jest.fn(async () => []), findUnique: jest.fn(async () => ({ firstName: 'Ada', lastName: 'Obi' })), findUniqueOrThrow: jest.fn(async () => ({ id: 'x', firstName: 'Ada', lastName: 'Obi', email: 'a@x' })) },
     unitAttendance: { upsert: jest.fn(async ({ create }: any) => create) },
+    $transaction: jest.fn(async (ops: any[]) => ops),
     ...over,
   };
   const notifications: any = { deliver: jest.fn(), portalUrl: 'https://x/portal' };
@@ -103,5 +106,36 @@ describe('group permissions', () => {
     expect(r).toEqual({ date: '2026-12-20', present: 1, memberCount: 2 });
     await expect(svc.saveUnitAttendance('t1', 'u1', { date: '2099-01-01', presentIds: [] }, 'me', ['MEMBER'])).rejects.toThrow('future');
     await expect(svc.saveUnitAttendance('t1', 'u2', { date: '2026-12-20', presentIds: [] }, 'me', ['MEMBER'])).rejects.toThrow('unit leader');
+  });
+});
+
+describe('Minister in Charge', () => {
+  it('can manage and appoint the head of a group they oversee; an HOD cannot appoint the head', async () => {
+    const { svc, prisma } = make();
+    prisma.teamOverseer.findUnique.mockResolvedValue({ teamId: 't1', personId: 'mic' });
+    const a = await svc.access('t1', 'mic', ['MEMBER']);
+    expect(a).toMatchObject({ isOverseer: true, canManage: true, canAppointHead: true });
+
+    prisma.teamOverseer.findUnique.mockResolvedValue(null);
+    prisma.teamMembership.findUnique.mockResolvedValue({ isHod: true });
+    await expect(svc.changeHod('t1', 'p2', { id: 'hod', roles: ['MEMBER'] })).rejects.toThrow('Minister in Charge');
+  });
+
+  it('becoming Minister in Charge is logged and the person is told', async () => {
+    const { svc, prisma, notifications } = make();
+    prisma.ministryTeam.findUnique = jest.fn(async () => ({ id: 't1', name: 'Protocol', kind: 'DEPARTMENT' }));
+    await svc.addOverseer('t1', 'mic', 'admin');
+    expect(prisma.teamOverseer.create).toHaveBeenCalledWith({ data: { teamId: 't1', personId: 'mic' } });
+    expect(prisma.teamActivity.create.mock.calls[0][0].data.summary).toContain('made Ada Obi Minister in Charge');
+    expect(notifications.deliver.mock.calls[0][1].subject).toBe('You are now Minister in Charge of Protocol');
+  });
+
+  it('logs unit attendance in the activity feed', async () => {
+    const { svc, prisma } = make();
+    prisma.teamMembership.findUnique.mockResolvedValue({ isHod: false, isUnitLeader: true, unitId: 'u1' });
+    prisma.teamMembership.findMany.mockResolvedValue([{ personId: 'a' }]);
+    prisma.teamUnit.findUnique = jest.fn(async () => ({ name: 'Singers' }));
+    await svc.saveUnitAttendance('t1', 'u1', { date: '2026-12-20', presentIds: ['a'] }, 'me', ['MEMBER']);
+    expect(prisma.teamActivity.create.mock.calls[0][0].data.summary).toContain('took Singers attendance for 20/12/2026: 1 of 1 present');
   });
 });

@@ -8,6 +8,7 @@ const PERSON_CARD = { id: true, firstName: true, lastName: true, photoUrl: true 
 const TEAM_INCLUDE = {
   memberships: { include: { person: { select: PERSON_CARD } }, orderBy: { joinedAt: 'asc' } },
   units: { orderBy: { name: 'asc' } },
+  overseers: { include: { person: { select: PERSON_CARD } }, orderBy: { since: 'asc' } },
 } as const;
 
 export const STAFF_ROLES = ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const;
@@ -44,6 +45,7 @@ type TeamWithMembers = {
   description: string | null;
   memberships: { personId: string; isHod: boolean; unitId: string | null; isUnitLeader: boolean; autoPlaced: boolean; person: unknown }[];
   units: { id: string; name: string }[];
+  overseers: { personId: string; person: unknown }[];
 };
 
 function headLabel(kind: GroupKind) {
@@ -63,6 +65,7 @@ function toTeamView(team: TeamWithMembers, me: { isHod: boolean; handoverUntil?:
     // Former head during their 7-day view-only handover.
     handoverUntil: me.handoverUntil && me.handoverUntil > new Date() ? me.handoverUntil : null,
     hod: (hod?.person as { id: string } | undefined) ?? null,
+    ministersInCharge: team.overseers.map((o) => o.person),
     memberCount: team.memberships.length,
     units: team.units.map((u) => ({ id: u.id, name: u.name })),
     members: team.memberships.map((m) => m.person),
@@ -87,30 +90,48 @@ export class MinistryTeamsService {
       const teams = await this.prisma.ministryTeam.findMany({ include: TEAM_INCLUDE, orderBy: [{ kind: 'desc' }, { createdAt: 'asc' }] });
       return teams.map((team) => {
         const mine = team.memberships.find((m) => m.personId === personId);
-        return { ...toTeamView(team, { isHod: mine?.isHod ?? false }), myUnit: mine?.unitId ? team.units.find((u) => u.id === mine.unitId)?.name ?? null : null, isUnitLeader: mine?.isUnitLeader ?? false };
+        return { ...toTeamView(team, { isHod: mine?.isHod ?? false }), isOverseer: team.overseers.some((o) => o.personId === personId), myUnit: mine?.unitId ? team.units.find((u) => u.id === mine.unitId)?.name ?? null : null, isUnitLeader: mine?.isUnitLeader ?? false };
       });
     }
-    const memberships = await this.prisma.teamMembership.findMany({ where: { personId }, include: { team: { include: TEAM_INCLUDE } } });
-    return memberships
+    const [memberships, overseen] = await Promise.all([
+      this.prisma.teamMembership.findMany({ where: { personId }, include: { team: { include: TEAM_INCLUDE } } }),
+      this.prisma.teamOverseer.findMany({ where: { personId }, include: { team: { include: TEAM_INCLUDE } } }),
+    ]);
+    const memberTeamIds = new Set(memberships.map((m) => m.teamId));
+    const overseenIds = new Set(overseen.map((o) => o.teamId));
+    const oversight = overseen
+      .filter((o) => !memberTeamIds.has(o.teamId))
+      .map((o) => ({ ...toTeamView(o.team, { isHod: false }), myUnit: null, isUnitLeader: false, isOverseer: true }));
+    return [
+      ...oversight,
+      ...memberships
       .sort((a, b) => (a.team.kind === b.team.kind ? a.team.name.localeCompare(b.team.name) : a.team.kind === GroupKind.FELLOWSHIP ? -1 : 1))
       .map((m) => ({
         ...toTeamView(m.team, { isHod: m.isHod, handoverUntil: m.hodHandoverExpiresAt }),
         myUnit: m.unitId ? m.team.units.find((u) => u.id === m.unitId)?.name ?? null : null,
         isUnitLeader: m.isUnitLeader,
-      }));
+        isOverseer: overseenIds.has(m.teamId),
+      })),
+    ];
   }
 
   /** What this person may do in this group. */
   async access(teamId: string, personId: string, roles: string[]) {
-    const membership = await this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId } } });
+    const [membership, overseer] = await Promise.all([
+      this.prisma.teamMembership.findUnique({ where: { teamId_personId: { teamId, personId } } }),
+      this.prisma.teamOverseer.findUnique({ where: { teamId_personId: { teamId, personId } } }),
+    ]);
     const staff = isStaff(roles);
     const isHod = !!membership?.isHod;
+    const isOverseer = !!overseer;
     return {
       membership,
       staff,
       isHod,
-      canManage: staff || isHod,
-      canAppointHead: staff,
+      isOverseer,
+      canManage: staff || isOverseer || isHod,
+      // The group's Minister in Charge appoints its head, as church admins can.
+      canAppointHead: staff || isOverseer,
       ledUnitId: membership?.isUnitLeader ? membership.unitId : null,
     };
   }
@@ -124,7 +145,7 @@ export class MinistryTeamsService {
   async findByIdFor(teamId: string, personId: string, roles: string[] | boolean) {
     const roleList = Array.isArray(roles) ? roles : roles ? ['ADMIN'] : [];
     const a = await this.access(teamId, personId, roleList);
-    if (!a.membership && !a.staff) throw new ForbiddenException('Not a member of this group');
+    if (!a.membership && !a.staff && !a.isOverseer) throw new ForbiddenException('Not a member of this group');
 
     const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId }, include: TEAM_INCLUDE });
     if (!team) throw new NotFoundException('Group not found');
@@ -140,8 +161,14 @@ export class MinistryTeamsService {
       : null;
 
     const view = toTeamView(team, { isHod: a.isHod, handoverUntil: a.membership?.hodHandoverExpiresAt ?? null });
+    const activity = a.canManage
+      ? await this.prisma.teamActivity.findMany({ where: { teamId }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, summary: true, createdAt: true } })
+      : [];
     return {
       ...view,
+      isOverseer: a.isOverseer,
+      canAssignMinister: a.staff,
+      activity,
       canManage: a.canManage,
       canAppointHead: a.canAppointHead,
       ledUnitId: a.ledUnitId,
@@ -177,6 +204,47 @@ export class MinistryTeamsService {
     });
   }
 
+  /** Record what happened, for the group's Minister in Charge and head. */
+  private async log(teamId: string, actorId: string | null | undefined, summary: string) {
+    try {
+      const actor = actorId ? await this.prisma.person.findUnique({ where: { id: actorId }, select: { firstName: true, lastName: true } }) : null;
+      await this.prisma.teamActivity.create({ data: { teamId, actorId: actorId ?? null, summary: actor ? `${actor.firstName} ${actor.lastName} ${summary}` : summary } });
+    } catch (err) {
+      this.logger.warn(`Activity log failed: ${(err as Error).message}`);
+    }
+  }
+
+  private async nameOf(personId: string) {
+    const p = await this.prisma.person.findUnique({ where: { id: personId }, select: { firstName: true, lastName: true } });
+    return p ? `${p.firstName} ${p.lastName}` : 'someone';
+  }
+
+  // ---- Minister in Charge -------------------------------------------------
+
+  /** Church admins make someone Minister in Charge of a group (they can oversee several). */
+  async addOverseer(teamId: string, personId: string, actorId: string) {
+    const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId } });
+    if (!team) throw new NotFoundException('Group not found');
+    const exists = await this.prisma.teamOverseer.findUnique({ where: { teamId_personId: { teamId, personId } } });
+    if (exists) return exists;
+    const row = await this.prisma.teamOverseer.create({ data: { teamId, personId } });
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: MinistryTeamsService.PERSON });
+    await this.log(teamId, actorId, `made ${person.firstName} ${person.lastName} Minister in Charge`);
+    this.notifications.deliver([person], {
+      type: NotificationType.ANNOUNCEMENT,
+      subject: `You are now Minister in Charge of ${team.name}`,
+      body: `You now oversee ${team.name}. You can see its members, units and recent activity, appoint its ${headLabel(team.kind).toLowerCase()} and message the group in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+      templateKey: 'team.minister-in-charge',
+      respectPreferences: false,
+    });
+    return row;
+  }
+
+  async removeOverseer(teamId: string, personId: string, actorId: string) {
+    await this.prisma.teamOverseer.deleteMany({ where: { teamId, personId } });
+    await this.log(teamId, actorId, `removed ${await this.nameOf(personId)} as Minister in Charge`);
+  }
+
   // ---- Units --------------------------------------------------------------
 
   async addUnit(teamId: string, name: string, personId: string, roles: string[]) {
@@ -185,21 +253,26 @@ export class MinistryTeamsService {
     if (!clean) throw new BadRequestException('Please give the unit a name.');
     const exists = await this.prisma.teamUnit.findUnique({ where: { teamId_name: { teamId, name: clean } } });
     if (exists) throw new ConflictException('There is already a unit with that name.');
-    return this.prisma.teamUnit.create({ data: { teamId, name: clean } });
+    const unit = await this.prisma.teamUnit.create({ data: { teamId, name: clean } });
+    await this.log(teamId, personId, `added the ${clean} unit`);
+    return unit;
   }
 
   async renameUnit(teamId: string, unitId: string, name: string, personId: string, roles: string[]) {
     await this.assertManage(teamId, personId, roles);
-    await this.unitOrThrow(teamId, unitId);
+    const old = await this.unitOrThrow(teamId, unitId);
     const clean = name?.trim();
     if (!clean) throw new BadRequestException('Please give the unit a name.');
-    return this.prisma.teamUnit.update({ where: { id: unitId }, data: { name: clean } });
+    const unit = await this.prisma.teamUnit.update({ where: { id: unitId }, data: { name: clean } });
+    await this.log(teamId, personId, `renamed the ${old.name} unit to ${clean}`);
+    return unit;
   }
 
   // Members of a removed unit stay in the group, just without a unit.
   async removeUnit(teamId: string, unitId: string, personId: string, roles: string[]) {
     await this.assertManage(teamId, personId, roles);
-    await this.unitOrThrow(teamId, unitId);
+    const unit = await this.unitOrThrow(teamId, unitId);
+    await this.log(teamId, personId, `removed the ${unit.name} unit`);
     await this.prisma.$transaction([
       this.prisma.teamMembership.updateMany({ where: { teamId, unitId }, data: { unitId: null, isUnitLeader: false } }),
       this.prisma.teamUnit.delete({ where: { id: unitId } }),
@@ -221,6 +294,16 @@ export class MinistryTeamsService {
     if (unitId) await this.unitOrThrow(teamId, unitId);
     const isUnitLeader = unitId ? (dto.isUnitLeader ?? (unitId === m.unitId ? m.isUnitLeader : false)) : false;
     const updated = await this.prisma.teamMembership.update({ where: { id: m.id }, data: { unitId, isUnitLeader } });
+    if (unitId !== m.unitId || isUnitLeader !== m.isUnitLeader) {
+      const who = await this.nameOf(memberId);
+      const unitName = unitId ? (await this.prisma.teamUnit.findUnique({ where: { id: unitId } }))?.name : null;
+      const what = isUnitLeader && !m.isUnitLeader
+        ? `made ${who} leader of ${unitName}`
+        : !isUnitLeader && m.isUnitLeader && unitId === m.unitId
+          ? `removed ${who} as leader of ${unitName}`
+          : unitName ? `moved ${who} to ${unitName}` : `took ${who} out of their unit`;
+      await this.log(teamId, personId, what);
+    }
 
     if (isUnitLeader && !m.isUnitLeader && unitId) {
       const [team, unit, person] = await Promise.all([
@@ -252,6 +335,7 @@ export class MinistryTeamsService {
       update: { autoPlaced: false, ...(unitId ? { unitId } : {}) },
       create: { teamId, personId, unitId: unitId ?? null },
     });
+    if (!existing) await this.log(teamId, actor?.id, `added ${await this.nameOf(personId)}`);
     if (!existing) {
       const team = await this.prisma.ministryTeam.findUniqueOrThrow({
         where: { id: teamId },
@@ -282,7 +366,8 @@ export class MinistryTeamsService {
   async removeMember(teamId: string, personId: string, actor?: { id: string; roles: string[] }) {
     if (actor) await this.assertManage(teamId, actor.id, actor.roles);
     const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
-    await this.prisma.teamMembership.deleteMany({ where: { teamId, personId } });
+    const removed = await this.prisma.teamMembership.deleteMany({ where: { teamId, personId } });
+    if (removed.count) await this.log(teamId, actor?.id, `removed ${await this.nameOf(personId)}`);
     // Taken out of an automatic fellowship: keep them out of later updates.
     if (team.autoRule) {
       await this.prisma.teamExclusion.upsert({ where: { teamId_personId: { teamId, personId } }, update: {}, create: { teamId, personId } });
@@ -293,7 +378,11 @@ export class MinistryTeamsService {
   // (§11.5) — the read-only-then-removed enforcement needs a scheduled job
   // (Phase 13); this records the handover window so that job has something
   // to act on once it exists.
-  async changeHod(teamId: string, newHodPersonId: string) {
+  async changeHod(teamId: string, newHodPersonId: string, actor?: { id: string; roles: string[] }) {
+    if (actor) {
+      const a = await this.access(teamId, actor.id, actor.roles);
+      if (!a.canAppointHead) throw new ForbiddenException('Only church admins or the Minister in Charge can appoint the head.');
+    }
     const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const outgoing = await this.prisma.teamMembership.findMany({
       where: { teamId, isHod: true, NOT: { personId: newHodPersonId } },
@@ -314,6 +403,7 @@ export class MinistryTeamsService {
 
     const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
     const hod = await this.prisma.person.findUniqueOrThrow({ where: { id: newHodPersonId }, select: MinistryTeamsService.PERSON });
+    await this.log(teamId, actor?.id, `made ${hod.firstName} ${hod.lastName} ${headLabel(team.kind)}`);
     if (outgoing.length) {
       const until = sevenDaysFromNow.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' });
       this.notifications.deliver(outgoing.map((m) => m.person), {
@@ -336,14 +426,14 @@ export class MinistryTeamsService {
   }
 
     /** People a head can add: name and member number only, no contact details. */
-  async candidates(teamId: string, q: string, personId: string, roles: string[]) {
+  async candidates(teamId: string, q: string, personId: string, roles: string[], includeMembers = false) {
     await this.assertManage(teamId, personId, roles);
     const term = (q ?? '').trim();
     if (term.length < 2) return [];
     const words = term.split(/\s+/).slice(0, 3);
     const people = await this.prisma.person.findMany({
       where: {
-        NOT: [{ email: { endsWith: '@deleted.invalid' } }, { teamMemberships: { some: { teamId } } }],
+        NOT: [{ email: { endsWith: '@deleted.invalid' } }, ...(includeMembers ? [] : [{ teamMemberships: { some: { teamId } } }])],
         AND: words.map((w) => ({ OR: [{ firstName: { contains: w, mode: 'insensitive' as const } }, { lastName: { contains: w, mode: 'insensitive' as const } }, { memberNumber: { contains: w, mode: 'insensitive' as const } }] })),
       },
       select: { id: true, firstName: true, lastName: true, photoUrl: true, memberNumber: true },
@@ -381,6 +471,7 @@ export class MinistryTeamsService {
       templateKey: 'team.message',
       respectPreferences: true,
     });
+    await this.log(teamId, personId, `sent "${subject}" to ${people.length} ${people.length === 1 ? 'person' : 'people'} in ${to}`);
     return { sent: people.length };
   }
 
@@ -406,7 +497,7 @@ export class MinistryTeamsService {
   }
 
   async saveUnitAttendance(teamId: string, unitId: string, dto: { date: string; presentIds: string[] }, personId: string, roles: string[]) {
-    await this.assertUnitLead(teamId, unitId, personId, roles);
+    const unit = await this.assertUnitLead(teamId, unitId, personId, roles);
     const date = dto.date?.slice(0, 10);
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('Please choose a date.');
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -420,6 +511,7 @@ export class MinistryTeamsService {
       update: { presentIds, memberCount: ids.size, takenById: personId },
       create: { unitId, date: at, presentIds, memberCount: ids.size, takenById: personId },
     });
+    await this.log(teamId, personId, `took ${unit.name} attendance for ${date.split('-').reverse().join('/')}: ${saved.presentIds.length} of ${saved.memberCount} present`);
     return { date, present: saved.presentIds.length, memberCount: saved.memberCount };
   }
 

@@ -38,8 +38,8 @@ export class MinistryTeamsController {
   }
 
   @Get(':id/candidates')
-  async candidates(@Param('id') id: string, @Query('q') q: string, @CurrentPerson() person: JwtPayload) {
-    return this.teams.candidates(id, q, person.sub, person.roles);
+  async candidates(@Param('id') id: string, @Query('q') q: string, @Query('all') all: string, @CurrentPerson() person: JwtPayload) {
+    return this.teams.candidates(id, q, person.sub, person.roles, all === '1');
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
@@ -63,10 +63,21 @@ export class MinistryTeamsController {
     await this.teams.removeMember(id, memberId, { id: person.sub, roles: person.roles });
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post(':id/hod')
-  async changeHod(@Param('id') id: string, @Body('personId') personId: string) {
-    return this.teams.changeHod(id, personId);
+  async changeHod(@Param('id') id: string, @Body('personId') personId: string, @CurrentPerson() person: JwtPayload) {
+    return this.teams.changeHod(id, personId, { id: person.sub, roles: person.roles });
+  }
+
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Post(':id/overseers')
+  async addOverseer(@Param('id') id: string, @Body('personId') personId: string, @CurrentPerson() person: JwtPayload) {
+    return this.teams.addOverseer(id, personId, person.sub);
+  }
+
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Delete(':id/overseers/:personId')
+  async removeOverseer(@Param('id') id: string, @Param('personId') personId: string, @CurrentPerson() person: JwtPayload) {
+    await this.teams.removeOverseer(id, personId, person.sub);
   }
 
   @Post(':id/units')

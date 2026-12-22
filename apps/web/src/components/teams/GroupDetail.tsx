@@ -36,6 +36,10 @@ export interface GroupView {
   isHod: boolean;
   handoverUntil: string | null;
   hod: PersonRef | null;
+  ministersInCharge: PersonRef[];
+  isOverseer: boolean;
+  canAssignMinister: boolean;
+  activity: { id: string; summary: string; createdAt: string }[];
   canManage: boolean;
   canAppointHead: boolean;
   ledUnitId: string | null;
@@ -76,6 +80,7 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-display text-2xl font-semibold text-ink">{g.name}</h1>
           <Badge tone="navy">{g.kind === 'FELLOWSHIP' ? 'Fellowship' : 'Department'}</Badge>
+          {g.isOverseer && <Badge tone="gold">You&apos;re Minister in Charge</Badge>}
           {g.isHod && <Badge tone="gold">You&apos;re the {g.headLabel}</Badge>}
           {ledUnit && <Badge tone="green">You lead {ledUnit.name}</Badge>}
           {!ledUnit && myUnit && <Badge>Your unit: {myUnit.name}</Badge>}
@@ -83,6 +88,10 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
         </div>
         {g.description && <p className="mt-1 text-[15px] text-ink-soft">{g.description}</p>}
         <p className="mt-2 text-[15px] text-ink">
+          <span className="text-ink-soft">Minister in Charge:</span>{' '}
+          {g.ministersInCharge.length ? g.ministersInCharge.map((p) => `${p.firstName} ${p.lastName}`).join(', ') : <span className="text-gold-700">not assigned yet</span>}
+        </p>
+        <p className="text-[15px] text-ink">
           <span className="text-ink-soft">{g.headLabel}:</span>{' '}
           {g.hod ? `${g.hod.firstName} ${g.hod.lastName}` : <span className="text-gold-700">not appointed yet</span>}
           <span className="text-ink-soft"> · {g.members.length} member{g.members.length === 1 ? '' : 's'}</span>
@@ -94,6 +103,8 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
         )}
       </div>
 
+      {g.canAssignMinister && <MinisterCard g={g} send={send} reload={load} />}
+
       {(g.canManage || ledUnit) && <MessageCard g={g} send={send} />}
 
       <UnitsCard g={g} send={send} reload={load} onAttendance={setAttUnit} canTake={unitLeader} />
@@ -101,6 +112,8 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
       {attUnit && <AttendanceCard teamId={g.id} unitId={attUnit} send={send} onClose={() => setAttUnit(null)} />}
 
       <MembersCard g={g} send={send} reload={load} />
+
+      {g.canManage && <ActivityCard g={g} />}
     </div>
   );
 }
@@ -420,6 +433,88 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
               </div>
             ))}
           </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<(PersonRef & { memberNumber: string | null })[] | null>(null);
+  async function search() {
+    if (q.trim().length < 2) return;
+    const ids = new Set(g.ministersInCharge.map((p) => p.id));
+    const r = await send<(PersonRef & { memberNumber: string | null })[]>(`/ministry-teams/${g.id}/candidates?all=1&q=${encodeURIComponent(q)}`);
+    setFound(r.filter((p) => !ids.has(p.id)));
+  }
+  async function add(personId: string) {
+    await send(`/ministry-teams/${g.id}/overseers`, { method: 'POST', body: JSON.stringify({ personId }) });
+    setFound(null);
+    setQ('');
+    await reload();
+  }
+  async function remove(p: PersonRef) {
+    if (!confirm(`Remove ${p.firstName} ${p.lastName} as Minister in Charge of ${g.name}?`)) return;
+    await send(`/ministry-teams/${g.id}/overseers/${p.id}`, { method: 'DELETE' });
+    await reload();
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="font-display text-lg font-semibold text-ink">Minister in Charge</h2>
+        <p className="text-sm text-ink-soft">
+          Oversees the {g.headLabel.toLowerCase()} and the whole {g.kind === 'FELLOWSHIP' ? 'fellowship' : 'department'}, and reports to the pastoral team. One person can be Minister in Charge of several groups.
+        </p>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-3">
+        {g.ministersInCharge.length === 0 && <p className="text-[15px] text-ink-soft">Not assigned yet.</p>}
+        {g.ministersInCharge.map((p) => (
+          <div key={p.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3">
+            <div className="flex items-center gap-3">
+              <Avatar firstName={p.firstName} lastName={p.lastName} photoUrl={p.photoUrl} size="sm" />
+              <span className="font-medium text-ink">{p.firstName} {p.lastName}</span>
+            </div>
+            <Button size="sm" intent="secondary" onClick={() => remove(p)}>Remove</Button>
+          </div>
+        ))}
+        <div className="flex items-end gap-2 border-t border-ink/10 pt-3">
+          <div className="flex-1"><Input label="Assign a Minister in Charge" placeholder="Name or member number" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} /></div>
+          <Button intent="secondary" onClick={search}>Search</Button>
+        </div>
+        {found && found.length === 0 && <p className="text-sm text-ink-soft">No one found.</p>}
+        {found?.map((p) => (
+          <div key={p.id} className="flex items-center justify-between rounded-md border border-ink/10 p-2">
+            <span className="text-[15px] text-ink">{p.firstName} {p.lastName}{p.memberNumber ? ` · ${p.memberNumber}` : ''}</span>
+            <Button size="sm" onClick={() => add(p.id)}>Assign</Button>
+          </div>
+        ))}
+      </CardBody>
+    </Card>
+  );
+}
+
+function ActivityCard({ g }: { g: GroupView }) {
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="font-display text-lg font-semibold text-ink">Recent activity</h2>
+        <p className="text-sm text-ink-soft">Members added or removed, units, leaders, messages sent and attendance taken.</p>
+      </CardHeader>
+      <CardBody>
+        {g.activity.length === 0 ? (
+          <p className="text-[15px] text-ink-soft">Nothing yet. Changes from now on appear here.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-ink/10">
+            {g.activity.map((a) => (
+              <li key={a.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between sm:gap-4">
+                <span className="text-[15px] text-ink">{a.summary}</span>
+                <span className="shrink-0 text-sm text-ink-soft">{when(a.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </CardBody>
     </Card>

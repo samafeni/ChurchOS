@@ -13,6 +13,7 @@ interface TeamSummary {
   headLabel: string;
   isHod: boolean;
   isUnitLeader: boolean;
+  isOverseer?: boolean;
   myUnit: string | null;
   memberCount: number;
   hod: { firstName: string; lastName: string } | null;
@@ -33,6 +34,7 @@ function Section({ title, teams }: { title: string; teams: TeamSummary[] }) {
                   {t.memberCount} members{t.hod ? ` · ${t.kind === 'FELLOWSHIP' ? 'Head' : 'HOD'}: ${t.hod.firstName} ${t.hod.lastName}` : ''}
                 </p>
                 <div className="flex flex-wrap gap-2">
+                  {t.isOverseer && <Badge tone="gold">Minister in Charge</Badge>}
                   {t.isHod && <Badge tone="gold">{t.headLabel}</Badge>}
                   {t.isUnitLeader && t.myUnit && <Badge tone="green">{t.myUnit} leader</Badge>}
                   {!t.isUnitLeader && t.myUnit && <Badge>{t.myUnit}</Badge>}
@@ -73,8 +75,9 @@ export default function MyTeamsPage() {
         />
       ) : (
         <>
-          <Section title="Fellowship" teams={teams.filter((t) => t.kind === 'FELLOWSHIP')} />
-          <Section title="Departments" teams={teams.filter((t) => t.kind === 'DEPARTMENT')} />
+          <Section title="I'm Minister in Charge of" teams={teams.filter((t) => t.isOverseer)} />
+          <Section title="Fellowship" teams={teams.filter((t) => !t.isOverseer && t.kind === 'FELLOWSHIP')} />
+          <Section title="Departments" teams={teams.filter((t) => !t.isOverseer && t.kind === 'DEPARTMENT')} />
         </>
       )}
     </Container>

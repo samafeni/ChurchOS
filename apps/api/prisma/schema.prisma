@@ -396,6 +396,7 @@ model Person {
 
   roles                 PersonRole[]
   teamMemberships       TeamMembership[]
+  overseenTeams     TeamOverseer[]
   enrollments           Enrollment[]
   certificates          Certificate[]
   baptismRecord         BaptismRecord?
@@ -576,6 +577,33 @@ model MinistryTeam {
   trainingCourses TrainingCourse[]
   units           TeamUnit[]
   exclusions      TeamExclusion[]
+  overseers       TeamOverseer[]
+  activity        TeamActivity[]
+}
+
+// Minister in Charge of a department or fellowship. One person can oversee
+// several groups; they need not be a member.
+model TeamOverseer {
+  teamId    String
+  team      MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  since     DateTime     @default(now())
+
+  @@id([teamId, personId])
+  @@index([personId])
+}
+
+// What happened in a group, for its Minister in Charge and head to see.
+model TeamActivity {
+  id        String       @id @default(uuid())
+  teamId    String
+  team      MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  actorId   String?
+  summary   String
+  createdAt DateTime     @default(now())
+
+  @@index([teamId, createdAt])
 }
 
 // A named sub-group inside a department or fellowship, e.g. Choir → Singers.

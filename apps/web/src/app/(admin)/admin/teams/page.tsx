@@ -19,6 +19,7 @@ interface TeamRow {
   description: string | null;
   headLabel: string;
   hod: PersonRef | null;
+  ministersInCharge: PersonRef[];
   memberCount: number;
   units: { id: string; name: string }[];
 }
@@ -37,6 +38,9 @@ function GroupCard({ t }: { t: TeamRow }) {
         ) : (
           <Badge tone="gold">No {t.headLabel.toLowerCase()} yet</Badge>
         )}
+        <p className="text-sm text-ink-soft">
+          Minister in Charge: {t.ministersInCharge.length ? t.ministersInCharge.map((p) => `${p.firstName} ${p.lastName}`).join(', ') : 'not assigned'}
+        </p>
         <p className="text-sm text-ink-soft">
           {t.memberCount} member{t.memberCount === 1 ? '' : 's'} · {t.units.length} unit{t.units.length === 1 ? '' : 's'}
         </p>
@@ -70,7 +74,7 @@ export default function AdminTeamsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Fellowships &amp; departments</h1>
-          <p className="mt-1 text-sm text-ink-soft">Minister in Charge → Head of Fellowship / HOD → unit leaders → members.</p>
+          <p className="mt-1 text-sm text-ink-soft">Minister in Charge → Head of Fellowship / HOD → unit leaders → members. Open a group to assign its Minister in Charge.</p>
         </div>
         <Link href="/admin/teams/new"><Button>Add department or fellowship</Button></Link>
       </div>
