@@ -144,6 +144,94 @@ ${church.pastors.together}
 and your church family`,
 };
 
+// ---- Birthday and wedding anniversary: text, WhatsApp, church family ----
+// All editable in Admin › Communications › Templates.
+
+export const BIRTHDAY_GREETING_SMS: DefaultEmail = {
+  key: 'greeting.birthday.sms',
+  subject: '',
+  body: 'Happy birthday, {{firstName}}! We thank God for your life. May this new year bring you joy, good health and His favour. (Numbers 6:24-25) With love, Pastors Samuel & Christabel and your RCCG Carlisle Prayer Chapel family',
+};
+
+export const ANNIVERSARY_GREETING_SMS: DefaultEmail = {
+  key: 'greeting.wedding-anniversary.sms',
+  subject: '',
+  body: 'Happy wedding anniversary, {{firstName}}! We thank God for your marriage and pray He fills your home with love, peace and joy. (Mark 10:9) With love, Pastors Samuel & Christabel and your RCCG Carlisle Prayer Chapel family',
+};
+
+// Sent once the church's WhatsApp number and its Meta-approved greeting
+// templates are live. Changing this wording later means asking Meta to
+// approve the new version.
+export const BIRTHDAY_GREETING_WHATSAPP: DefaultEmail = {
+  key: 'greeting.birthday.whatsapp',
+  subject: '',
+  body: `🎉 *Happy birthday, {{firstName}}!* 🎂
+
+All of us at RCCG Carlisle Prayer Chapel thank God for your life.
+
+_"The Lord bless you and keep you; the Lord make his face shine on you and be gracious to you."_ (Numbers 6:24-25)
+
+May this new year bring you joy, good health and His favour in everything you do.
+
+With love,
+Pastor Samuel & Pastor Christabel Afeni
+and your church family 🙏`,
+};
+
+export const ANNIVERSARY_GREETING_WHATSAPP: DefaultEmail = {
+  key: 'greeting.wedding-anniversary.whatsapp',
+  subject: '',
+  body: `💍 *Happy wedding anniversary, {{firstName}}!* 🎉
+
+All of us at RCCG Carlisle Prayer Chapel thank God for your marriage.
+
+_"Therefore what God has joined together, let no one separate."_ (Mark 10:9)
+
+May He continue to fill your home with love, peace and joy.
+
+With love,
+Pastor Samuel & Pastor Christabel Afeni
+and your church family 🙏`,
+};
+
+// To everyone registered (not the celebrants), listing only celebrants who
+// let the church family know.
+export const CHURCH_FAMILY_CELEBRATION_EMAIL: DefaultEmail = {
+  key: 'greeting.church-family.email',
+  subject: "Let's celebrate together today ({{date}})",
+  body: `Dear {{firstName}},
+
+Today we celebrate members of our church family:
+
+{{list}}
+
+Please take a moment to reach out to them today with a call, a message or a word of encouragement, and greet them warmly on Sunday.
+
+"Rejoice with them that do rejoice." (Romans 12:15)
+
+With love,
+Pastor Samuel & Pastor Christabel Afeni
+RCCG Carlisle Prayer Chapel
+
+You can choose which messages you get: {{settingsLink}}`,
+};
+
+// Ready to post in the church WhatsApp community (sent to the pastors with
+// a one-tap share link; WhatsApp doesn't let a business number post there).
+export const COMMUNITY_CELEBRATION_WHATSAPP: DefaultEmail = {
+  key: 'greeting.community.whatsapp',
+  subject: '',
+  body: `🎉 *Celebrating today, {{date}}* 🎉
+
+{{list}}
+
+Church family, please join us in celebrating them! Send a message, give them a call or greet them warmly on Sunday. 🙏
+
+_"Rejoice with them that do rejoice."_ (Romans 12:15)
+
+Pastor Samuel & Pastor Christabel Afeni`,
+};
+
 export const PASTORS_DIGEST_EMAIL: DefaultEmail = {
   key: 'greeting.pastors-digest.email',
   subject: "Today's birthdays and anniversaries ({{date}})",
@@ -153,7 +241,9 @@ Celebrating today, {{date}}:
 
 {{list}}
 
-Each person on this list has been sent the church greeting by email and in their portal, unless they turned greetings off. A personal call or message goes a long way.
+Each person on this list has been sent the church greeting by email, text and in their portal, unless they turned greetings off. A personal call or message goes a long way.
+
+{{community}}
 
 ${church.name}`,
 };

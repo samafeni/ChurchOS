@@ -198,6 +198,7 @@ enum NotificationChannel {
   EMAIL
   SMS
   PORTAL
+  WHATSAPP
 }
 
 enum FeedbackType {

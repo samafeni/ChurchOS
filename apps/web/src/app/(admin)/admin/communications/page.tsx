@@ -52,6 +52,30 @@ const CHANNEL_OPTIONS = [
   { value: 'ALL', label: 'Everything: email, portal and text' },
 ];
 
+// Plain names and help for the templates people are likely to edit.
+const TEMPLATE_INFO: Record<string, { label: string; help: string }> = {
+  'greeting.birthday.email': { label: 'Birthday: email to the celebrant', help: '{{firstName}} is replaced with their first name.' },
+  'greeting.birthday.sms': { label: 'Birthday: text to the celebrant', help: '{{firstName}} = their first name. Keep under about 300 characters.' },
+  'greeting.birthday.whatsapp': { label: 'Birthday: WhatsApp to the celebrant', help: 'Sent once WhatsApp is approved. Changing it later needs Meta to approve the new wording.' },
+  'greeting.wedding-anniversary.email': { label: 'Wedding anniversary: email to the celebrant', help: '{{firstName}} is replaced with their first name.' },
+  'greeting.wedding-anniversary.sms': { label: 'Wedding anniversary: text to the celebrant', help: '{{firstName}} = their first name. Keep under about 300 characters.' },
+  'greeting.wedding-anniversary.whatsapp': { label: 'Wedding anniversary: WhatsApp to the celebrant', help: 'Sent once WhatsApp is approved. Changing it later needs Meta to approve the new wording.' },
+  'greeting.church-family.email': { label: 'Celebrations: email to the church family', help: '{{firstName}} = the reader, {{list}} = today’s celebrants, {{date}} = today, {{settingsLink}} = their settings page.' },
+  'greeting.community.whatsapp': { label: 'Celebrations: message for the WhatsApp community', help: 'Sent to the pastors each morning to forward. {{list}} = today’s celebrants, {{date}} = today. *bold* and _italics_ work in WhatsApp.' },
+  'greeting.pastors-digest.email': { label: 'Celebrations: morning list for the pastors', help: '{{date}}, {{list}} and {{community}} (the WhatsApp message with a share link).' },
+};
+const CHANNEL_LABEL: Record<string, string> = { EMAIL: 'Email', SMS: 'Text', PORTAL: 'Portal', WHATSAPP: 'WhatsApp' };
+
+function TemplateBody({ template }: { template: Template }) {
+  const [len, setLen] = useState(template.body.length);
+  return (
+    <>
+      <Textarea name="body" label="Message" rows={template.channel === 'SMS' ? 4 : 12} defaultValue={template.body} required onChange={(e) => setLen(e.target.value.length)} />
+      {template.channel === 'SMS' && <p className={`-mt-2 text-sm ${len > 300 ? 'text-red-700' : 'text-ink-soft'}`}>{len} characters{len > 300 ? ': too long, it will be cut' : ''}</p>}
+    </>
+  );
+}
+
 const STATUS_SEGMENT_OPTIONS = [
   { value: '', label: 'Any status' },
   { value: 'VISITOR', label: 'Visitor' },
@@ -346,9 +370,14 @@ export default function AdminCommunicationsPage() {
             <div key={template.key} className="rounded-md border border-ink/10 p-3">
               {editingTemplate?.key === template.key ? (
                 <form onSubmit={handleTemplateSave} className="flex flex-col gap-3">
-                  <p className="text-sm font-medium text-ink">{template.key}</p>
-                  <Input name="subject" label="Subject" defaultValue={template.subject ?? ''} />
-                  <Textarea name="body" label="Body" defaultValue={template.body} required />
+                  <p className="text-sm font-medium text-ink">{TEMPLATE_INFO[template.key]?.label ?? template.key}</p>
+                  {TEMPLATE_INFO[template.key] && <p className="-mt-2 text-sm text-ink-soft">{TEMPLATE_INFO[template.key].help}</p>}
+                  {template.channel === 'EMAIL' || template.channel === 'PORTAL' ? (
+                    <Input name="subject" label="Subject" defaultValue={template.subject ?? ''} />
+                  ) : (
+                    <input type="hidden" name="subject" value="" />
+                  )}
+                  <TemplateBody template={template} />
                   <div className="flex gap-2">
                     <Button type="submit" size="sm">Save</Button>
                     <Button type="button" intent="secondary" size="sm" onClick={() => setEditingTemplate(null)}>Cancel</Button>
@@ -357,8 +386,8 @@ export default function AdminCommunicationsPage() {
               ) : (
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-ink">{template.key}</p>
-                    <p className="text-sm text-ink-soft">{template.channel} {template.isDefault && '· default'}</p>
+                    <p className="text-sm font-medium text-ink">{TEMPLATE_INFO[template.key]?.label ?? template.key}</p>
+                    <p className="text-sm text-ink-soft">{CHANNEL_LABEL[template.channel] ?? template.channel}{template.isDefault ? ' · built-in wording' : ' · edited'}</p>
                   </div>
                   <Button size="sm" intent="secondary" onClick={() => setEditingTemplate(template)}>Edit</Button>
                 </div>

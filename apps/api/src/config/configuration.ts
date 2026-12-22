@@ -38,6 +38,9 @@ export default () => ({
     // The WhatsApp sender, e.g. whatsapp:+447000000000 (or the sandbox
     // whatsapp:+14155238886 while testing).
     whatsappFrom: process.env.TWILIO_WHATSAPP_FROM,
+    // Meta-approved WhatsApp greeting templates (Twilio Content SIDs, HX…).
+    waBirthdaySid: process.env.TWILIO_WA_BIRTHDAY_SID,
+    waAnniversarySid: process.env.TWILIO_WA_ANNIVERSARY_SID,
     // Only if Twilio calls a different address than <FRONTEND_URL>/api/assistant/whatsapp.
     webhookUrl: process.env.TWILIO_WEBHOOK_URL,
   },

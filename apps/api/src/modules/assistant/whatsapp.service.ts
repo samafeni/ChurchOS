@@ -29,6 +29,26 @@ export class WhatsAppService {
     return parts;
   }
 
+  /**
+   * A Meta-approved template (Twilio Content SID, starts HX), e.g. the
+   * birthday greeting. Works outside the 24-hour window. Variables fill
+   * {{1}}, {{2}}… in the approved wording.
+   */
+  async sendTemplate(toE164: string, contentSid: string, variables: Record<string, string>): Promise<boolean> {
+    const t = this.config.get('twilio');
+    if (!this.isConfigured || !/^HX[0-9a-f]{32}$/i.test(contentSid)) return false;
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${t.accountSid}/Messages.json`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${t.accountSid}:${t.authToken}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ To: `whatsapp:${toE164}`, From: t.whatsappFrom, ContentSid: contentSid, ContentVariables: JSON.stringify(variables) }).toString(),
+    }).catch(() => null);
+    if (!res?.ok) this.logger.warn(`WhatsApp template not sent: Twilio answered ${res?.status ?? 'no response'}`);
+    return !!res?.ok;
+  }
+
   /** Sends to an E.164 number; returns the Twilio message ids sent. */
   async send(toE164: string, text: string): Promise<string[]> {
     if (!this.isConfigured) {
