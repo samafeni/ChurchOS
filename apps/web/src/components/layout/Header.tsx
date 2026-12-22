@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { AnnouncementTicker } from './AnnouncementTicker';
 import { Logo } from './Logo';
 
 
@@ -31,7 +30,6 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
 
   return (
     <header className={cn('z-50 w-full text-ivory', overlay ? 'absolute inset-x-0 top-0' : 'relative bg-midnight')}>
-      <AnnouncementTicker />
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8 md:py-5">
         <Link href={homeHref} className="flex items-center gap-3 text-ivory no-underline">
           <Logo />
