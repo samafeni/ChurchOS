@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Pencil, Trash2, Users } from 'lucide-react';
 import { Container, Card, CardBody, Input, Select, Button, Spinner } from '@/components/ui';
@@ -45,6 +46,7 @@ const opt = (v: string) => (v.trim() === '' ? undefined : Math.max(0, parseInt(v
 // Ushers and protocol enter the head-count after each meeting. Saving the
 // same date and service again corrects that meeting's numbers.
 export function AttendanceEntry() {
+  const ask = useConfirm();
   const { portalFetch } = usePortalApi();
   const { person } = useAuth();
   const canDelete = (['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const).some((r) => person?.roles.includes(r));
@@ -102,7 +104,7 @@ export function AttendanceEntry() {
   }
 
   async function remove(r: AttendanceRecord) {
-    if (!window.confirm(`Delete the count for ${r.service} on ${formatDmy(r.date)}?`)) return;
+    if (!(await ask({ title: 'Delete this head count?', impact: `The ${r.service} count for ${formatDmy(r.date)} (${r.total} people) will be removed from attendance and the reports.`, confirmLabel: 'Delete count' }))) return;
     await portalFetch(`/attendance/${r.id}`, { method: 'DELETE' });
     await load();
   }

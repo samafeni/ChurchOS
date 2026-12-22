@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
 import { formatDmy } from '@/lib/format';
@@ -333,6 +334,7 @@ function GiftStatus({ h, remaining }: { h: Household; remaining: number }) {
 // One adult in the household. Adults without their own account can be
 // corrected here; anyone but you can be taken out of the household.
 function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Member; iAmHead: boolean; startEditing: boolean; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
+  const ask = useConfirm();
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const canEdit = !m.isYou && !m.hasAccount;
@@ -364,7 +366,7 @@ function AdultDetails({ m, iAmHead, startEditing, onDone, onCancel }: { m: Membe
     }
   }
   async function remove() {
-    if (!window.confirm(`Take ${m.firstName} out of your household? They stay on the church's records.`)) return;
+    if (!(await ask({ title: `Take ${m.firstName} out of your household?`, impact: [`${m.firstName} will no longer be linked to your household or appear in your family tree.`, "They stay on the church's records with their own account."], confirmLabel: 'Remove from household' }))) return;
     try {
       const v = await portalFetch<HouseholdView>(`/people/me/household/members/${m.id}`, { method: 'DELETE' });
       onDone(v, `${m.firstName} is no longer in your household.`);
@@ -510,6 +512,7 @@ function PeopleList({
 }
 
 function ChildDetails({ child, startEditing, onDone, onCancel }: { child: Child; startEditing: boolean; onDone: (v: HouseholdView, msg: string) => void; onCancel: () => void }) {
+  const ask = useConfirm();
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const [edit, setEdit] = useState(startEditing);
@@ -534,7 +537,7 @@ function ChildDetails({ child, startEditing, onDone, onCancel }: { child: Child;
     }
   }
   async function remove() {
-    if (!window.confirm(`Remove ${child.firstName} from your household?`)) return;
+    if (!(await ask({ title: `Remove ${child.firstName} from your household?`, impact: `${child.firstName}'s record (name, date of birth and Sunday School details) will be deleted.`, confirmLabel: 'Remove child' }))) return;
     try {
       const v = await portalFetch<HouseholdView>(`/people/me/household/children/${child.id}`, { method: 'DELETE' });
       onDone(v, `${child.firstName} has been removed.`);

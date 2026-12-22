@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Card, CardHeader, CardBody, Button } from '@/components/ui';
@@ -28,6 +29,7 @@ export function AccessRoles({ personId }: { personId: string }) {
   const { portalFetch } = usePortalApi();
   const { person } = useAuth();
   const canEdit = person?.roles.includes('SUPER_ADMIN') ?? false;
+  const ask = useConfirm();
   const [state, setState] = useState<RolesState | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -47,6 +49,16 @@ export function AccessRoles({ personId }: { personId: string }) {
   }
 
   async function save() {
+    const removed = (state?.roles ?? []).filter((r) => !selected.includes(r));
+    if (removed.length) {
+      const names = removed.map((r) => r.replace(/_/g, ' ').toLowerCase()).join(', ');
+      const ok = await ask({
+        title: `Remove ${removed.length === 1 ? 'this role' : 'these roles'}?`,
+        impact: `They will lose ${names} access, and everything that role lets them see or do, the next time they sign in.`,
+        confirmLabel: 'Remove access',
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setMessage(null);
     try {
