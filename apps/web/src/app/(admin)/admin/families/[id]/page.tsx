@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -33,12 +34,12 @@ const MARITAL_CHOICES = [
 ];
 
 export default function AdminFamilyDetailPage() {
+  const ask = useConfirm();
   const { id } = useParams<{ id: string }>();
   const { portalFetch } = usePortalApi();
   const router = useRouter();
   const { person } = useAuth();
   const canDelete = (['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const).some((r) => person?.roles.includes(r));
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [family, setFamily] = useState<Family | null>(null);
@@ -75,6 +76,15 @@ export default function AdminFamilyDetailPage() {
 
   async function handleDelete() {
     setDeleteError(null);
+    const ok = await ask({
+      title: `Delete "${family?.householdName ?? 'this household'}"?`,
+      impact: [
+        'Adults stay on the system with their member numbers but are no longer in a household.',
+        'Children\'s records and pending invites in this household are deleted, and the welcome gift code stops working.',
+      ],
+      confirmLabel: 'Delete household',
+    });
+    if (!ok) return;
     try {
       await portalFetch(`/families/${id}`, { method: 'DELETE' });
       router.push('/admin/families');
@@ -101,6 +111,8 @@ export default function AdminFamilyDetailPage() {
   }
 
   async function removeMember(personId: string) {
+    const m = family?.members.find((x) => x.id === personId);
+    if (!(await ask({ title: `Remove ${m ? m.firstName + ' ' + m.lastName : 'this person'} from the household?`, impact: ['They are unlinked from this household and its welcome gift count.', 'They stay on the system with their member number.'], confirmLabel: 'Remove from household' }))) return;
     await portalFetch(`/people/${personId}`, { method: 'PATCH', body: JSON.stringify({ familyId: null, familyRole: null }) });
     await load();
   }
@@ -137,7 +149,8 @@ export default function AdminFamilyDetailPage() {
   }
 
   async function removeChild(childId: string) {
-    if (!confirm('Remove this dependent record?')) return;
+    const c = family?.children?.find((x) => x.id === childId);
+    if (!(await ask({ title: `Delete ${c ? c.firstName + "'s" : 'this'} dependent record?`, impact: 'The child\'s name, date of birth and details are deleted from this household.', confirmLabel: 'Delete record' }))) return;
     await portalFetch(`/families/${id}/children/${childId}`, { method: 'DELETE' });
     await load();
   }
@@ -346,15 +359,9 @@ export default function AdminFamilyDetailPage() {
             </p>
             {family.giftCollectedAt ? (
               <p className="text-[15px] font-semibold text-ink">This household has redeemed its welcome gift, so it is kept.</p>
-            ) : !confirmDelete ? (
-              <div>
-                <Button type="button" intent="danger" onClick={() => setConfirmDelete(true)}>Delete household</Button>
-              </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-[15px] font-semibold text-ink">Delete &ldquo;{family.householdName}&rdquo;?</span>
-                <Button type="button" intent="danger" onClick={handleDelete}>Yes, delete</Button>
-                <Button type="button" intent="secondary" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+              <div>
+                <Button type="button" intent="danger" onClick={handleDelete}>Delete household</Button>
               </div>
             )}
             {deleteError && <p className="text-[15px] text-red-700">{deleteError}</p>}

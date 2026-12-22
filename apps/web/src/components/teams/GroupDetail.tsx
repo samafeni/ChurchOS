@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Mail, Phone, Users, CalendarCheck, Send, Plus, Trash2, Pencil } from 'lucide-react';
 import { Card, CardHeader, CardBody, Input, Textarea, Button, Avatar, Badge, Spinner } from '@/components/ui';
@@ -198,6 +199,7 @@ function MessageCard({ g, send }: { g: GroupView; send: Fetch }) {
 }
 
 function UnitsCard({ g, send, reload, onAttendance, canTake }: { g: GroupView; send: Fetch; reload: () => Promise<void>; onAttendance: (id: string) => void; canTake: (id: string) => boolean }) {
+  const ask = useConfirm();
   const [name, setName] = useState('');
   const [err, setErr] = useState<string | null>(null);
 
@@ -219,7 +221,7 @@ function UnitsCard({ g, send, reload, onAttendance, canTake }: { g: GroupView; s
     await reload();
   }
   async function remove(u: Unit) {
-    if (!confirm(`Remove the ${u.name} unit? Its members stay in ${g.name}, just without a unit.`)) return;
+    if (!(await ask({ title: `Delete the ${u.name} unit?`, impact: [`The unit, its unit leader role and its attendance records will be deleted.`, `Its members stay in ${g.name}, just without a unit.`], confirmLabel: 'Delete unit' }))) return;
     await send(`/ministry-teams/${g.id}/units/${u.id}`, { method: 'DELETE' });
     await reload();
   }
@@ -352,6 +354,7 @@ function AttendanceCard({ teamId, unitId, send, onClose }: { teamId: string; uni
 }
 
 function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const ask = useConfirm();
   const [filter, setFilter] = useState('');
   const [q, setQ] = useState('');
   const [found, setFound] = useState<(PersonRef & { memberNumber: string | null })[] | null>(null);
@@ -373,7 +376,7 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
   }
   async function remove(m: Member) {
     const note = g.autoRule ? ' They will not be added back automatically.' : '';
-    if (!confirm(`Remove ${m.firstName} ${m.lastName} from ${g.name}?${note}`)) return;
+    if (!(await ask({ title: `Remove ${m.firstName} ${m.lastName} from ${g.name}?`, impact: [`They lose access to this group's page, messages and meetings, and any unit or position they hold here.${note}`], confirmLabel: 'Remove member' }))) return;
     await send(`/ministry-teams/${g.id}/members/${m.id}`, { method: 'DELETE' });
     await reload();
   }
@@ -484,6 +487,7 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
 }
 
 function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const ask = useConfirm();
   const [q, setQ] = useState('');
   const [found, setFound] = useState<(PersonRef & { memberNumber: string | null })[] | null>(null);
   async function search() {
@@ -499,7 +503,7 @@ function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
     await reload();
   }
   async function remove(p: PersonRef) {
-    if (!confirm(`Remove ${p.firstName} ${p.lastName} as Minister in Charge of ${g.name}?`)) return;
+    if (!(await ask({ title: `Remove ${p.firstName} ${p.lastName} as Minister in Charge?`, impact: `They will no longer oversee ${g.name}, approve its appointments or see its activity.`, confirmLabel: 'Remove Minister in Charge' }))) return;
     await send(`/ministry-teams/${g.id}/overseers/${p.id}`, { method: 'DELETE' });
     await reload();
   }
@@ -683,6 +687,7 @@ function RequestsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
 }
 
 function PositionsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const ask = useConfirm();
   const [name, setName] = useState('');
   const edit = !!g.canEditGroup;
   async function add() {
@@ -698,7 +703,7 @@ function PositionsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload:
     await reload();
   }
   async function remove(id: string, n: string) {
-    if (!confirm(`Remove the position ${n}?`)) return;
+    if (!(await ask({ title: `Delete the position ${n}?`, impact: 'The position is deleted and everyone holding it loses that title in this group.', confirmLabel: 'Delete position' }))) return;
     await send(`/ministry-teams/${g.id}/positions/${id}`, { method: 'DELETE' });
     await reload();
   }
@@ -757,6 +762,7 @@ function PositionsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload:
 }
 
 function MeetingsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const ask = useConfirm();
   const canBookAll = g.canManage;
   const units = canBookAll ? g.units : g.units.filter((u) => u.id === g.ledUnitId);
   const canBook = canBookAll || !!g.ledUnitId;
@@ -791,7 +797,7 @@ function MeetingsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
     }
   }
   async function cancel(id: string, title: string) {
-    if (!confirm(`Cancel "${title}"? Everyone invited will be told.`)) return;
+    if (!(await ask({ title: `Cancel "${title}"?`, impact: 'The meeting is removed and everyone invited (and guardians of under-18s) will be told it is cancelled.', confirmLabel: 'Cancel meeting' }))) return;
     await send(`/ministry-teams/${g.id}/meetings/${id}`, { method: 'DELETE' });
     await reload();
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge } from '@/components/ui';
@@ -66,6 +67,7 @@ const PASTORAL_OPTIONS = [
 ];
 
 export default function AdminPersonDetailPage() {
+  const ask = useConfirm();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { portalFetch } = usePortalApi();
@@ -139,9 +141,17 @@ export default function AdminPersonDetailPage() {
   }
 
   async function handleAnonymize() {
-    if (!confirm('This permanently anonymizes this person\'s personal data (GDPR right-to-erasure). This cannot be undone. Continue?')) {
+    if (
+      !(await ask({
+        title: `Anonymise ${person?.firstName ?? ''} ${person?.lastName ?? ''}?`,
+        impact: [
+          'Their name, contact details, address and date of birth are wiped, all their access is removed and they are signed out everywhere.',
+          'Giving records are kept for the accounts, without their identity (UK GDPR right to erasure).',
+        ],
+        confirmLabel: 'Anonymise',
+      }))
+    )
       return;
-    }
     await portalFetch(`/people/${id}`, { method: 'DELETE' });
     router.push('/admin/people');
   }

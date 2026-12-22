@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Textarea, Select, Button, Badge, Spinner } from '@/components/ui';
@@ -52,6 +53,7 @@ function toDatetimeLocal(iso: string): string {
 }
 
 export default function AdminEventDetailPage() {
+  const ask = useConfirm();
   const { id } = useParams<{ id: string }>();
   const { portalFetch } = usePortalApi();
 
@@ -101,7 +103,7 @@ export default function AdminEventDetailPage() {
   }
 
   async function handleCancel() {
-    if (!confirm('Cancel this event? Everyone who booked a place will be told by email and in their portal.')) return;
+    if (!(await ask({ title: 'Cancel this event?', impact: 'It comes off the website and everyone who booked a place is told by email and in their portal.', confirmLabel: 'Cancel event' }))) return;
     await portalFetch(`/events/${id}/cancel`, { method: 'POST' });
     await load();
   }
