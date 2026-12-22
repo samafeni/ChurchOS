@@ -37,6 +37,7 @@ export interface GroupView {
   handoverUntil: string | null;
   hod: PersonRef | null;
   ministersInCharge: PersonRef[];
+  smsEnabled?: boolean;
   isOverseer: boolean;
   canAssignMinister: boolean;
   activity: { id: string; summary: string; createdAt: string }[];
@@ -125,6 +126,7 @@ function MessageCard({ g, send }: { g: GroupView; send: Fetch }) {
   const [to, setTo] = useState(options[0]?.value ?? '');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [text, setText] = useState(false);
   const [state, setState] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -133,8 +135,8 @@ function MessageCard({ g, send }: { g: GroupView; send: Fetch }) {
     if (!confirm(`Send this to ${options.find((o) => o.value === to)?.label}?`)) return;
     setBusy(true);
     try {
-      const r = await send<{ sent: number }>(`/ministry-teams/${g.id}/message`, { method: 'POST', body: JSON.stringify({ subject, body, unitId: to || undefined }) });
-      setState(`Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'} by email and portal message.`);
+      const r = await send<{ sent: number }>(`/ministry-teams/${g.id}/message`, { method: 'POST', body: JSON.stringify({ subject, body, unitId: to || undefined, sms: text }) });
+      setState(`Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'} by email and portal message${text ? ', and as a text to those with a mobile' : ''}.`);
       setSubject('');
       setBody('');
     } catch {
@@ -161,6 +163,15 @@ function MessageCard({ g, send }: { g: GroupView; send: Fetch }) {
         {options.length === 1 && <p className="text-[15px] text-ink-soft">To: {options[0].label}</p>}
         <Input label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} />
         <Textarea label="Message" rows={4} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} />
+        {g.smsEnabled && (
+          <label className="flex items-start gap-3 text-[15px] text-ink">
+            <input type="checkbox" className="mt-1 h-5 w-5" checked={text} onChange={(e) => setText(e.target.checked)} />
+            <span>
+              Also send as a text
+              <span className="block text-sm text-ink-soft">Keep it short: texts are cut at about 250 characters. Each text costs the church a few pence.</span>
+            </span>
+          </label>
+        )}
         {state && <p className="text-[15px] text-ink-soft" role="status">{state}</p>}
         <div><Button onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Send'}</Button></div>
       </CardBody>

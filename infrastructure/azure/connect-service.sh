@@ -5,6 +5,7 @@
 #
 # Run in Azure Cloud Shell (Bash), from the repo root:
 #   bash infrastructure/azure/connect-service.sh twilio    # text messages
+#   bash infrastructure/azure/connect-service.sh sms-sender  # texts from the name RCCGCPC
 #   bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes)
 #   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
 #   bash infrastructure/azure/connect-service.sh assistant # Pastor's Assistant: Claude key + WhatsApp sender
@@ -39,6 +40,20 @@ case "$SERVICE" in
     store twilio-auth-token "$TOKEN"
     az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
       "TWILIO_ACCOUNT_SID=$SID" "TWILIO_PHONE_NUMBER=$FROM" "TWILIO_AUTH_TOKEN=secretref:twilio-auth-token"
+    ;;
+  sms-sender)
+    # One-way texts from the name RCCGCPC (no number needed; people can't reply).
+    # Uses the Twilio account already connected for the Pastor's Assistant.
+    HAS=$(az containerapp show -g "$RG" -n "$APP" --query "length(properties.template.containers[0].env[?name=='TWILIO_ACCOUNT_SID' || name=='TWILIO_AUTH_TOKEN'])" -o tsv)
+    if [ "$HAS" != "2" ]; then echo "Twilio isn't connected yet: run 'bash infrastructure/azure/connect-service.sh twilio' first."; exit 1; fi
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "TWILIO_SENDER_ID=RCCGCPC"
+    echo "Done. Texts now send from RCCGCPC. The API restarts in about a minute."
+    ;;
+  sms-number)
+    # After Twilio approves the UK number: replies and two-way texts use it.
+    read -rp "The church's Twilio number (+44...): " NUM
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "TWILIO_PHONE_NUMBER=$NUM"
+    echo "Done. The API restarts in about a minute."
     ;;
   address)
     echo "Postcode search (Ideal Postcodes). Find the API key (starts ak_) in your Ideal Postcodes dashboard."
@@ -90,7 +105,7 @@ case "$SERVICE" in
     az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "AZURE_STORAGE_CONNECTION_STRING=secretref:testimony-storage-connection"
     ;;
   *)
-    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|address|xero|assistant|storage"; exit 1 ;;
+    echo "Usage: bash infrastructure/azure/connect-service.sh twilio|sms-sender|sms-number|address|xero|assistant|storage"; exit 1 ;;
 esac
 
 echo "Done. The API restarts with $SERVICE switched on in about a minute."

@@ -26,13 +26,28 @@ export class SmsService {
 
   get isConfigured(): boolean {
     const t = this.config.get('twilio');
-    return Boolean(t?.accountSid && t?.authToken && t?.phoneNumber);
+    return Boolean(t?.accountSid && t?.authToken && SmsService.sender(t));
+  }
+
+  /** "RCCGCPC" (one-way sender name) if set, otherwise the church's Twilio number. */
+  static sender(t: { senderId?: string; phoneNumber?: string } | undefined): string | null {
+    const id = t?.senderId?.trim();
+    if (id && /^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$/.test(id)) return id;
+    return t?.phoneNumber?.trim() || null;
   }
 
   // Texts are kept to one or two SMS segments: about 300 characters.
   static fit(text: string): string {
     const clean = text.replace(/\s+/g, ' ').trim();
     return clean.length <= 300 ? clean : `${clean.slice(0, 297).trimEnd()}…`;
+  }
+
+  /** A notice text that ends with how to stop texts, still within ~300 characters. */
+  static withStop(text: string): string {
+    const stop = ' Stop texts: rccgcarlisle.org/portal/settings';
+    const clean = text.replace(/\s+/g, ' ').trim();
+    const room = 300 - stop.length;
+    return (clean.length <= room ? clean : `${clean.slice(0, room - 1).trimEnd()}…`) + stop;
   }
 
   async send(sms: OutgoingSms): Promise<boolean> {
@@ -48,7 +63,7 @@ export class SmsService {
           Authorization: `Basic ${Buffer.from(`${t.accountSid}:${t.authToken}`).toString('base64')}`,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: new URLSearchParams({ To: to, From: t.phoneNumber, Body: body }).toString(),
+        body: new URLSearchParams({ To: to, From: SmsService.sender(t)!, Body: body }).toString(),
       });
       const ok = res.ok;
       if (!ok) this.logger.warn(`SMS "${sms.templateKey}" not sent: Twilio answered ${res.status}`);

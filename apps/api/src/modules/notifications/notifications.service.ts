@@ -47,7 +47,9 @@ export const SEND_SPACING_MS = 2500;
 // What a member gets until they choose otherwise. Follow-up and prayer
 // check-ins also go by text once SMS is switched on.
 export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
-  ANNOUNCEMENT: ['EMAIL', 'PORTAL'],
+  // Texts only go out when a message is sent "also as a text"; members can
+  // switch them off in Settings (church notices to members, UK PECR).
+  ANNOUNCEMENT: ['EMAIL', 'PORTAL', 'SMS'],
   BIRTHDAY_ANNIVERSARY: ['EMAIL', 'PORTAL'],
   FOLLOW_UP: ['EMAIL', 'PORTAL', 'SMS'],
   PRAYER: ['EMAIL', 'PORTAL', 'SMS'],
@@ -252,6 +254,11 @@ export class NotificationsService {
     // A type the member has never set (e.g. one added later) uses the default.
     const p = (prefs as Record<string, string[]> | null) ?? DEFAULT_NOTIFICATION_PREFERENCES;
     return (p[type] ?? DEFAULT_NOTIFICATION_PREFERENCES[type] ?? []).includes(channel);
+  }
+
+  /** Texts can be sent (Twilio set up with a sender name or number). */
+  get smsEnabled(): boolean {
+    return this.sms.isConfigured;
   }
 
   get portalUrl(): string {
