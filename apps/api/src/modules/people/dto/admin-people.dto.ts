@@ -1,5 +1,5 @@
 import { IsPhone } from '../../../common/validation/phone';
-import { IsBoolean, IsDateString, IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
 import { Gender, PersonStatus, LifecycleStage, PastoralStatus, FamilyRole } from '@prisma/client';
 
 export class CreatePersonAdminDto {
@@ -45,6 +45,11 @@ export class UpdatePersonAdminDto {
   @IsOptional()
   @IsEnum(Gender)
   gender?: Gender;
+
+  // Fellowship placement depends on these (church decision 22/12/2026).
+  @IsOptional()
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus?: string;
 
   @IsOptional()
   @IsPhone()

@@ -5,7 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { CheckCircle2 } from 'lucide-react';
 import { Container, Card, CardHeader, CardBody, Input, Select, Button, Avatar, Spinner } from '@/components/ui';
+import Link from 'next/link';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { SexMaritalEditor } from '@/components/admin/SexMaritalEditor';
 import { formatDate, formatDmy } from '@/lib/format';
 import type { Family, PersonSummary, FamilyRole } from '@churchos/shared-types';
 
@@ -213,12 +215,23 @@ export default function AdminFamilyDetailPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {family.members.map((member) => (
-                <li key={member.id} className="flex items-center justify-between gap-3 rounded-md border border-ink/10 p-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar firstName={member.firstName} lastName={member.lastName} photoUrl={member.photoUrl} size="sm" />
+                <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ink/10 p-3">
+                  <div className="flex items-start gap-3">
+                    <Link href={`/admin/people/${member.id}`} title="Open and edit details">
+                      <Avatar firstName={member.firstName} lastName={member.lastName} photoUrl={member.photoUrl} size="sm" />
+                    </Link>
                     <div>
-                      <p className="font-medium text-ink">{member.firstName} {member.lastName}</p>
+                      <Link href={`/admin/people/${member.id}`} className="font-medium text-ink underline-offset-2 hover:underline">
+                        {member.firstName} {member.lastName}
+                      </Link>
                       <p className="text-sm text-ink-soft">{member.email}</p>
+                      <div className="mt-2">
+                        <SexMaritalEditor
+                          personId={member.id}
+                          gender={(member as { gender?: string }).gender}
+                          maritalStatus={(member as { maritalStatus?: string | null }).maritalStatus}
+                        />
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

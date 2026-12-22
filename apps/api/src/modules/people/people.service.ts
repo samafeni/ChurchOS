@@ -753,6 +753,7 @@ export class PeopleService {
     status?: string;
     pastoralStatus?: string;
     teamId?: string;
+    missing?: boolean;
   }) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 25, 100);
@@ -764,6 +765,7 @@ export class PeopleService {
       ...(params.status ? { status: params.status as PersonStatus } : {}),
       ...(params.pastoralStatus ? { pastoralStatus: params.pastoralStatus as never } : {}),
       ...(params.teamId ? { teamMemberships: { some: { teamId: params.teamId } } } : {}),
+      ...(params.missing ? { AND: [{ OR: [{ gender: 'NOT_SPECIFIED' }, { maritalStatus: null }] }] } : {}),
       ...(params.q
         ? {
             OR: [

@@ -10,6 +10,7 @@ import { VulnerableFlag } from '@/components/admin/VulnerableFlag';
 import { FollowUpHistory } from '@/components/admin/FollowUpHistory';
 import { formatDate } from '@/lib/format';
 import { joinedLabel } from '@/components/forms/JoinedMonth';
+import { GENDER_OPTIONS, MARITAL_OPTIONS } from '@/components/admin/SexMaritalEditor';
 
 interface AdminPerson {
   id: string;
@@ -20,6 +21,7 @@ interface AdminPerson {
   email: string;
   phone: string | null;
   gender: string;
+  maritalStatus: string | null;
   dateOfBirth: string | null;
   status: string;
   lifecycleStage: string;
@@ -105,6 +107,8 @@ export default function AdminPersonDetailPage() {
           email: formData.get('email'),
           phone: formData.get('phone') || undefined,
           dateOfBirth: formData.get('dateOfBirth') || undefined,
+          gender: formData.get('gender') || undefined,
+          maritalStatus: formData.get('maritalStatus') || undefined,
           status: formData.get('status'),
           lifecycleStage: formData.get('lifecycleStage'),
           pastoralStatus: formData.get('pastoralStatus'),
@@ -170,6 +174,8 @@ export default function AdminPersonDetailPage() {
               <Input name="email" type="email" label="Email" defaultValue={person.email} required />
               <Input name="phone" type="tel" label="Phone" defaultValue={person.phone ?? ''} />
               <Input name="dateOfBirth" type="date" label="Date of birth" defaultValue={person.dateOfBirth?.slice(0, 10) ?? ''} />
+              <Select name="gender" label="Gender" options={[{ value: '', label: 'Choose…' }, ...GENDER_OPTIONS]} defaultValue={person.gender === 'NOT_SPECIFIED' ? '' : person.gender} />
+              <Select name="maritalStatus" label="Marital status" options={[{ value: '', label: 'Choose…' }, ...MARITAL_OPTIONS]} defaultValue={person.maritalStatus ?? ''} />
               <Select name="status" label="Status" options={STATUS_OPTIONS} defaultValue={person.status} />
               <Select name="lifecycleStage" label="Lifecycle stage" options={LIFECYCLE_OPTIONS} defaultValue={person.lifecycleStage} />
               <Select name="pastoralStatus" label="Pastoral status" options={PASTORAL_OPTIONS} defaultValue={person.pastoralStatus} />

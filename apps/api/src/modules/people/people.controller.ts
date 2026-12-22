@@ -111,8 +111,10 @@ export class PeopleController {
     @Query('status') status?: string,
     @Query('pastoralStatus') pastoralStatus?: string,
     @Query('teamId') teamId?: string,
+    @Query('missing') missing?: string,
   ) {
     return this.peopleService.findAllAdmin({
+      missing: missing === '1',
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
       q,

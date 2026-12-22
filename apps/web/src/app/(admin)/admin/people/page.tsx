@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Container, Card, Input, Select, Button, Badge, PastoralStatusBadge, Avatar, Spinner, EmptyState } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { SexMaritalEditor } from '@/components/admin/SexMaritalEditor';
 import type { PersonStatus, PastoralStatus } from '@churchos/shared-types';
 
 interface AdminPersonRow {
@@ -15,6 +16,8 @@ interface AdminPersonRow {
   status: PersonStatus;
   pastoralStatus: PastoralStatus;
   photoUrl: string | null;
+  gender?: string;
+  maritalStatus?: string | null;
 }
 
 interface PeoplePage {
@@ -49,6 +52,7 @@ export default function AdminPeoplePage() {
   const [status, setStatus] = useState('');
   const [pastoralStatus, setPastoralStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [missing, setMissing] = useState(false);
 
   // Menu links such as "New members" open this page already filtered.
   useEffect(() => {
@@ -61,9 +65,10 @@ export default function AdminPeoplePage() {
     if (q) params.set('q', q);
     if (status) params.set('status', status);
     if (pastoralStatus) params.set('pastoralStatus', pastoralStatus);
+    if (missing) params.set('missing', '1');
     const data = await portalFetch<PeoplePage>(`/people?${params.toString()}`);
     setResult(data);
-  }, [portalFetch, q, status, pastoralStatus, page]);
+  }, [portalFetch, q, status, pastoralStatus, missing, page]);
 
   useEffect(() => {
     load();
@@ -107,6 +112,18 @@ export default function AdminPeoplePage() {
           }}
         />
       </div>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={missing}
+          onChange={(e) => {
+            setPage(1);
+            setMissing(e.target.checked);
+          }}
+          className="h-4 w-4 rounded border-ink/20"
+        />
+        Only people missing gender or marital status
+      </label>
 
       {!result ? (
         <div className="flex justify-center py-16">
@@ -120,6 +137,7 @@ export default function AdminPeoplePage() {
             <thead className="border-b border-ink/10 text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Gender &amp; marital status</th>
                 <th className="px-4 py-3 font-medium">Member No.</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Pastoral</th>
@@ -136,6 +154,9 @@ export default function AdminPeoplePage() {
                         <p className="text-ink-soft">{person.email}</p>
                       </div>
                     </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    <SexMaritalEditor personId={person.id} gender={person.gender} maritalStatus={person.maritalStatus} />
                   </td>
                   <td className="px-4 py-3 text-ink-soft">{person.memberNumber ?? '—'}</td>
                   <td className="px-4 py-3">
