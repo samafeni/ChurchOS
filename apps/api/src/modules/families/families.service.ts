@@ -32,8 +32,10 @@ export class FamiliesService {
     private readonly registration: FamilyRegistrationService,
   ) {}
 
+  // The admin list loads every household (search happens on the page), so
+  // older households such as the pastors' are never cut off.
   async findAll(page = 1, limit = 25) {
-    const take = Math.min(limit, 100);
+    const take = Math.min(limit, 1000);
     return this.prisma.family.findMany({
       skip: (page - 1) * take,
       take,
