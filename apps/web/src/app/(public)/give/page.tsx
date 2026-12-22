@@ -37,7 +37,7 @@ export default function GivePage() {
             Together, we build <Accent>for tomorrow.</Accent>
           </>
         }
-        image={{ src: '/images/hero-lake.jpg', alt: 'The church family together at a summer picnic', position: 'center 60%' }}
+        image={{ src: '/images/congregation-joy.jpg', alt: 'Members of the congregation smiling during a service', position: 'center 40%' }}
         lede="Give your tithes, offerings and gifts in the way that suits you: through Stewardship, or straight to our bank account."
       />
 

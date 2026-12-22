@@ -28,7 +28,7 @@ export default function AboutPage() {
           </>
         }
         lede="Different languages, different stories, one family, gathered in the heart of Cumbria since June 2023."
-        image={{ src: '/images/worship.jpg', alt: 'Members worshipping together at Botcherby Community Centre', position: '60% center' }}
+        image={{ src: '/images/welcome-botcherby.jpg', alt: 'Worship at Botcherby Community Centre', position: 'center 40%' }}
       />
 
       {/* Story — from the church's own About page */}

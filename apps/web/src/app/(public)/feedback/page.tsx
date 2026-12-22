@@ -10,7 +10,7 @@ export default function FeedbackPage() {
       <PageHero
         eyebrow="FEEDBACK"
         title={<>Help us <Accent>serve you better.</Accent></>}
-        image={{ src: '/images/baptism.jpg', alt: 'Members of the church family together', position: 'center 25%' }}
+        image={{ src: '/images/fellowship-standing.jpg', alt: 'Members of the church family together at a service', position: 'center 30%' }}
         lede="Tell us what's working, what isn't, and what you'd love to see."
       />
       <FormLayout

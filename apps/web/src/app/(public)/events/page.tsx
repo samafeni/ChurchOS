@@ -27,7 +27,7 @@ export default async function EventsPage() {
         eyebrow="EVENTS"
         title={<>What&apos;s <Accent>coming up.</Accent></>}
         lede="Everything happening at RCCG Carlisle Prayer Chapel, in person and online."
-        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
+        image={{ src: '/images/choir-celebration.jpg', alt: 'The choir leading a celebration service', position: 'center 15%' }}
       />
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
 

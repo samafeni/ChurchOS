@@ -13,7 +13,7 @@ export default function GiftAidPage() {
       <PageHero
         eyebrow="GIFT AID"
         title={<>Make your gift <Accent>go further.</Accent></>}
-        image={{ src: '/images/outing.jpg', alt: 'Church members on a summer outing', position: 'center 40%' }}
+        image={{ src: '/images/congregation-listening.jpg', alt: 'Members listening during a Sunday service', position: 'center 35%' }}
         lede="If you pay UK tax, Gift Aid adds 25p to every £1 you give, at no cost to you."
       />
       <section className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
