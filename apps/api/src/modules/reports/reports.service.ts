@@ -24,10 +24,14 @@ export function splitAgeGroups(
   kids: { gender?: string; dateOfBirth: Date | null }[],
   now: Date,
 ) {
-  const g = { men: 0, women: 0, children: 0, notSpecified: 0 };
+  // Separate groups, each person counted once: children under 13, teens
+  // 13-17, youths 18-25, then men and women (26+, or no date of birth).
+  const g = { men: 0, women: 0, youths: 0, teens: 0, children: 0, notSpecified: 0 };
   const add = (gender: string | undefined, dob: Date | null) => {
     const age = dob ? ageOn(dob, now) : null;
     if (age !== null && age < 13) g.children++;
+    else if (age !== null && age < 18) g.teens++;
+    else if (age !== null && age <= 25) g.youths++;
     else if (gender === 'MALE') g.men++;
     else if (gender === 'FEMALE') g.women++;
     else g.notSpecified++;

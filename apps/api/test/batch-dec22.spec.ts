@@ -125,21 +125,24 @@ describe('prayer', () => {
 describe('dashboard age groups', () => {
   const now = new Date('2026-12-22T12:00:00Z');
   const d = (s: string) => new Date(`${s}T00:00:00Z`);
-  it('counts men and women 13+, children under 13, household children included', () => {
+  it('counts children <13, teens 13-17, youths 18-25, men and women 26+, household children included', () => {
     const g = splitAgeGroups(
       [
-        { gender: 'MALE', dateOfBirth: d('1980-05-01') },
-        { gender: 'FEMALE', dateOfBirth: null },
-        { gender: 'FEMALE', dateOfBirth: d('2010-01-01') }, // 16: a woman
+        { gender: 'MALE', dateOfBirth: d('1980-05-01') }, // man
+        { gender: 'FEMALE', dateOfBirth: null }, // no age: woman
+        { gender: 'FEMALE', dateOfBirth: d('2010-01-01') }, // 16: teen
+        { gender: 'MALE', dateOfBirth: d('2001-12-22') }, // 25 today: youth
+        { gender: 'FEMALE', dateOfBirth: d('2000-12-21') }, // 26: woman
+        { gender: 'MALE', dateOfBirth: d('2008-12-22') }, // 18 today: youth
         { gender: 'NOT_SPECIFIED', dateOfBirth: d('1990-01-01') },
       ],
       [
-        { gender: 'MALE', dateOfBirth: d('2013-12-22') }, // 13 today: a man
+        { gender: 'MALE', dateOfBirth: d('2013-12-22') }, // 13 today: teen
         { gender: 'FEMALE', dateOfBirth: d('2013-12-23') }, // 12: child
         { dateOfBirth: null }, // no age, no gender
       ],
       now,
     );
-    expect(g).toEqual({ men: 2, women: 2, children: 1, notSpecified: 2 });
+    expect(g).toEqual({ men: 1, women: 2, youths: 2, teens: 2, children: 1, notSpecified: 2 });
   });
 });
