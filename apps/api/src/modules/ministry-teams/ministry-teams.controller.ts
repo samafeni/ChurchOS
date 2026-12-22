@@ -96,7 +96,7 @@ export class MinistryTeamsController {
   }
 
   @Post(':id/message')
-  async message(@Param('id') id: string, @Body() body: { subject: string; body: string; unitId?: string }, @CurrentPerson() person: JwtPayload) {
+  async message(@Param('id') id: string, @Body() body: { subject: string; body: string; unitId?: string; sms?: boolean }, @CurrentPerson() person: JwtPayload) {
     return this.teams.message(id, body, person.sub, person.roles);
   }
 

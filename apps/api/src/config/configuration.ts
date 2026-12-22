@@ -32,6 +32,9 @@ export default () => ({
     accountSid: process.env.TWILIO_ACCOUNT_SID,
     authToken: process.env.TWILIO_AUTH_TOKEN,
     phoneNumber: process.env.TWILIO_PHONE_NUMBER,
+    // Sender name for one-way texts, e.g. RCCGCPC (up to 11 letters/numbers).
+    // People can't reply to it. Used for texts when set; needs no number.
+    senderId: process.env.TWILIO_SENDER_ID,
     // The WhatsApp sender, e.g. whatsapp:+447000000000 (or the sandbox
     // whatsapp:+14155238886 while testing).
     whatsappFrom: process.env.TWILIO_WHATSAPP_FROM,

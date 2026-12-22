@@ -37,7 +37,7 @@ function make(over: any = {}) {
     $transaction: jest.fn(async (ops: any[]) => ops),
     ...over,
   };
-  const notifications: any = { deliver: jest.fn(), portalUrl: 'https://x/portal' };
+  const notifications: any = { deliver: jest.fn(), portalUrl: 'https://x/portal', smsEnabled: true };
   return { svc: new MinistryTeamsService(prisma, {} as any, notifications), prisma, notifications };
 }
 
@@ -137,5 +137,18 @@ describe('Minister in Charge', () => {
     prisma.teamUnit.findUnique = jest.fn(async () => ({ name: 'Singers' }));
     await svc.saveUnitAttendance('t1', 'u1', { date: '2026-12-20', presentIds: ['a'] }, 'me', ['MEMBER']);
     expect(prisma.teamActivity.create.mock.calls[0][0].data.summary).toContain('took Singers attendance for 20/12/2026: 1 of 1 present');
+  });
+});
+
+describe('group texts', () => {
+  it('adds a text only when asked for', async () => {
+    const { svc, prisma, notifications } = make();
+    prisma.teamMembership.findUnique.mockResolvedValue({ isHod: true });
+    prisma.person.findMany.mockResolvedValue([{ id: 'a' }]);
+    await svc.message('t1', { subject: 'Rehearsal', body: 'Saturday 4pm' }, 'me', ['MEMBER']);
+    expect(notifications.deliver.mock.calls[0][1].sms).toBeUndefined();
+    await svc.message('t1', { subject: 'Rehearsal', body: 'Saturday 4pm', sms: true }, 'me', ['MEMBER']);
+    expect(notifications.deliver.mock.calls[1][1].sms).toContain('Choir: Rehearsal. Saturday 4pm');
+    expect(notifications.deliver.mock.calls[1][1].sms).toContain('Stop texts:');
   });
 });

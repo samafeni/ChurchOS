@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SmsService } from '../mail/sms.service';
 import { FellowshipRule, GroupKind, NotificationType } from '@prisma/client';
 
 const PERSON_CARD = { id: true, firstName: true, lastName: true, photoUrl: true } as const;
@@ -166,6 +167,7 @@ export class MinistryTeamsService {
       : [];
     return {
       ...view,
+      smsEnabled: this.notifications.smsEnabled,
       isOverseer: a.isOverseer,
       canAssignMinister: a.staff,
       activity,
@@ -446,7 +448,7 @@ export class MinistryTeamsService {
   // ---- Messages -----------------------------------------------------------
 
   /** Head/admins: whole group or one unit. Unit leaders: their own unit only. */
-  async message(teamId: string, dto: { subject: string; body: string; unitId?: string }, personId: string, roles: string[]) {
+  async message(teamId: string, dto: { subject: string; body: string; unitId?: string; sms?: boolean }, personId: string, roles: string[]) {
     const subject = dto.subject?.trim();
     const body = dto.body?.trim();
     if (!subject || !body) throw new BadRequestException('Please write a subject and a message.');
@@ -464,12 +466,15 @@ export class MinistryTeamsService {
       select: { id: true, email: true, firstName: true, lastName: true, phone: true, notificationPreferences: true },
     });
     const to = unit ? `${unit.name} (${team.name})` : team.name;
+    // A text as well, if asked for and Twilio is set up (a few pence each).
+    const text = dto.sms && this.notifications.smsEnabled ? SmsService.withStop(`${to}: ${subject}. ${body} - ${sender.firstName} ${sender.lastName}`) : undefined;
     this.notifications.deliver(people, {
       type: NotificationType.ANNOUNCEMENT,
       subject: `${to}: ${subject}`,
       body: `${body}\n\nFrom ${sender.firstName} ${sender.lastName}, ${to}`,
       templateKey: 'team.message',
       respectPreferences: true,
+      sms: text,
     });
     await this.log(teamId, personId, `sent "${subject}" to ${people.length} ${people.length === 1 ? 'person' : 'people'} in ${to}`);
     return { sent: people.length };

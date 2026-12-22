@@ -10,6 +10,12 @@ import { Roles } from '../../common/decorators/roles.decorator';
 export class CommunicationsController {
   constructor(private readonly communicationsService: CommunicationsService) {}
 
+  /** Which channels can send right now (texts need Twilio set up). */
+  @Get('channels')
+  channels() {
+    return this.communicationsService.channels();
+  }
+
   @Get('broadcasts')
   async listBroadcasts() {
     return this.communicationsService.findAllBroadcasts();

@@ -40,7 +40,7 @@ interface Team {
 
 const SCOPE_OPTIONS = [
   { value: 'EVERYONE', label: 'Everyone' },
-  { value: 'TEAM', label: 'Ministry Team' },
+  { value: 'TEAM', label: 'A fellowship or department' },
   { value: 'SEGMENT', label: 'Filtered Segment' },
   { value: 'INDIVIDUAL', label: 'Individual(s)' },
 ];
@@ -48,7 +48,7 @@ const SCOPE_OPTIONS = [
 const CHANNEL_OPTIONS = [
   { value: 'PORTAL', label: 'Portal (in-app)' },
   { value: 'EMAIL', label: 'Email' },
-  { value: 'SMS', label: 'Text message (once Twilio is set up)' },
+  { value: 'SMS', label: 'Text message' },
   { value: 'ALL', label: 'Everything: email, portal and text' },
 ];
 
@@ -98,13 +98,16 @@ export default function AdminCommunicationsPage() {
   const [selectedPeople, setSelectedPeople] = useState<PersonSummary[]>([]);
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [sent, setSent] = useState(false);
+  const [smsOn, setSmsOn] = useState(false);
 
   const load = useCallback(async () => {
-    const [broadcastData, templateData, teamData] = await Promise.all([
+    const [broadcastData, templateData, teamData, channels] = await Promise.all([
       portalFetch<BroadcastRow[]>('/communications/broadcasts'),
       portalFetch<Template[]>('/communications/templates'),
       portalFetch<Team[]>('/ministry-teams'),
+      portalFetch<{ sms: boolean }>('/communications/channels').catch(() => ({ sms: false })),
     ]);
+    setSmsOn(channels.sms);
     setBroadcasts(broadcastData);
     setTemplates(templateData);
     setTeams(teamData);
@@ -201,11 +204,18 @@ export default function AdminCommunicationsPage() {
                 value={scope}
                 onChange={(e) => setScope(e.target.value as Scope)}
               />
-              <Select name="channel" label="Channel" options={CHANNEL_OPTIONS} defaultValue="PORTAL" />
+              <Select
+                name="channel"
+                label="Channel"
+                options={smsOn ? CHANNEL_OPTIONS : CHANNEL_OPTIONS.filter((o) => o.value !== 'SMS').map((o) => (o.value === 'ALL' ? { ...o, label: 'Everything: email and portal (texts not switched on yet)' } : o))}
+                defaultValue="PORTAL"
+              />
             </div>
 
+            {smsOn && <p className="-mt-2 text-sm text-ink-soft">Texts come from &ldquo;RCCGCPC&rdquo;, are cut at about 250 characters and cost a few pence each. Members can switch texts off in Settings.</p>}
+
             {scope === 'TEAM' && (
-              <Select name="teamId" label="Team" options={teams.map((t) => ({ value: t.id, label: t.name }))} required />
+              <Select name="teamId" label="Fellowship or department" options={teams.map((t) => ({ value: t.id, label: t.name }))} required />
             )}
 
             {scope === 'SEGMENT' && (

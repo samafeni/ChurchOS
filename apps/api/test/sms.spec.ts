@@ -25,3 +25,19 @@ describe('text messages', () => {
     expect(SmsService.fit('x'.repeat(500)).length).toBe(298);
   });
 });
+
+describe('SMS sender name and stop line', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { SmsService: S } = require('../src/modules/mail/sms.service');
+  it('uses the sender name when set, otherwise the number', () => {
+    expect(S.sender({ senderId: 'RCCGCPC', phoneNumber: '+447723144860' })).toBe('RCCGCPC');
+    expect(S.sender({ senderId: '', phoneNumber: '+447723144860' })).toBe('+447723144860');
+    expect(S.sender({ senderId: 'TOO-LONG-NAME-HERE', phoneNumber: '+447723144860' })).toBe('+447723144860');
+    expect(S.sender({})).toBeNull();
+  });
+  it('ends notices with how to stop, within 300 characters', () => {
+    const t = S.withStop('x'.repeat(400));
+    expect(t.length).toBeLessThanOrEqual(300);
+    expect(t.endsWith('Stop texts: rccgcarlisle.org/portal/settings')).toBe(true);
+  });
+});

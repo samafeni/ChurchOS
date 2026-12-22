@@ -28,6 +28,10 @@ export class CommunicationsService implements OnApplicationBootstrap {
     setTimeout(() => void this.drainEmailQueue(), 60_000);
   }
 
+  channels() {
+    return { email: true, portal: true, sms: this.sms.isConfigured };
+  }
+
   private async resolveRecipients(dto: CreateBroadcastDto) {
     switch (dto.scope) {
       case 'EVERYONE':
@@ -130,7 +134,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
           const subject = r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel';
           const ok =
             r.broadcast.channel === NotificationChannel.SMS
-              ? await this.notifications.sendText(person?.phone, `${subject}: ${r.broadcast.body} - RCCG CPC`, person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
+              ? await this.notifications.sendText(person?.phone, SmsService.withStop(`${subject}: ${r.broadcast.body} - RCCG CPC`), person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
               : person?.email
                 ? await this.notifications.sendMessage(person, subject, r.broadcast.body, `broadcast.${r.broadcastId}`)
                 : false;
