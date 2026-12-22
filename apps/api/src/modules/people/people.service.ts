@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { isSuperAdmin } from '../../common/super-admin';
 import { assignMemberNumber } from '../../common/member-number';
 import { randomBytes } from 'crypto';
 import { Gender, PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
@@ -114,6 +115,7 @@ export class PeopleService {
         email: dto.email,
         phone: dto.phone,
         gender: dto.gender,
+        maritalStatus: dto.maritalStatus,
         addressLine1: addr.addressLine1 ?? undefined,
         postcode: addr.postcode ?? undefined,
         townCity: addr.townCity,
@@ -344,7 +346,7 @@ export class PeopleService {
               select: { id: true, firstName: true, lastName: true, familyRole: true, email: true, phone: true, dateOfBirth: true, photoUrl: true, passwordHash: true },
               orderBy: { createdAt: 'asc' },
             },
-            children: { select: { id: true, firstName: true, lastName: true, dateOfBirth: true, gender: true }, orderBy: { dateOfBirth: 'asc' } },
+            children: { select: { id: true, firstName: true, lastName: true, dateOfBirth: true, gender: true, maritalStatus: true }, orderBy: { dateOfBirth: 'asc' } },
           },
         },
       },
@@ -409,8 +411,12 @@ export class PeopleService {
     return this.getMyHousehold(personId);
   }
 
-  async updateChild(personId: string, childId: string, dto: { firstName?: string; lastName?: string; dateOfBirth?: string; gender?: Gender }) {
+  async updateChild(personId: string, childId: string, dto: { firstName?: string; lastName?: string; dateOfBirth?: string; gender?: Gender; maritalStatus?: string }) {
     await this.ownChild(personId, childId);
+    const before = await this.prisma.familyChild.findUniqueOrThrow({ where: { id: childId }, select: { gender: true, maritalStatus: true } });
+    // Parents fill a missing value; changing one already set goes through a Super Admin.
+    if (dto.gender && before.gender !== 'NOT_SPECIFIED' && dto.gender !== before.gender) throw new ForbiddenException('Please ask the church office to change this.');
+    if (dto.maritalStatus && before.maritalStatus && dto.maritalStatus !== before.maritalStatus) throw new ForbiddenException('Please ask the church office to change this.');
     let dateOfBirth: Date | undefined;
     if (dto.dateOfBirth) {
       dateOfBirth = new Date(dto.dateOfBirth);
@@ -420,7 +426,7 @@ export class PeopleService {
     }
     await this.prisma.familyChild.update({
       where: { id: childId },
-      data: { firstName: dto.firstName?.trim() || undefined, lastName: dto.lastName?.trim() || undefined, dateOfBirth, gender: dto.gender },
+      data: { firstName: dto.firstName?.trim() || undefined, lastName: dto.lastName?.trim() || undefined, dateOfBirth, gender: dto.gender, maritalStatus: dto.maritalStatus },
     });
     return this.getMyHousehold(personId);
   }
@@ -541,7 +547,7 @@ export class PeopleService {
   private async addAdultToFamily(
     me: { id: string; parishId: string; firstName: string; lastName: string; email: string | null; addressLine1: string | null; postcode: string | null; townCity: string | null; country: string | null; address: string | null },
     familyId: string,
-    a: { firstName: string; lastName: string; email: string; phone: string; dateOfBirth?: string; relationship?: 'PARTNER' | 'OTHER' },
+    a: { firstName: string; lastName: string; email: string; phone: string; dateOfBirth?: string; relationship?: 'PARTNER' | 'OTHER'; gender?: Gender; maritalStatus?: string },
   ): Promise<'ADDED' | 'INVITED' | 'ALREADY'> {
     const email = a.email.trim().toLowerCase();
     if (email === me.email?.toLowerCase()) throw new BadRequestException("That's your own email address. Please use theirs.");
@@ -569,6 +575,8 @@ export class PeopleService {
         email,
         phone: a.phone,
         dateOfBirth: a.dateOfBirth ? new Date(a.dateOfBirth) : undefined,
+        ...(a.gender ? { gender: a.gender } : {}),
+        ...(a.maritalStatus ? { maritalStatus: a.maritalStatus } : {}),
         addressLine1: me.addressLine1,
         postcode: me.postcode,
         townCity: me.townCity,
@@ -810,6 +818,7 @@ export class PeopleService {
         email: dto.email,
         phone: dto.phone,
         gender: dto.gender,
+        maritalStatus: dto.maritalStatus,
         dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
         status: PersonStatus.MEMBER,
         lifecycleStage: LifecycleStage.MEMBER,
@@ -822,7 +831,15 @@ export class PeopleService {
     return this.omitSensitive(person);
   }
 
-  async updateByIdAdmin(id: string, dto: UpdatePersonAdminDto) {
+  // Gender and marital status decide fellowship placement, so only a Super
+  // Admin may change them once set (church decision 22/12/2026).
+  async updateByIdAdmin(id: string, dto: UpdatePersonAdminDto, actorId?: string) {
+    const before = await this.prisma.person.findUniqueOrThrow({ where: { id }, select: { gender: true, maritalStatus: true } });
+    const changesSex = dto.gender !== undefined && dto.gender !== before.gender;
+    const changesMarital = dto.maritalStatus !== undefined && dto.maritalStatus !== before.maritalStatus;
+    if ((changesSex || changesMarital) && !(await isSuperAdmin(this.prisma, actorId))) {
+      throw new ForbiddenException('Only a Super Admin can change gender or marital status.');
+    }
     const person = await this.prisma.person.update({
       where: { id },
       data: {

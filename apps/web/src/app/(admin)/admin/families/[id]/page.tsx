@@ -18,9 +18,18 @@ const ROLE_OPTIONS: { value: FamilyRole; label: string }[] = [
 ];
 
 const GENDER_OPTIONS = [
-  { value: 'NOT_SPECIFIED', label: 'Prefer not to say' },
+  { value: '', label: 'Choose…' },
   { value: 'MALE', label: 'Male' },
   { value: 'FEMALE', label: 'Female' },
+];
+
+const MARITAL_CHOICES = [
+  { value: '', label: 'Choose…' },
+  { value: 'SINGLE', label: 'Single' },
+  { value: 'MARRIED', label: 'Married' },
+  { value: 'WIDOWED', label: 'Widowed' },
+  { value: 'DIVORCED', label: 'Divorced' },
+  { value: 'SEPARATED', label: 'Separated' },
 ];
 
 export default function AdminFamilyDetailPage() {
@@ -120,6 +129,7 @@ export default function AdminFamilyDetailPage() {
         lastName: formData.get('lastName'),
         dateOfBirth: formData.get('dateOfBirth'),
         gender: formData.get('gender'),
+        maritalStatus: formData.get('maritalStatus'),
       }),
     });
     form.reset();
@@ -318,7 +328,8 @@ export default function AdminFamilyDetailPage() {
             <Input name="firstName" label="First name" required />
             <Input name="lastName" label="Last name" required />
             <Input name="dateOfBirth" type="date" label="Date of birth" required />
-            <Select name="gender" label="Gender" options={GENDER_OPTIONS} defaultValue="NOT_SPECIFIED" />
+            <Select name="gender" label="Gender" options={GENDER_OPTIONS} defaultValue="" required />
+            <Select name="maritalStatus" label="Marital status" options={MARITAL_CHOICES} defaultValue="SINGLE" required />
             <div className="sm:col-span-2">
               <Button type="submit">Add Dependent</Button>
             </div>

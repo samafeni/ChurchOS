@@ -21,6 +21,8 @@ interface ChildRow {
   firstName: string;
   lastName: string;
   dateOfBirth: string;
+  gender: string;
+  maritalStatus: string;
 }
 
 interface AdultRow {
@@ -30,7 +32,23 @@ interface AdultRow {
   email: string;
   phone: string;
   relationship: 'PARTNER' | 'OTHER';
+  gender: string;
+  maritalStatus: string;
 }
+
+const GENDERS = [
+  { value: '', label: 'Choose…' },
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+];
+const MARITAL = [
+  { value: '', label: 'Choose…' },
+  { value: 'SINGLE', label: 'Single' },
+  { value: 'MARRIED', label: 'Married' },
+  { value: 'WIDOWED', label: 'Widowed' },
+  { value: 'DIVORCED', label: 'Divorced' },
+  { value: 'SEPARATED', label: 'Separated' },
+];
 
 interface RegistrationResult {
   firstName: string;
@@ -59,7 +77,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
   const entered = adults.filter((a) => a.firstName.trim()).length + children.filter((c) => c.firstName.trim()).length;
 
   function addAdult(relationship: 'PARTNER' | 'OTHER') {
-    setAdults((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, email: '', phone: '', relationship }]);
+    setAdults((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, email: '', phone: '', relationship, gender: '', maritalStatus: relationship === 'PARTNER' ? 'MARRIED' : '' }]);
     setNextKey((k) => k + 1);
   }
   function updateAdult(key: number, field: keyof Omit<AdultRow, 'key'>, value: string) {
@@ -68,7 +86,7 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
   const removeAdult = (key: number) => setAdults((rows) => rows.filter((r) => r.key !== key));
 
   function addChild() {
-    setChildren((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, dateOfBirth: '' }]);
+    setChildren((rows) => [...rows, { key: nextKey, firstName: '', lastName: surname, dateOfBirth: '', gender: '', maritalStatus: 'SINGLE' }]);
     setNextKey((k) => k + 1);
   }
   function updateChild(key: number, field: keyof Omit<ChildRow, 'key'>, value: string) {
@@ -94,10 +112,12 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
     for (const a of grown) {
       if (!a.email.trim()) return setError(`Please add ${a.firstName}'s email.`);
       if (!isValidPhone(a.phone)) return setError(`Please check ${a.firstName}'s phone number.`);
+      if (!a.gender || !a.maritalStatus) return setError(`Please choose ${a.firstName}'s gender and marital status.`);
     }
     const kids = children.filter((c) => c.firstName.trim());
     for (const c of kids) {
       if (!c.dateOfBirth) return setError(`Please add ${c.firstName}'s date of birth.`);
+      if (!c.gender || !c.maritalStatus) return setError(`Please choose ${c.firstName}'s gender and marital status.`);
       const age = (Date.now() - new Date(c.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000);
       if (age >= 18) return setError(`${c.firstName} is 18 or over, so they can fill in this form with their own details.`);
     }
@@ -115,14 +135,18 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
       townCity: formData.get('townCity') || undefined,
       country: formData.get('country') || undefined,
       referralCode: referralCode || undefined,
-      children: kids.map(({ firstName, lastName, dateOfBirth }) => ({
+      children: kids.map(({ firstName, lastName, dateOfBirth, gender, maritalStatus }) => ({
         firstName: firstName.trim(),
         lastName: (lastName || surname).trim(),
         dateOfBirth,
+        gender,
+        maritalStatus,
       })),
       guardianConfirmed: kids.length ? true : undefined,
       householdSize: size,
-      adults: grown.map(({ firstName, lastName, email, phone, relationship }) => ({
+      adults: grown.map(({ firstName, lastName, email, phone, relationship, gender, maritalStatus }) => ({
+        gender,
+        maritalStatus,
         firstName: firstName.trim(),
         lastName: (lastName || surname).trim(),
         email: email.trim(),
@@ -131,8 +155,9 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
       })),
     };
 
+    payload.gender = formData.get('gender');
+    payload.maritalStatus = formData.get('maritalStatus');
     if (isInChurch) {
-      payload.gender = formData.get('gender');
       payload.visitContext = formData.get('visitContext');
     } else {
       payload.howHeard = formData.get('howHeard') || undefined;
@@ -189,18 +214,13 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
             </p>
           </fieldset>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select name="gender" label="Gender" required options={GENDERS} defaultValue="" />
+            <Select name="maritalStatus" label="Marital status" required options={MARITAL} defaultValue="" />
+          </div>
+
           {isInChurch ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Select
-                name="gender"
-                label="Gender"
-                required
-                options={[
-                  { value: 'MALE', label: 'Male' },
-                  { value: 'FEMALE', label: 'Female' },
-                  { value: 'NOT_SPECIFIED', label: 'Prefer not to say' },
-                ]}
-              />
               <Select
                 name="visitContext"
                 label="This is..."
@@ -243,6 +263,8 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
                     <Input label="Surname" value={a.lastName} onChange={(e) => updateAdult(a.key, 'lastName', e.target.value)} required />
                     <Input label="Email" type="email" value={a.email} onChange={(e) => updateAdult(a.key, 'email', e.target.value)} required />
                     <Input label="Phone" type="tel" value={a.phone} onChange={(e) => updateAdult(a.key, 'phone', e.target.value)} required />
+                    <Select label="Gender" options={GENDERS} value={a.gender} onChange={(e) => updateAdult(a.key, 'gender', e.target.value)} required />
+                    <Select label="Marital status" options={MARITAL} value={a.maritalStatus} onChange={(e) => updateAdult(a.key, 'maritalStatus', e.target.value)} required />
                   </div>
                 </div>
               ))}
@@ -275,7 +297,9 @@ export function ImNewForm({ isInChurch, referralCode }: { isInChurch: boolean; r
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input label="First name" value={c.firstName} onChange={(e) => updateChild(c.key, 'firstName', e.target.value)} required />
                   <Input label="Surname" value={c.lastName} onChange={(e) => updateChild(c.key, 'lastName', e.target.value)} required />
-                  <div className="sm:col-span-2 sm:max-w-[240px]"><Input label="Date of birth" type="date" max={today()} value={c.dateOfBirth} onChange={(e) => updateChild(c.key, 'dateOfBirth', e.target.value)} required /></div>
+                  <Input label="Date of birth" type="date" max={today()} value={c.dateOfBirth} onChange={(e) => updateChild(c.key, 'dateOfBirth', e.target.value)} required />
+                  <Select label="Gender" options={GENDERS} value={c.gender} onChange={(e) => updateChild(c.key, 'gender', e.target.value)} required />
+                  <Select label="Marital status" options={MARITAL} value={c.maritalStatus} onChange={(e) => updateChild(c.key, 'maritalStatus', e.target.value)} required />
                 </div>
               </div>
             ))}

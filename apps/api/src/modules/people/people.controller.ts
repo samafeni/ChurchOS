@@ -183,8 +183,8 @@ export class PeopleController {
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
-  async updateById(@Param('id') id: string, @Body() dto: UpdatePersonAdminDto) {
-    return this.peopleService.updateByIdAdmin(id, dto);
+  async updateById(@Param('id') id: string, @Body() dto: UpdatePersonAdminDto, @CurrentPerson() actor: JwtPayload) {
+    return this.peopleService.updateByIdAdmin(id, dto, actor.sub);
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')

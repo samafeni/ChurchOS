@@ -16,9 +16,11 @@ export class CreatePersonAdminDto {
   @IsPhone()
   phone?: string;
 
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
+  @IsIn(['MALE', 'FEMALE'])
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus!: string;
 
   @IsOptional()
   @IsDateString()
@@ -43,7 +45,7 @@ export class UpdatePersonAdminDto {
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsEnum(Gender)
+  @IsIn(['MALE', 'FEMALE'])
   gender?: Gender;
 
   // Fellowship placement depends on these (church decision 22/12/2026).

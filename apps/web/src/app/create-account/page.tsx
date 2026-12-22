@@ -3,7 +3,7 @@
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { MailCheck } from 'lucide-react';
-import { Button, Input, Card, CardBody } from '@/components/ui';
+import { Button, Input, Select, Card, CardBody } from '@/components/ui';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { apiFetch } from '@/services/api-client';
 import { JoinedMonth } from '@/components/forms/JoinedMonth';
@@ -32,7 +32,7 @@ export default function CreateAccountPage() {
     try {
       await apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email, phone: f.get('phone'), joinedChurchOn: f.get('joinedChurchOn') || undefined }),
+        body: JSON.stringify({ firstName: f.get('firstName'), lastName: f.get('lastName'), email, phone: f.get('phone'), gender: f.get('gender'), maritalStatus: f.get('maritalStatus'), joinedChurchOn: f.get('joinedChurchOn') || undefined }),
       });
       setSentTo(email);
     } catch {
@@ -68,6 +68,21 @@ export default function CreateAccountPage() {
                 </div>
                 <Input name="email" type="email" label="Email" required autoComplete="email" />
                 <Input name="phone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />
+                <Select name="gender" label="Gender" required defaultValue="" options={[{ value: '', label: 'Choose…' }, { value: 'MALE', label: 'Male' }, { value: 'FEMALE', label: 'Female' }]} />
+                <Select
+                  name="maritalStatus"
+                  label="Marital status"
+                  required
+                  defaultValue=""
+                  options={[
+                    { value: '', label: 'Choose…' },
+                    { value: 'SINGLE', label: 'Single' },
+                    { value: 'MARRIED', label: 'Married' },
+                    { value: 'WIDOWED', label: 'Widowed' },
+                    { value: 'DIVORCED', label: 'Divorced' },
+                    { value: 'SEPARATED', label: 'Separated' },
+                  ]}
+                />
                 <fieldset className="flex flex-col gap-2">
                   <legend className="mb-1.5 text-[15px] font-medium text-midnight">Are you new to the church?</legend>
                   <div className="grid grid-cols-2 gap-2">

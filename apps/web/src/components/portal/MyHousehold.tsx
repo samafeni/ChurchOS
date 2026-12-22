@@ -4,7 +4,7 @@ import { HouseholdSizeChoice } from '@/components/forms/HouseholdSizeChoice';
 import { useEffect, useState } from 'react';
 import { formatDmy } from '@/lib/format';
 import { AlertTriangle, CheckCircle2, Crown, Gift, Heart, Mail, Pencil, Phone, Plus, Trash2, UserPlus, Users, Baby } from 'lucide-react';
-import { Button, Card, CardBody, Input, Spinner } from '@/components/ui';
+import { Button, Card, CardBody, Input, Select, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 import { useToast } from '@/components/ui/Toast';
@@ -31,7 +31,23 @@ interface Child {
   lastName: string;
   dateOfBirth: string;
   gender: string;
+  maritalStatus?: string | null;
 }
+
+// Required for everyone, children included (church decision 22/12/2026).
+const GENDER_CHOICES = [
+  { value: '', label: 'Choose…' },
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+];
+const MARITAL_CHOICES = [
+  { value: '', label: 'Choose…' },
+  { value: 'SINGLE', label: 'Single' },
+  { value: 'MARRIED', label: 'Married' },
+  { value: 'WIDOWED', label: 'Widowed' },
+  { value: 'DIVORCED', label: 'Divorced' },
+  { value: 'SEPARATED', label: 'Separated' },
+];
 interface Household {
   householdName: string;
   giftCode: string | null;
@@ -497,16 +513,22 @@ function ChildDetails({ child, startEditing, onDone, onCancel }: { child: Child;
   const { portalFetch } = usePortalApi();
   const toast = useToast();
   const [edit, setEdit] = useState(startEditing);
-  const [f, setF] = useState({ firstName: child.firstName, lastName: child.lastName, dateOfBirth: isoDate(child.dateOfBirth) });
+  const needsGender = !child.gender || child.gender === 'NOT_SPECIFIED';
+  const needsMarital = !child.maritalStatus;
+  const [f, setF] = useState({ firstName: child.firstName, lastName: child.lastName, dateOfBirth: isoDate(child.dateOfBirth), gender: '', maritalStatus: needsMarital ? 'SINGLE' : '' });
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
     try {
-      const v = await portalFetch<HouseholdView>(`/people/me/household/children/${child.id}`, { method: 'PATCH', body: JSON.stringify(f) });
+      if (needsGender && !f.gender) throw new Error(`Please choose ${f.firstName}'s gender.`);
+      const v = await portalFetch<HouseholdView>(`/people/me/household/children/${child.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...f, gender: f.gender || undefined, maritalStatus: f.maritalStatus || undefined }),
+      });
       onDone(v, `${f.firstName}'s details have been saved.`);
     } catch (err) {
-      toast(errText(err, 'Not saved. Please try again.'), 'error');
+      toast(err instanceof Error && !(err instanceof ApiError) ? err.message : errText(err, 'Not saved. Please try again.'), 'error');
     } finally {
       setBusy(false);
     }
@@ -545,6 +567,8 @@ function ChildDetails({ child, startEditing, onDone, onCancel }: { child: Child;
         <Input label="First name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
         <Input label="Surname" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
         <Input label="Date of birth" type="date" max={today()} value={f.dateOfBirth} onChange={(e) => setF({ ...f, dateOfBirth: e.target.value })} />
+        {needsGender && <Select label="Gender" options={GENDER_CHOICES} value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })} required />}
+        {needsMarital && <Select label="Marital status" options={MARITAL_CHOICES} value={f.maritalStatus} onChange={(e) => setF({ ...f, maritalStatus: e.target.value })} required />}
       </div>
       <div className="flex gap-2">
         <Button size="sm" intent="primary" onClick={save} disabled={busy}>
@@ -563,7 +587,7 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
   const { portalFetch } = usePortalApi();
   const hasPartner = !!view.household?.members.some((m) => m.role === 'SPOUSE') || !!view.household?.invited.length;
   const [kind, setKind] = useState<'PARTNER' | 'OTHER' | 'CHILD' | null>(null);
-  const [f, setF] = useState({ firstName: '', lastName: surname, email: '', phone: '', dateOfBirth: '' });
+  const [f, setF] = useState({ firstName: '', lastName: surname, email: '', phone: '', dateOfBirth: '', gender: '', maritalStatus: '' });
   const [guardian, setGuardian] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -572,6 +596,8 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
   async function add() {
     setError(null);
     if (!f.firstName.trim() || !f.lastName.trim()) return setError('Please add their name.');
+    if (!f.gender) return setError('Please choose male or female.');
+    if (!f.maritalStatus) return setError('Please choose their marital status.');
     setBusy(true);
     try {
       if (kind === 'CHILD') {
@@ -584,7 +610,7 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
             postcode: view.postcode || undefined,
             townCity: view.townCity || undefined,
             country: view.country || undefined,
-            children: [{ firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth }],
+            children: [{ firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth, gender: f.gender, maritalStatus: f.maritalStatus }],
             guardianConfirmed: true,
           }),
         });
@@ -617,7 +643,7 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
         <p className="font-semibold text-midnight">Who would you like to add?</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           {options.map((o) => (
-            <button key={o.k} type="button" onClick={() => setKind(o.k)} className="flex items-center gap-3 rounded-xl border border-ivory-line p-3 text-left hover:border-brass">
+            <button key={o.k} type="button" onClick={() => { setKind(o.k); setF((c) => ({ ...c, maritalStatus: o.k === 'PARTNER' ? 'MARRIED' : o.k === 'CHILD' ? 'SINGLE' : '' })); }} className="flex items-center gap-3 rounded-xl border border-ivory-line p-3 text-left hover:border-brass">
               <o.icon className="h-6 w-6 shrink-0 text-forest" aria-hidden />
               <span>
                 <span className="block font-semibold text-midnight">{o.label}</span>
@@ -642,6 +668,8 @@ function AddSomeone({ surname, view, onDone, onCancel }: { surname: string; view
         {kind !== 'CHILD' && <Input label="Email" type="email" value={f.email} onChange={set('email')} />}
         {kind !== 'CHILD' && <Input label="Phone" type="tel" value={f.phone} onChange={set('phone')} />}
         <Input label="Date of birth" type="date" max={today()} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
+        <Select label="Gender" options={GENDER_CHOICES} value={f.gender} onChange={(e) => setF((c) => ({ ...c, gender: e.target.value }))} required />
+        <Select label="Marital status" options={MARITAL_CHOICES} value={f.maritalStatus} onChange={(e) => setF((c) => ({ ...c, maritalStatus: e.target.value }))} required />
       </div>
       {kind === 'CHILD' ? (
         <label className="flex items-start gap-2 text-[15px] text-ink">
