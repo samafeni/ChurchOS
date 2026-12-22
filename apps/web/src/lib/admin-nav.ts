@@ -63,7 +63,7 @@ export const ADMIN_NAV: NavGroup[] = [
     links: [
       { href: '/admin/training', label: 'Training', keywords: 'courses foundation class baptism class invite' },
       { href: '/admin/certificates', label: 'Certificates', keywords: 'approve certificate' },
-      { href: '/admin/teams', label: 'Ministry teams', keywords: 'departments head of department hod' },
+      { href: '/admin/teams', label: 'Fellowships & departments', keywords: 'ministry teams departments fellowship head of department hod unit leader men women youth' },
     ],
   },
   {

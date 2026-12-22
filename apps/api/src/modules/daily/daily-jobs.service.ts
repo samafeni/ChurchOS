@@ -8,6 +8,7 @@ import { AppointmentsService } from '../appointments/appointments.service';
 import { YoutubeSyncService } from '../sermons/youtube/youtube-sync.service';
 import { FollowUpService } from '../followup/follow-up.service';
 import { AssistantService } from '../assistant/assistant.service';
+import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
 import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
@@ -61,6 +62,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly followUp: FollowUpService,
     private readonly xero: XeroService,
     private readonly assistant: AssistantService,
+    private readonly teams: MinistryTeamsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -94,6 +96,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     try {
       if (await this.claim('weekly-services', today.date)) await this.events.rollWeeklyEventsForward(now);
       if (await this.claim('hod-handovers', today.date)) await this.handovers(now);
+      if (await this.claim('fellowships', today.date)) await this.teams.syncFellowships(now);
       if (await this.claim('appointment-reminders', today.date)) await this.appointments.sendReminders(now);
       if (await this.claim('greetings', today.date)) {
         const summary = await this.sendGreetings(today);
