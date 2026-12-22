@@ -23,6 +23,8 @@ interface FullProfile {
   joinedChurchAt: string | null;
   memberNumber: string | null;
   inChurchDirectory: boolean;
+  gender?: string;
+  maritalStatus?: string | null;
 }
 
 interface Home {
@@ -35,7 +37,7 @@ interface Home {
 }
 
 const MARITAL = [
-  { value: '', label: 'Prefer not to say' },
+  { value: '', label: 'Choose…' },
   { value: 'SINGLE', label: 'Single' },
   { value: 'MARRIED', label: 'Married' },
   { value: 'WIDOWED', label: 'Widowed' },
@@ -110,6 +112,8 @@ export default function ProfilePage() {
           firstName: formData.get('firstName') || undefined,
           lastName: formData.get('lastName') || undefined,
           dateOfBirth: formData.get('dateOfBirth') || undefined,
+          gender: formData.get('gender') || undefined,
+          maritalStatus: marital || undefined,
           phone: formData.get('phone') || undefined,
           alternativePhone: formData.get('alternativePhone') || undefined,
           occupation: formData.get('occupation') || undefined,
@@ -188,7 +192,14 @@ export default function ProfilePage() {
                 <Spinner label="Loading address" />
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Select label="Marital status" options={MARITAL} value={marital} onChange={(e) => setMarital(e.target.value)} />
+                <Select
+                  name="gender"
+                  label="Male or female"
+                  required
+                  defaultValue={profile.gender && profile.gender !== 'NOT_SPECIFIED' ? profile.gender : ''}
+                  options={[{ value: '', label: 'Choose…' }, { value: 'MALE', label: 'Male' }, { value: 'FEMALE', label: 'Female' }]}
+                />
+                <Select label="Marital status" options={MARITAL} value={marital} onChange={(e) => setMarital(e.target.value)} required />
                 {marital === 'MARRIED' && (
                   <Input name="weddingAnniversary" label="Wedding anniversary" type="date" max={new Date().toISOString().slice(0, 10)} defaultValue={home?.weddingAnniversary?.slice(0, 10) ?? ''} />
                 )}

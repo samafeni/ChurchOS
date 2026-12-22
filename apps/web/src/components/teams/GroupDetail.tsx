@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Mail, Phone, Users, CalendarCheck, Send, Plus, Trash2, Pencil } from 'lucide-react';
 import { Card, CardHeader, CardBody, Input, Textarea, Button, Avatar, Badge, Spinner } from '@/components/ui';
 
@@ -19,6 +19,7 @@ interface Member extends PersonRef {
   autoPlaced: boolean;
   email?: string | null;
   phone?: string | null;
+  isMinor?: boolean;
 }
 interface Unit {
   id: string;
@@ -38,6 +39,15 @@ export interface GroupView {
   hod: PersonRef | null;
   ministersInCharge: PersonRef[];
   smsEnabled?: boolean;
+  isSuperAdmin?: boolean;
+  canEditGroup?: boolean;
+  leaderNeedsApproval?: boolean;
+  headTitle?: string | null;
+  meetingLink?: string | null;
+  rule?: { ruleGender: string | null; ruleMarital: string[]; ruleMinAge: number | null; ruleMaxAge: number | null } | null;
+  positions?: { id: string; name: string; holders: PersonRef[] }[];
+  requests?: { id: string; kind: 'HOD' | 'UNIT_LEADER'; person: PersonRef | null; requestedBy: PersonRef | null; unit: string | null; createdAt: string; canDecide: boolean }[];
+  meetings?: { id: string; title: string; unit: string | null; unitId: string | null; startsAt: string; endsAt: string; link: string; mine: boolean }[];
   isOverseer: boolean;
   canAssignMinister: boolean;
   activity: { id: string; summary: string; createdAt: string }[];
@@ -99,12 +109,20 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
         </p>
         {g.autoRule && (
           <p className="mt-1 text-sm text-ink-soft">
-            People are placed here automatically from their gender and date of birth, if they have their own account. You can still add or remove people; anyone removed stays out.
+            People are placed here automatically by this fellowship's rule (male/female, marital status, age), if they have their own account. You can still add or remove people; anyone removed stays out.
           </p>
         )}
       </div>
 
+      {g.canEditGroup && <GroupSettingsCard g={g} send={send} reload={load} />}
+
+      {!!g.requests?.length && <RequestsCard g={g} send={send} reload={load} />}
+
       {g.canAssignMinister && <MinisterCard g={g} send={send} reload={load} />}
+
+      {(g.canEditGroup || !!g.positions?.length) && <PositionsCard g={g} send={send} reload={load} />}
+
+      <MeetingsCard g={g} send={send} reload={load} />
 
       {(g.canManage || ledUnit) && <MessageCard g={g} send={send} />}
 
@@ -359,13 +377,20 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
     await send(`/ministry-teams/${g.id}/members/${m.id}`, { method: 'DELETE' });
     await reload();
   }
+  const [note, setNote] = useState<string | null>(null);
+  const [writeTo, setWriteTo] = useState<Member | null>(null);
   async function place(m: Member, body: { unitId?: string | null; isUnitLeader?: boolean }) {
-    await send(`/ministry-teams/${g.id}/members/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    const r = await send<{ pending?: boolean }>(`/ministry-teams/${g.id}/members/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as unit leader. It takes effect once the Minister in Charge or the Pastor in Charge approves.` : null);
     await reload();
   }
   async function makeHead(m: Member) {
-    if (!confirm(`Make ${m.firstName} ${m.lastName} the ${g.headLabel}? The current one keeps view-only access for 7 days.`)) return;
-    await send(`/ministry-teams/${g.id}/hod`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
+    const approval = !g.isSuperAdmin;
+    if (!confirm(approval
+      ? `Put forward ${m.firstName} ${m.lastName} as ${g.headLabel}? A Super Admin will need to approve it.`
+      : `Make ${m.firstName} ${m.lastName} the ${g.headLabel}? The current one keeps view-only access for 7 days.`)) return;
+    const r = await send<{ pending?: boolean }>(`/ministry-teams/${g.id}/hod`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
+    setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as ${g.headLabel}, waiting for a Super Admin to approve.` : null);
     await reload();
   }
 
@@ -376,6 +401,11 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
         {g.canManage && <p className="text-sm text-ink-soft">Contact details are shown to you as {g.isHod ? g.headLabel.toLowerCase() : 'a church admin'}. Please use them only for church purposes.</p>}
       </CardHeader>
       <CardBody className="flex flex-col gap-3">
+        {note && <p className="rounded-md bg-gold-50 px-3 py-2 text-[15px] text-ink" role="status">{note}</p>}
+        {writeTo && <MessageOne g={g} member={writeTo} send={send} onClose={() => setWriteTo(null)} />}
+        {g.canManage && g.members.some((m) => m.isMinor) && (
+          <p className="text-sm text-ink-soft">Under-18s: contact details are hidden and one-to-one messages are off. Group messages and meeting invites go to their parents or guardians too.</p>
+        )}
         {g.members.length > 8 && <Input label="Find in this list" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Type a name" />}
         {shown.length === 0 && <p className="text-[15px] text-ink-soft">{g.members.length ? 'No one matches.' : 'No members yet.'}</p>}
         <ul className="flex flex-col gap-2">
@@ -390,6 +420,8 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
                       {m.firstName} {m.lastName}
                       {m.isHod && <Badge tone="navy">{g.headLabel}</Badge>}
                       {m.isUnitLeader && unit && <Badge tone="green">{unit.name} leader</Badge>}
+                      {g.positions?.filter((p) => p.holders.some((h) => h.id === m.id)).map((p) => <Badge key={p.id} tone="gold">{p.name}</Badge>)}
+                      {m.isMinor && <Badge>Under 18</Badge>}
                       {!m.isUnitLeader && unit && !g.canManage && <Badge>{unit.name}</Badge>}
                     </p>
                     {(m.phone || m.email) && (
@@ -416,10 +448,11 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
                     {m.unitId && (
                       <label className="flex items-center gap-1 text-sm text-ink">
                         <input type="checkbox" className="h-4 w-4" checked={m.isUnitLeader} onChange={(e) => place(m, { isUnitLeader: e.target.checked })} />
-                        Unit leader
+                        Unit leader{g.leaderNeedsApproval ? ' (needs approval)' : ''}
                       </label>
                     )}
-                    {g.canAppointHead && !m.isHod && <Button size="sm" intent="secondary" onClick={() => makeHead(m)}>Make {g.kind === 'FELLOWSHIP' ? 'Head' : 'HOD'}</Button>}
+                    {!m.isMinor && <Button size="sm" intent="secondary" onClick={() => setWriteTo(m)}>Message</Button>}
+                    {g.canAppointHead && !m.isHod && <Button size="sm" intent="secondary" onClick={() => makeHead(m)}>Make {g.headTitle || (g.kind === 'FELLOWSHIP' ? 'Head' : 'HOD')}</Button>}
                     <Button size="sm" intent="secondary" onClick={() => remove(m)}>Remove</Button>
                   </div>
                 )}
@@ -529,5 +562,330 @@ function ActivityCard({ g }: { g: GroupView }) {
         )}
       </CardBody>
     </Card>
+  );
+}
+
+const MARITAL_LABELS: [string, string][] = [['SINGLE', 'Single'], ['MARRIED', 'Married'], ['WIDOWED', 'Widowed'], ['DIVORCED', 'Divorced'], ['SEPARATED', 'Separated']];
+const selectCls = 'h-11 rounded-md border border-ink/15 bg-white px-3 text-[15px]';
+
+function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [marital, setMarital] = useState<string[]>(g.rule?.ruleMarital ?? []);
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const body: Record<string, unknown> = {
+      name: f.get('name'),
+      description: f.get('description') ?? '',
+      headTitle: f.get('headTitle') ?? '',
+      meetingLink: f.get('meetingLink') ?? '',
+    };
+    if (g.rule) {
+      body.ruleGender = f.get('ruleGender') || null;
+      body.ruleMarital = marital;
+      body.ruleMinAge = f.get('ruleMinAge') ? Number(f.get('ruleMinAge')) : null;
+      body.ruleMaxAge = f.get('ruleMaxAge') ? Number(f.get('ruleMaxAge')) : null;
+    }
+    try {
+      await send(`/ministry-teams/${g.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      if (g.rule) await send('/ministry-teams/fellowships/sync', { method: 'POST' });
+      setMsg('Saved.');
+      await reload();
+    } catch {
+      setMsg('Not saved. Please check the Teams link starts https:// and try again.');
+    }
+  }
+  return (
+    <Card>
+      <CardHeader className="flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-lg font-semibold text-ink">Group settings</h2>
+          <p className="text-sm text-ink-soft">Name, title of the head, Teams link{g.rule ? ' and who is placed here automatically' : ''}. Super Admins only.</p>
+        </div>
+        <Button size="sm" intent="secondary" onClick={() => setOpen((o) => !o)}>{open ? 'Close' : 'Edit'}</Button>
+      </CardHeader>
+      {open && (
+        <CardBody>
+          <form onSubmit={save} className="flex flex-col gap-4">
+            <Input name="name" label="Name" defaultValue={g.name} required />
+            <Input name="description" label="Short description" defaultValue={g.description ?? ''} />
+            <Input name="headTitle" label="What the head is called" placeholder={g.kind === 'FELLOWSHIP' ? 'e.g. President, Leader' : 'Head of Department'} defaultValue={g.headTitle ?? ''} />
+            <Input name="meetingLink" label="This group's Teams link (leave empty to use the church link)" placeholder="https://teams.microsoft.com/…" defaultValue={g.meetingLink ?? ''} />
+            {g.rule && (
+              <fieldset className="flex flex-col gap-3 rounded-md border border-ink/10 p-3">
+                <legend className="px-1 text-[15px] font-medium text-ink">Placed here automatically</legend>
+                <label className="flex flex-col gap-1 text-[15px] text-ink">
+                  Male or female
+                  <select name="ruleGender" defaultValue={g.rule.ruleGender ?? ''} className={selectCls}>
+                    <option value="">Anyone</option>
+                    <option value="MALE">Men</option>
+                    <option value="FEMALE">Women</option>
+                  </select>
+                </label>
+                <div>
+                  <p className="text-[15px] text-ink">Marital status (none ticked = anyone)</p>
+                  <div className="mt-1 flex flex-wrap gap-3">
+                    {MARITAL_LABELS.map(([v, l]) => (
+                      <label key={v} className="flex items-center gap-2 text-[15px] text-ink">
+                        <input type="checkbox" className="h-4 w-4" checked={marital.includes(v)} onChange={(e) => setMarital((m) => (e.target.checked ? [...m, v] : m.filter((x) => x !== v)))} />
+                        {l}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Input name="ruleMinAge" type="number" label="From age" min={0} max={120} defaultValue={g.rule.ruleMinAge ?? ''} />
+                  <Input name="ruleMaxAge" type="number" label="Up to age" min={0} max={120} defaultValue={g.rule.ruleMaxAge ?? ''} />
+                </div>
+                <p className="text-sm text-ink-soft">People missing a detail this rule needs are left out until it's filled in. People added by hand stay.</p>
+              </fieldset>
+            )}
+            {msg && <p className="text-[15px] text-ink-soft" role="status">{msg}</p>}
+            <div><Button type="submit">Save settings</Button></div>
+          </form>
+        </CardBody>
+      )}
+    </Card>
+  );
+}
+
+function RequestsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  async function decide(id: string, ok: boolean) {
+    await send(`/ministry-teams/${g.id}/requests/${id}/${ok ? 'approve' : 'decline'}`, { method: 'POST' });
+    await reload();
+  }
+  return (
+    <Card className="border-gold-300">
+      <CardHeader>
+        <h2 className="font-display text-lg font-semibold text-ink">Waiting for approval</h2>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-2">
+        {g.requests!.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-ink/10 p-3">
+            <p className="text-[15px] text-ink">
+              <strong>{r.person ? `${r.person.firstName} ${r.person.lastName}` : 'Someone'}</strong> as {r.kind === 'HOD' ? g.headLabel : `leader of ${r.unit}`}
+              <span className="block text-sm text-ink-soft">Put forward by {r.requestedBy ? `${r.requestedBy.firstName} ${r.requestedBy.lastName}` : 'a leader'} on {ukDate(r.createdAt)}</span>
+            </p>
+            {r.canDecide ? (
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => decide(r.id, true)}>Approve</Button>
+                <Button size="sm" intent="secondary" onClick={() => decide(r.id, false)}>Decline</Button>
+              </div>
+            ) : (
+              <Badge tone="gold">{r.kind === 'HOD' ? 'With a Super Admin' : 'With the Minister in Charge'}</Badge>
+            )}
+          </div>
+        ))}
+      </CardBody>
+    </Card>
+  );
+}
+
+function PositionsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const [name, setName] = useState('');
+  const edit = !!g.canEditGroup;
+  async function add() {
+    if (!name.trim()) return;
+    await send(`/ministry-teams/${g.id}/positions`, { method: 'POST', body: JSON.stringify({ name }) });
+    setName('');
+    await reload();
+  }
+  async function rename(id: string, old: string) {
+    const n = prompt('New name for this position', old);
+    if (!n?.trim() || n.trim() === old) return;
+    await send(`/ministry-teams/${g.id}/positions/${id}`, { method: 'PATCH', body: JSON.stringify({ name: n }) });
+    await reload();
+  }
+  async function remove(id: string, n: string) {
+    if (!confirm(`Remove the position ${n}?`)) return;
+    await send(`/ministry-teams/${g.id}/positions/${id}`, { method: 'DELETE' });
+    await reload();
+  }
+  async function hold(positionId: string, personId: string, holds: boolean) {
+    if (!personId) return;
+    await send(`/ministry-teams/${g.id}/positions/${positionId}/holders`, { method: 'POST', body: JSON.stringify({ personId, holds }) });
+    await reload();
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="font-display text-lg font-semibold text-ink">Positions</h2>
+        <p className="text-sm text-ink-soft">For example Secretary or Treasurer.{edit ? ' Set by Super Admins.' : ''}</p>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-3">
+        {!g.positions?.length && <p className="text-[15px] text-ink-soft">No positions yet.</p>}
+        {g.positions?.map((p) => (
+          <div key={p.id} className="flex flex-col gap-2 rounded-md border border-ink/10 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-medium text-ink">{p.name}</p>
+              {edit && (
+                <div className="flex gap-2">
+                  <Button size="sm" intent="secondary" onClick={() => rename(p.id, p.name)} aria-label={`Rename ${p.name}`}><Pencil className="h-4 w-4" /></Button>
+                  <Button size="sm" intent="secondary" onClick={() => remove(p.id, p.name)} aria-label={`Remove ${p.name}`}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {p.holders.length === 0 && <span className="text-sm text-ink-soft">Nobody yet</span>}
+              {p.holders.map((h) => (
+                <span key={h.id} className="inline-flex items-center gap-2 rounded-full bg-ivory px-3 py-1 text-sm text-ink">
+                  {h.firstName} {h.lastName}
+                  {edit && <button type="button" className="text-ink-soft hover:text-red-700" aria-label={`Remove ${h.firstName}`} onClick={() => hold(p.id, h.id, false)}>×</button>}
+                </span>
+              ))}
+              {edit && (
+                <select aria-label={`Assign ${p.name}`} value="" onChange={(e) => hold(p.id, e.target.value, true)} className="h-9 rounded-md border border-ink/15 bg-white px-2 text-sm">
+                  <option value="">Assign someone…</option>
+                  {g.members.filter((m) => !p.holders.some((h) => h.id === m.id)).map((m) => (
+                    <option key={m.id} value={m.id}>{m.firstName} {m.lastName}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+        ))}
+        {edit && (
+          <div className="flex items-end gap-2 border-t border-ink/10 pt-3">
+            <div className="flex-1"><Input label="New position" placeholder="e.g. Secretary" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} /></div>
+            <Button intent="secondary" onClick={add}><Plus className="h-4 w-4" /> Add</Button>
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function MeetingsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const canBookAll = g.canManage;
+  const units = canBookAll ? g.units : g.units.filter((u) => u.id === g.ledUnitId);
+  const canBook = canBookAll || !!g.ledUnitId;
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+
+  async function book(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMsg(null);
+    const f = new FormData(e.currentTarget);
+    const body = {
+      title: f.get('title'),
+      unitId: (f.get('unitId') as string) || undefined,
+      date: f.get('date'),
+      start: f.get('start'),
+      minutes: Number(f.get('minutes') || 60),
+    };
+    try {
+      const check = await send<{ clashes: { title: string; group: string; startsAt: string; endsAt: string }[] }>(`/ministry-teams/${g.id}/meetings/check`, { method: 'POST', body: JSON.stringify(body) });
+      if (check.clashes.length) {
+        const list = check.clashes.map((c) => `• ${c.title} for ${c.group}, ${fmt(c.startsAt)}–${time(c.endsAt)}`).join('\n');
+        if (!window.confirm(`This Teams link is already booked at that time:\n\n${list}\n\nEveryone shares one link, so both groups would be in the same meeting. Book anyway?`)) return;
+      }
+      const r = await send<{ invited: number }>(`/ministry-teams/${g.id}/meetings`, { method: 'POST', body: JSON.stringify(body) });
+      setMsg(`Booked. Invitations sent to ${r.invited} ${r.invited === 1 ? 'person' : 'people'}.`);
+      setOpen(false);
+      await reload();
+    } catch {
+      setMsg('Not booked. Please check the date and time.');
+    }
+  }
+  async function cancel(id: string, title: string) {
+    if (!confirm(`Cancel "${title}"? Everyone invited will be told.`)) return;
+    await send(`/ministry-teams/${g.id}/meetings/${id}`, { method: 'DELETE' });
+    await reload();
+  }
+  if (!canBook && !g.meetings?.length) return null;
+  return (
+    <Card>
+      <CardHeader className="flex items-center justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink"><CalendarCheck className="h-5 w-5" /> Online meetings</h2>
+          <p className="text-sm text-ink-soft">On Microsoft Teams{g.meetingLink ? ' (this group’s own link)' : ' (the church link)'}.</p>
+        </div>
+        {canBook && <Button size="sm" onClick={() => setOpen((o) => !o)}>{open ? 'Close' : 'Set up a meeting'}</Button>}
+      </CardHeader>
+      <CardBody className="flex flex-col gap-3">
+        {open && (
+          <form onSubmit={book} className="flex flex-col gap-3 rounded-md border border-ink/10 p-3">
+            <Input name="title" label="Title" placeholder="e.g. Rehearsal, Planning meeting" required />
+            {(units.length > 0 || canBookAll) && (
+              <label className="flex flex-col gap-1 text-[15px] text-ink">
+                Who is it for?
+                <select name="unitId" className={selectCls} defaultValue={canBookAll ? '' : g.ledUnitId ?? ''}>
+                  {canBookAll && <option value="">Everyone in {g.name}</option>}
+                  {units.map((u) => <option key={u.id} value={u.id}>{u.name} unit</option>)}
+                </select>
+              </label>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Input name="date" type="date" label="Date" min={londonToday()} required />
+              <Input name="start" type="time" label="Start (UK time)" required />
+              <label className="flex flex-col gap-1 text-[15px] text-ink">
+                Length
+                <select name="minutes" className={selectCls} defaultValue="60">
+                  {[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`.replace('1.5 hours', '1½ hours')}</option>)}
+                </select>
+              </label>
+            </div>
+            <div><Button type="submit">Book and send invitations</Button></div>
+          </form>
+        )}
+        {msg && <p className="text-[15px] text-ink-soft" role="status">{msg}</p>}
+        {!g.meetings?.length ? (
+          <p className="text-[15px] text-ink-soft">No meetings booked.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {g.meetings.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-ink/10 p-3">
+                <div>
+                  <p className="font-medium text-ink">{m.title}{m.unit ? ` · ${m.unit}` : ''}</p>
+                  <p className="text-sm text-ink-soft">{fmt(m.startsAt)}–{time(m.endsAt)}</p>
+                </div>
+                <div className="flex gap-2">
+                  <a href={m.link} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-full bg-navy px-4 text-sm font-semibold text-white">Join</a>
+                  {(g.canManage || m.mine) && <Button size="sm" intent="secondary" onClick={() => cancel(m.id, m.title)}>Cancel</Button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function MessageOne({ g, member, send, onClose }: { g: GroupView; member: Member; send: Fetch; onClose: () => void }) {
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [text, setText] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function submit() {
+    if (!subject.trim() || !body.trim()) return setMsg('Please write a subject and a message.');
+    try {
+      await send(`/ministry-teams/${g.id}/members/${member.id}/message`, { method: 'POST', body: JSON.stringify({ subject, body, sms: text }) });
+      setMsg(`Sent to ${member.firstName} by email and portal message${text ? ' and text' : ''}.`);
+      setSubject('');
+      setBody('');
+    } catch {
+      setMsg('Not sent. Please try again.');
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-navy-200 bg-navy-50 p-3">
+      <div className="flex items-center justify-between">
+        <p className="font-medium text-ink">Message {member.firstName} {member.lastName}</p>
+        <Button size="sm" intent="secondary" onClick={onClose}>Close</Button>
+      </div>
+      <Input label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} />
+      <Textarea label="Message" rows={4} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} />
+      {g.smsEnabled && member.phone && (
+        <label className="flex items-center gap-2 text-[15px] text-ink">
+          <input type="checkbox" className="h-4 w-4" checked={text} onChange={(e) => setText(e.target.checked)} /> Also send as a text
+        </label>
+      )}
+      {msg && <p className="text-[15px] text-ink-soft" role="status">{msg}</p>}
+      <div><Button onClick={submit}><Send className="h-4 w-4" /> Send</Button></div>
+    </div>
   );
 }

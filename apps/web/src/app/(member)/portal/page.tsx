@@ -48,6 +48,7 @@ export default function DashboardPage() {
   const [notifications, setNotifications] = useState<NotificationSummary[]>([]);
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [referrals, setReferrals] = useState<ReferralSummary | null>(null);
+  const [needsDetails, setNeedsDetails] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -63,6 +64,10 @@ export default function DashboardPage() {
       setNotifications(notificationData.slice(0, 3));
       setTeams(teamData);
       setReferrals(referralData);
+      // Male/Female and marital status are required (fellowship placement).
+      portalFetch<{ gender?: string; maritalStatus?: string | null }>('/people/me')
+        .then((me) => setNeedsDetails(!me.gender || me.gender === 'NOT_SPECIFIED' || !me.maritalStatus))
+        .catch(() => undefined);
     })();
   }, [portalFetch]);
 
@@ -90,6 +95,12 @@ export default function DashboardPage() {
 
   return (
     <Container className="flex flex-col gap-8 py-8">
+      {needsDetails && (
+        <div className="rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-[15px] text-ink" role="status">
+          Please add whether you are male or female and your marital status, so we can welcome you into the right fellowship.{' '}
+          <Link href="/portal/profile" className="font-semibold text-navy underline">Update my profile</Link>
+        </div>
+      )}
       <div>
         <h1 className="font-display text-2xl font-semibold text-ink">Welcome back, {profile.firstName}</h1>
         <p className="mt-1 text-sm text-ink-soft">

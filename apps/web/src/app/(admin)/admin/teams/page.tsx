@@ -92,8 +92,9 @@ export default function AdminTeamsPage() {
               </div>
             </div>
             <p className="-mt-1 text-sm text-ink-soft">
-              Men 18+ go to Redeemer Men&apos;s, women 18+ to Good Women, and ages 13–25 to Youth, from each person&apos;s gender and date of birth. Lists update every day.
+              Married men go to Redeemer Men&apos;s, married women to Good Women, and everyone aged 13–25 to Youth (married under-26s are in both). Widowed, divorced and separated adults go with the married fellowships. Super Admins can change each rule in the fellowship&apos;s settings. Lists update every hour.
             </p>
+            <MissingDetails send={portalFetch} />
             {fellowships.length === 0 ? (
               <EmptyState title="No fellowships yet" description="They appear after the next update." />
             ) : (
@@ -112,5 +113,50 @@ export default function AdminTeamsPage() {
         </>
       )}
     </Container>
+  );
+}
+
+interface Missing { id: string; firstName: string; lastName: string; memberNumber: string | null; gender: string; maritalStatus: string | null }
+
+// Super Admins: people the fellowship rules can't place until these are filled in.
+function MissingDetails({ send }: { send: <T>(path: string, init?: RequestInit) => Promise<T> }) {
+  const [rows, setRows] = useState<Missing[] | null>(null);
+  const load = useCallback(() => send<Missing[]>('/ministry-teams/fellowships/missing').then(setRows).catch(() => setRows(null)), [send]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (!rows || rows.length === 0) return null;
+  async function fix(id: string, body: { gender?: string; maritalStatus?: string }) {
+    await send(`/ministry-teams/fellowships/people/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    await load();
+  }
+  const cls = 'h-9 rounded-md border border-ink/15 bg-white px-2 text-sm';
+  return (
+    <Card className="border-gold-300 p-4">
+      <p className="font-medium text-ink">{rows.length} {rows.length === 1 ? 'person needs' : 'people need'} male/female or marital status</p>
+      <p className="mb-3 text-sm text-ink-soft">They can&apos;t be placed in a fellowship until these are set. Choosing here saves straight away.</p>
+      <ul className="flex flex-col gap-2">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2">
+            <Link href={`/admin/people/${r.id}`} className="text-[15px] text-ink underline">
+              {r.firstName} {r.lastName}{r.memberNumber ? ` · ${r.memberNumber}` : ''}
+            </Link>
+            <div className="flex gap-2">
+              <select aria-label={`Male or female for ${r.firstName}`} className={cls} value={r.gender === 'NOT_SPECIFIED' ? '' : r.gender} onChange={(e) => e.target.value && fix(r.id, { gender: e.target.value })}>
+                <option value="">Male / female…</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+              </select>
+              <select aria-label={`Marital status for ${r.firstName}`} className={cls} value={r.maritalStatus ?? ''} onChange={(e) => e.target.value && fix(r.id, { maritalStatus: e.target.value })}>
+                <option value="">Marital status…</option>
+                {[['SINGLE', 'Single'], ['MARRIED', 'Married'], ['WIDOWED', 'Widowed'], ['DIVORCED', 'Divorced'], ['SEPARATED', 'Separated']].map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

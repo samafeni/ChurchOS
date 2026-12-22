@@ -572,6 +572,17 @@ model MinistryTeam {
   kind        GroupKind       @default(DEPARTMENT)
   autoRule    FellowshipRule?
   description String?
+  // Automatic placement rule (fellowships with autoRule), editable by Super
+  // Admins: gender (null = any), marital statuses (empty = any), age range.
+  ruleGender  Gender?
+  ruleMarital String[]        @default([])
+  ruleMinAge  Int?
+  ruleMaxAge  Int?
+  // What the head is called here: "President", "Leader" (default HOD /
+  // Head of Fellowship).
+  headTitle   String?
+  // This group's own Teams meeting link (the church link is used if empty).
+  meetingLink String?
   createdAt   DateTime        @default(now())
 
   memberships     TeamMembership[]
@@ -580,6 +591,77 @@ model MinistryTeam {
   exclusions      TeamExclusion[]
   overseers       TeamOverseer[]
   activity        TeamActivity[]
+  positions       TeamPosition[]
+  requests        TeamAppointmentRequest[]
+  meetings        TeamMeeting[]
+}
+
+// Named roles in a group (Secretary, Treasurer…), set by Super Admins.
+model TeamPosition {
+  id        String       @id @default(uuid())
+  teamId    String
+  team      MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  holders   TeamPositionHolder[]
+
+  @@unique([teamId, name])
+}
+
+model TeamPositionHolder {
+  positionId String
+  position   TeamPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  personId   String
+  since      DateTime     @default(now())
+
+  @@id([positionId, personId])
+}
+
+enum TeamAppointmentKind {
+  HOD
+  UNIT_LEADER
+}
+
+enum TeamRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+// An appointment waiting for approval: an HOD named by a Minister in Charge
+// (a Super Admin approves) or a unit leader named by an HOD (the Minister
+// in Charge or a Super Admin approves).
+model TeamAppointmentRequest {
+  id            String              @id @default(uuid())
+  teamId        String
+  team          MinistryTeam        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind          TeamAppointmentKind
+  personId      String
+  unitId        String?
+  requestedById String
+  status        TeamRequestStatus   @default(PENDING)
+  decidedById   String?
+  decidedAt     DateTime?
+  createdAt     DateTime            @default(now())
+
+  @@index([teamId, status])
+}
+
+// An online meeting for a group or one unit, on the group's Teams link.
+model TeamMeeting {
+  id          String       @id @default(uuid())
+  teamId      String
+  team        MinistryTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  unitId      String?
+  title       String
+  startsAt    DateTime
+  endsAt      DateTime
+  link        String
+  createdById String
+  createdAt   DateTime     @default(now())
+
+  @@index([link, startsAt])
 }
 
 // Minister in Charge of a department or fellowship. One person can oversee
