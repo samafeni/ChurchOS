@@ -10,14 +10,48 @@ type TestimonyStatus = 'PENDING' | 'APPROVED' | 'FEATURED' | 'REJECTED' | 'RESUB
 
 interface TestimonyRow {
   id: string;
-  type: 'WRITTEN' | 'VIDEO';
+  type: 'WRITTEN' | 'VIDEO' | 'LIVE';
   content: string | null;
   videoUrl: string | null;
+  videoBlobName: string | null;
+  liveSunday: string | null;
   isAnonymous: boolean;
+  submitterName: string | null;
+  submitterEmail: string | null;
+  submitterPhone: string | null;
+  isUnder18: boolean;
+  guardianConsent: boolean;
   status: TestimonyStatus;
   isFeatured: boolean;
   createdAt: string;
-  person: { id: string; firstName: string; lastName: string } | null;
+  person: { id: string; firstName: string; lastName: string; email: string | null; phone: string | null } | null;
+}
+
+const TYPE_LABEL = { LIVE: 'Share live in church', WRITTEN: 'Written', VIDEO: 'Video' } as const;
+const dmy = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
+
+// Plays a recorded video through a short-lived private link.
+function RecordedVideo({ id }: { id: string }) {
+  const { portalFetch } = usePortalApi();
+  const [src, setSrc] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  if (src) return <video src={src} controls playsInline className="aspect-video w-full max-w-xl rounded-xl bg-black" />;
+  return (
+    <div>
+      <Button
+        size="sm"
+        intent="secondary"
+        onClick={() =>
+          portalFetch<{ url: string }>(`/testimonies/${id}/video`)
+            .then((v) => setSrc(v.url))
+            .catch(() => setError(true))
+        }
+      >
+        Watch video
+      </Button>
+      {error && <p className="mt-1 text-sm text-red-700">The video could not be opened.</p>}
+    </div>
+  );
 }
 
 const STATUS_FILTER_OPTIONS = [
@@ -87,23 +121,36 @@ export default function AdminTestimoniesPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-medium text-ink">
-                    {testimony.isAnonymous || !testimony.person
-                      ? `A member of ${church.name}`
-                      : `${testimony.person.firstName} ${testimony.person.lastName}`}
+                    {testimony.person ? `${testimony.person.firstName} ${testimony.person.lastName}` : testimony.submitterName ?? 'Not given'}
+                    {testimony.isAnonymous && <span className="ml-2 text-sm font-normal text-ink-soft">(asked to be anonymous)</span>}
                   </p>
-                  <p className="text-sm text-ink-soft">{testimony.type} · {formatDate(testimony.createdAt)}</p>
+                  <p className="text-sm text-ink-soft">
+                    {TYPE_LABEL[testimony.type]}
+                    {testimony.type === 'LIVE' && testimony.liveSunday && <strong className="text-ink"> · Sunday {dmy(testimony.liveSunday)}</strong>} · sent {formatDate(testimony.createdAt)}
+                  </p>
+                  {(testimony.submitterPhone || testimony.submitterEmail || testimony.person?.phone || testimony.person?.email) && (
+                    <p className="text-sm text-ink-soft">
+                      {[testimony.submitterPhone ?? testimony.person?.phone, testimony.submitterEmail ?? testimony.person?.email].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {testimony.isUnder18 && (
+                    <p className="text-sm font-semibold text-amber-800">Under 18 · parent or guardian agreed: {testimony.guardianConsent ? 'yes' : 'no'}</p>
+                  )}
                 </div>
                 <Badge tone={STATUS_TONE[testimony.status]}>{testimony.status.replace(/_/g, ' ')}</Badge>
               </div>
               {testimony.content && <p className="text-sm text-ink">{testimony.content}</p>}
               {testimony.videoUrl && <p className="text-sm text-ink-soft">Video: {testimony.videoUrl}</p>}
-              <div className="flex gap-2 border-t border-ink/10 pt-3">
+              {testimony.videoBlobName && <RecordedVideo id={testimony.id} />}
+              <div className="flex flex-wrap gap-2 border-t border-ink/10 pt-3">
                 <Button size="sm" onClick={() => act(testimony.id, 'approve')} disabled={testimony.status === 'APPROVED'}>
-                  Approve
+                  {testimony.type === 'LIVE' ? 'Confirm Sunday' : 'Approve'}
                 </Button>
-                <Button size="sm" intent="accent" onClick={() => act(testimony.id, 'feature')} disabled={testimony.status === 'FEATURED'}>
-                  Feature
-                </Button>
+                {testimony.type === 'WRITTEN' && (
+                  <Button size="sm" intent="accent" onClick={() => act(testimony.id, 'feature')} disabled={testimony.status === 'FEATURED'}>
+                    Feature on website
+                  </Button>
+                )}
                 <Button size="sm" intent="secondary" onClick={() => act(testimony.id, 'request-resubmission')}>
                   Request Resubmission
                 </Button>

@@ -98,6 +98,14 @@ export class PrayerService {
         firstName: person?.firstName ?? dto.guestName?.split(' ')[0] ?? null,
       });
     }
+    if (!prayerRequest.isUrgent) {
+      // Every request: tell the pastors so they can open it and pray.
+      const who = dto.shareAnonymously ? 'Someone (asked to stay anonymous)' : person ? `${person.firstName} ${person.lastName}` : dto.guestName || 'A visitor';
+      const preview = dto.request.trim().slice(0, 240);
+      void this.notifications
+        .alertPastors(`New prayer request: ${dto.category}`, `${who} has asked for prayer.\n\n"${preview}${dto.request.trim().length > 240 ? '…' : ''}"`, `${this.notifications.portalUrl.replace(/\/portal$/, '')}/admin/prayer`, 'PRAYER')
+        .catch((err) => this.logger.warn(`Prayer alert failed: ${(err as Error).message}`));
+    }
     if (prayerRequest.isUrgent) {
       this.logger.warn(`Urgent prayer request received (id=${prayerRequest.id})`);
       void this.notifications.sendUrgentPrayerAlert({
@@ -152,11 +160,24 @@ export class PrayerService {
         closedAt: status === PrayerStatus.CLOSED ? new Date() : request.closedAt,
       },
     });
+    // The pastor has started praying: let the person know (once).
+    if (status === PrayerStatus.PRAYING && request.status === PrayerStatus.RECEIVED) {
+      await this.tellPraying(request).catch((err) => this.logger.warn(`Praying notice failed: ${(err as Error).message}`));
+    }
     // Marked answered by the pastors: invite the person to share a testimony.
     if (status === PrayerStatus.ANSWERED && request.status !== PrayerStatus.ANSWERED && request.testimonyPromptCount === 0) {
       await this.followUp.promptTestimony(id);
     }
     return updated;
+  }
+
+  private async tellPraying(request: { personId: string | null; guestEmail: string | null; guestName: string | null }) {
+    const person = request.personId ? await this.prisma.person.findUnique({ where: { id: request.personId }, select: { id: true, email: true, firstName: true } }) : null;
+    const email = person?.email ?? request.guestEmail;
+    const firstName = person?.firstName ?? request.guestName?.split(' ')[0] ?? '';
+    const body = 'Your prayer request has been received and your pastor is praying for you. "The effectual fervent prayer of a righteous man availeth much." (James 5:16, KJV)';
+    if (email) await this.notifications.sendMessage({ id: person?.id ?? null, email, firstName }, 'Your pastor is praying for you', body, 'prayer.praying');
+    if (person?.id) await this.notifications.notifyPortal([person.id], 'PRAYER', 'Your pastor is praying for you', body);
   }
 
   // "Share with prayer team": for now this goes to the Super Admins only

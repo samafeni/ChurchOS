@@ -144,7 +144,7 @@ function AttendanceReport({ data }: { data: AttendanceData }) {
         <div>
           <p className="mb-2 text-sm font-medium text-ink-soft">Who comes (average, last 12 weeks)</p>
           <ul className="flex flex-col gap-2 text-sm text-ink">
-            {(['men', 'women', 'teens', 'children'] as const).map((k) => (
+            {(['men', 'women', 'children', 'teens'] as const).map((k) => (
               <li key={k}>
                 <div className="flex justify-between"><span className="capitalize">{k}</span><span>{mk[k]} ({Math.round((mk[k] / mkTotal) * 100)}%)</span></div>
                 <div className="mt-1 h-2 rounded bg-ink/10"><div className="h-2 rounded bg-brass" style={{ width: `${(mk[k] / mkTotal) * 100}%` }} /></div>
@@ -178,7 +178,7 @@ const TABS = [
   { key: 'giving', label: 'Giving' },
   { key: 'engagement', label: 'Engagement' },
   { key: 'events', label: 'Events' },
-  { key: 'referrals', label: 'Referrals' },
+  { key: 'referrals', label: 'Invitations' },
   { key: 'pastoral', label: 'Pastoral' },
 ] as const;
 

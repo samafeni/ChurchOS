@@ -59,7 +59,7 @@ export class FamiliesController {
     return this.familiesService.setHead(id, personId, person.sub);
   }
 
-  @Roles('SUPER_ADMIN')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Delete(':id')
   async remove(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
     return this.familiesService.remove(id, person.sub);

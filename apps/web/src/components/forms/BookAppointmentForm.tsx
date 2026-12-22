@@ -17,7 +17,8 @@ interface Slot {
 // confirmed, moved or declined.
 export function BookAppointmentForm() {
   const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [day, setDay] = useState('');
+  const [chosen, setChosen] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,15 +36,16 @@ export function BookAppointmentForm() {
     return map;
   }, [slots]);
 
-  useEffect(() => {
-    if (!day && days.size) setDay([...days.keys()][0]);
-  }, [days, day]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    if (!chosen) {
+      setIsSubmitting(false);
+      return setError('Please choose a date and time.');
+    }
     if (!isValidPhone(formData.get('guestPhone'))) {
       setIsSubmitting(false);
       return setError(PHONE_ERROR);
@@ -53,7 +55,7 @@ export function BookAppointmentForm() {
         method: 'POST',
         body: JSON.stringify({
           mode: formData.get('mode'),
-          scheduledAt: formData.get('scheduledAt'),
+          scheduledAt: chosen,
           guestName: formData.get('guestName'),
           guestEmail: formData.get('guestEmail'),
           guestPhone: formData.get('guestPhone') || undefined,
@@ -64,6 +66,7 @@ export function BookAppointmentForm() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         setError('That time has just been taken. Please choose another.');
+        setChosen('');
         apiFetch<Slot[]>('/appointments/slots').then(setSlots).catch(() => undefined);
       } else {
         setError('Something went wrong. Please try again.');
@@ -106,16 +109,45 @@ export function BookAppointmentForm() {
               { value: 'ONLINE', label: 'Online' },
             ]}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Day" value={day} onChange={(e) => setDay(e.target.value)} options={[...days.keys()].map((d) => ({ value: d, label: d }))} />
-            <Select
-              key={day}
-              name="scheduledAt"
-              label="Time (UK)"
-              required
-              options={(days.get(day) ?? []).map((s) => ({ value: s.startsAt, label: s.label.split(', ')[1] }))}
-            />
-          </div>
+          <fieldset>
+            <legend className="mb-2 text-[16px] font-semibold text-ink">Choose a date and time (UK time)</legend>
+            {!slots ? (
+              <p className="text-[15px] text-ink-soft">Loading free times…</p>
+            ) : (
+              <div className="flex flex-col divide-y divide-ivory-line rounded-2xl border border-ivory-line bg-white">
+                {[...days.entries()].slice(0, showAll ? undefined : 7).map(([d, times]) => (
+                  <div key={d} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
+                    <p className="w-40 shrink-0 font-semibold text-midnight">{d}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {times.map((s) => (
+                        <button
+                          key={s.startsAt}
+                          type="button"
+                          aria-pressed={chosen === s.startsAt}
+                          onClick={() => setChosen(s.startsAt)}
+                          className={`rounded-full border px-3 py-1.5 text-[15px] ${
+                            chosen === s.startsAt ? 'border-midnight bg-midnight text-white' : 'border-ivory-line bg-ivory text-ink hover:border-midnight'
+                          }`}
+                        >
+                          {s.label.split(', ')[1]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {days.size > 7 && !showAll && (
+              <button type="button" onClick={() => setShowAll(true)} className="mt-2 text-[15px] font-semibold text-navy underline">
+                Show more dates
+              </button>
+            )}
+            {chosen && (
+              <p className="mt-2 text-[15px] text-forest">
+                You&apos;ve chosen {slots?.find((s) => s.startsAt === chosen)?.label}.
+              </p>
+            )}
+          </fieldset>
           <Input name="guestName" label="Your name" required />
           <Input name="guestEmail" type="email" label="Email" required />
           <Input name="guestPhone" type="tel" label="Phone" required autoComplete="tel" hint={PHONE_HINT} />

@@ -233,9 +233,9 @@ export default function DashboardPage() {
       <Card>
         <CardBody className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-medium text-ink">Share your referral link</p>
+            <p className="font-medium text-ink">Invite someone to church</p>
             <p className="text-sm text-ink-soft">
-              {referrals?.totalReferred ?? 0} people have joined through you — code {referrals?.referralCode}
+              {referrals?.totalReferred ?? 0} people have joined through your invitation
             </p>
           </div>
           <div className="flex gap-2">

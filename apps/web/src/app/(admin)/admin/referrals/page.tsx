@@ -27,7 +27,7 @@ export default function AdminReferralsPage() {
   return (
     <Container className="flex flex-col gap-6 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-semibold text-ink">Referrals Leaderboard</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink">Invitations: who has invited the most</h1>
         <div className="flex gap-2">
           <Button intent={period === 'month' ? 'primary' : 'secondary'} size="sm" onClick={() => setPeriod('month')}>
             This Month

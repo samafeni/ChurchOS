@@ -12,7 +12,7 @@ export const PORTAL_NAV: NavGroup[] = [
     links: [
       { href: '/portal/profile', label: 'My profile', keywords: 'details phone address household family partner children edit' },
       { href: '/portal/profile#household', label: 'My household', keywords: 'family tree partner children add' },
-      { href: '/portal/referrals', label: 'Invite a friend', keywords: 'referrals share' },
+      { href: '/portal/referrals', label: 'Invite someone to church', keywords: 'invite friend referrals share' },
     ],
   },
   {
@@ -47,6 +47,7 @@ export const PORTAL_NAV: NavGroup[] = [
     icon: Settings,
     links: [
       { href: '/portal/notifications', label: 'Messages', keywords: 'notifications alerts inbox' },
+      { href: '/portal/feedback', label: 'Give feedback', keywords: 'feedback suggestion complaint comment' },
       { href: '/portal/settings', label: 'Settings', keywords: 'email preferences download my data two-step password' },
     ],
   },

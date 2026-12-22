@@ -12,6 +12,8 @@ const EXPLORE = [
   { href: '/training', label: 'Training' },
   ...site.exploreExtra,
   { href: '/prayer-request', label: 'Prayer' },
+  { href: '/testimony', label: 'Testimony' },
+  { href: '/feedback', label: 'Feedback' },
   { href: '/give', label: 'Give' },
 ];
 

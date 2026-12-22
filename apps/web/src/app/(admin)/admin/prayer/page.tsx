@@ -91,7 +91,9 @@ export default function AdminPrayerPage() {
                   </div>
                   <p className="text-sm text-ink-soft">{request.category} · {formatDate(request.createdAt)}</p>
                 </div>
-                <Badge>{request.status}</Badge>
+                <Badge tone={request.status === 'RECEIVED' ? 'gold' : request.status === 'PRAYING' ? 'green' : 'neutral'}>
+                  {request.status === 'RECEIVED' ? 'New' : request.status === 'PRAYING' ? 'Praying' : request.status === 'ANSWERED' ? 'Answered' : 'Closed'}
+                </Badge>
               </div>
               <p className="text-sm text-ink">{request.request}</p>
               {request.requesterUpdate && (
@@ -106,8 +108,14 @@ export default function AdminPrayerPage() {
                   {request.testimonyPromptCount > 0 && `${request.testimonyPromptCount} testimony invitation${request.testimonyPromptCount > 1 ? 's' : ''} sent`}
                 </p>
               )}
-              <div className="flex items-center gap-2 border-t border-ink/10 pt-3">
+              <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
+                {request.status === 'RECEIVED' && (
+                  <Button size="sm" onClick={() => updateStatus(request.id, 'PRAYING')}>
+                    🙏 I&apos;m praying
+                  </Button>
+                )}
                 <select
+                  key={request.status}
                   defaultValue={request.status}
                   onChange={(e) => updateStatus(request.id, e.target.value as PrayerStatus)}
                   className="h-9 rounded-md border border-ink/15 bg-white px-2 text-sm"

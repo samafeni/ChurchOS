@@ -1,14 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FeedbackStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
+
+const TOPIC: Record<string, string> = { GENERAL: 'General', SERMON: 'Sunday service or sermon', EVENT: 'An event', TRAINING: 'Training', PORTAL: 'Website or portal' };
 
 @Injectable()
 export class FeedbackService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(FeedbackService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly config: ConfigService,
+  ) {}
 
   async create(dto: CreateFeedbackDto, personId?: string) {
-    return this.prisma.feedback.create({
+    const created = await this.prisma.feedback.create({
       data: {
         personId,
         type: dto.type,
@@ -18,6 +28,14 @@ export class FeedbackService {
         guestEmail: dto.guestEmail,
       },
     });
+    // Let the pastors know; never blocks the person's submission. Anonymous
+    // feedback stays anonymous in the alert too.
+    const frontend = this.config.get<string>('frontendUrl') ?? 'https://rccgcarlisle.org';
+    const preview = dto.content.trim().slice(0, 300);
+    this.notifications
+      .alertPastors(`New feedback: ${TOPIC[dto.type] ?? 'General'}`, `${preview}${dto.content.trim().length > 300 ? '…' : ''}`, `${frontend}/admin/feedback`)
+      .catch((err) => this.logger.warn(`Feedback alert failed: ${(err as Error).message}`));
+    return { id: created.id, status: created.status };
   }
 
   // "identity hidden when anonymous — system enforced, no override" (§11.14)
