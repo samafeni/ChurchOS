@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/format';
 interface PeopleGrowthReport {
   total: number;
   newLast30Days: number;
-  groups?: { men: number; women: number; children: number; notSpecified: number; families: number };
+  groups?: { men: number; women: number; youths?: number; teens?: number; children: number; notSpecified: number; families: number };
 }
 
 interface GivingReport {
@@ -91,12 +91,14 @@ export default function AdminDashboardPage() {
         <Card>
           <CardHeader>
             <h2 className="font-display text-lg font-semibold text-ink">Our church family</h2>
-            <p className="text-sm text-ink-soft">Including children in households. Children are under 13, from date of birth.</p>
+            <p className="text-sm text-ink-soft">Including children in households, from date of birth: children under 13, teens 13–17, youths 18–25, men and women 26+.</p>
           </CardHeader>
-          <CardBody className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <CardBody className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {([
               ['Men', peopleGrowth.groups.men],
               ['Women', peopleGrowth.groups.women],
+              ['Youths', peopleGrowth.groups.youths ?? 0],
+              ['Teens', peopleGrowth.groups.teens ?? 0],
               ['Children', peopleGrowth.groups.children],
               ['Families', peopleGrowth.groups.families],
             ] as const).map(([label, n]) => (
