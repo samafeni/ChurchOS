@@ -16,6 +16,8 @@ const FAMILY_INCLUDE = {
       status: true,
       pastoralStatus: true,
       photoUrl: true,
+      gender: true,
+      maritalStatus: true,
     },
   },
   children: true,
