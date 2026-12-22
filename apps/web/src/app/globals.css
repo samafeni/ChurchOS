@@ -23,19 +23,6 @@
   }
 }
 
-@keyframes ticker {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-.ticker-track {
-  animation: ticker 45s linear infinite;
-}
-.ticker:hover .ticker-track {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track { animation: none; }
-}
 
 /* Glowing cards — technique from the ChristTech site: a blurred copy of
    the card's gradient sits behind it, and the same gradient paints a thin

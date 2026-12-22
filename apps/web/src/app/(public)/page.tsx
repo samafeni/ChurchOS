@@ -42,7 +42,7 @@ export default function HomePage() {
     <main className="bg-ivory text-[#1B2033]">
       {/* Hero — headline over the wall, congregation in worship below */}
       <section className="relative isolate flex flex-col bg-midnight-ink text-ivory md:h-[940px]">
-        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-8 pt-36 text-center md:max-w-6xl md:pb-0 md:pt-36">
+        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-8 pt-28 text-center md:max-w-6xl md:pb-0 md:pt-28">
           <p className="inline-flex items-center gap-2.5 rounded-full border border-ivory/20 bg-ivory/[0.06] px-3.5 py-1.5 text-[14px] font-semibold tracking-[0.18em] text-ivory/90 backdrop-blur md:text-[14px]">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full rounded-full bg-brass-light opacity-70 motion-safe:animate-ping" />
@@ -66,7 +66,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[400px] md:h-auto">
+        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[356px] md:h-auto">
           <Image
             src={heroImage}
             placeholder="blur"
