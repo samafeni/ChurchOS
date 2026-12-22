@@ -6,9 +6,18 @@ import { Container, Card, CardBody, Input, Select, Button } from '@/components/u
 import { usePortalApi } from '@/hooks/usePortalApi';
 
 const GENDER_OPTIONS = [
-  { value: 'NOT_SPECIFIED', label: 'Prefer not to say' },
+  { value: '', label: 'Choose…' },
   { value: 'MALE', label: 'Male' },
   { value: 'FEMALE', label: 'Female' },
+];
+
+const MARITAL_CHOICES = [
+  { value: '', label: 'Choose…' },
+  { value: 'SINGLE', label: 'Single' },
+  { value: 'MARRIED', label: 'Married' },
+  { value: 'WIDOWED', label: 'Widowed' },
+  { value: 'DIVORCED', label: 'Divorced' },
+  { value: 'SEPARATED', label: 'Separated' },
 ];
 
 export default function NewPersonPage() {
@@ -32,6 +41,7 @@ export default function NewPersonPage() {
           email: formData.get('email'),
           phone: formData.get('phone') || undefined,
           gender: formData.get('gender'),
+          maritalStatus: formData.get('maritalStatus'),
           dateOfBirth: formData.get('dateOfBirth') || undefined,
         }),
       });
@@ -55,7 +65,8 @@ export default function NewPersonPage() {
               <Input name="lastName" label="Last name" required />
               <Input name="email" type="email" label="Email" required />
               <Input name="phone" type="tel" label="Phone" />
-              <Select name="gender" label="Gender" options={GENDER_OPTIONS} defaultValue="NOT_SPECIFIED" />
+              <Select name="gender" label="Gender" options={GENDER_OPTIONS} defaultValue="" required />
+              <Select name="maritalStatus" label="Marital status" options={MARITAL_CHOICES} defaultValue="" required />
               <Input name="dateOfBirth" type="date" label="Date of birth" />
 
               {error && <p className="text-sm text-red-700">{error}</p>}

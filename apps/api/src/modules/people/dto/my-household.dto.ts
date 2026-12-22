@@ -78,6 +78,12 @@ export class AddPartnerDto {
   @IsDateString({}, { message: 'Please add their date of birth.' })
   dateOfBirth!: string;
 
+  @IsIn(['MALE', 'FEMALE'], { message: 'Please choose male or female.' })
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'], { message: 'Please choose their marital status.' })
+  maritalStatus!: string;
+
   // PARTNER (husband, wife, partner) or OTHER (another adult who lives
   // there, e.g. a grown-up son or a parent).
   @IsOptional()
@@ -110,8 +116,12 @@ export class UpdateChildDto {
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsEnum(Gender)
+  @IsIn(['MALE', 'FEMALE'])
   gender?: Gender;
+
+  @IsOptional()
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus?: string;
 }
 
 export class UpdateMemberDto {

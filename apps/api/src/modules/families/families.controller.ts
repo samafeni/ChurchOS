@@ -71,8 +71,8 @@ export class FamiliesController {
   }
 
   @Patch(':id/children/:childId')
-  async updateChild(@Param('id') id: string, @Param('childId') childId: string, @Body() dto: UpdateFamilyChildDto) {
-    return this.familiesService.updateChild(id, childId, dto);
+  async updateChild(@Param('id') id: string, @Param('childId') childId: string, @Body() dto: UpdateFamilyChildDto, @CurrentPerson() actor: JwtPayload) {
+    return this.familiesService.updateChild(id, childId, dto, actor.sub);
   }
 
   @Delete(':id/children/:childId')

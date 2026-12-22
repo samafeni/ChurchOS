@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { isSuperAdmin } from '../../common/super-admin';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { FamilyRegistrationService } from './family-registration.service';
@@ -77,6 +78,7 @@ export class FamiliesService {
         lastName: dto.lastName,
         dateOfBirth: new Date(dto.dateOfBirth),
         gender: dto.gender,
+        maritalStatus: dto.maritalStatus,
         email: dto.email,
         phone: dto.phone,
       },
@@ -89,8 +91,10 @@ export class FamiliesService {
     return child;
   }
 
-  async updateChild(familyId: string, childId: string, dto: UpdateFamilyChildDto) {
-    await this.getChildOrThrow(familyId, childId);
+  async updateChild(familyId: string, childId: string, dto: UpdateFamilyChildDto, actorId?: string) {
+    const before = await this.getChildOrThrow(familyId, childId);
+    const changes = (dto.gender !== undefined && dto.gender !== before.gender) || (dto.maritalStatus !== undefined && dto.maritalStatus !== before.maritalStatus);
+    if (changes && !(await isSuperAdmin(this.prisma, actorId))) throw new ForbiddenException('Only a Super Admin can change gender or marital status.');
     return this.prisma.familyChild.update({
       where: { id: childId },
       data: { ...dto, dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined },

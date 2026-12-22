@@ -8,6 +8,7 @@ export interface ChildInput {
   lastName: string;
   dateOfBirth: string;
   gender?: Gender;
+  maritalStatus?: string;
 }
 
 export interface FamilyRegistrationResult {
@@ -90,6 +91,7 @@ export class FamilyRegistrationService {
           lastName: child.lastName.trim(),
           dateOfBirth: dob,
           gender: child.gender ?? Gender.NOT_SPECIFIED,
+          maritalStatus: child.maritalStatus ?? 'SINGLE',
         },
       });
       known.add(k);

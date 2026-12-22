@@ -22,9 +22,12 @@ export class RegisterChildDto {
   @IsDateString()
   dateOfBirth!: string;
 
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
+  // Required for everyone, children included (church decision 22/12/2026).
+  @IsIn(['MALE', 'FEMALE'])
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus!: string;
 }
 
 // Another adult in the household (partner, grown-up child, relative).
@@ -45,6 +48,12 @@ export class RegisterAdultDto {
 
   @IsIn(['PARTNER', 'OTHER'])
   relationship!: 'PARTNER' | 'OTHER';
+
+  @IsIn(['MALE', 'FEMALE'])
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus!: string;
 }
 
 export class ImNewDto {
@@ -74,9 +83,12 @@ export class ImNewDto {
   @IsEnum(VisitContext)
   visitContext?: VisitContext;
 
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
+  // Required on every form, both variants (church decision 22/12/2026).
+  @IsIn(['MALE', 'FEMALE'])
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus!: string;
 
   @IsOptional()
   @IsString()

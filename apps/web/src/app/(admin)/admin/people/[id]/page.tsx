@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge } from '@/components/ui';
 
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { useAuth } from '@/lib/auth-context';
 import { AccessRoles } from '@/components/admin/AccessRoles';
 import { VulnerableFlag } from '@/components/admin/VulnerableFlag';
 import { FollowUpHistory } from '@/components/admin/FollowUpHistory';
@@ -68,6 +69,8 @@ export default function AdminPersonDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { portalFetch } = usePortalApi();
+  const { person: me } = useAuth();
+  const superAdmin = !!me?.roles?.includes('SUPER_ADMIN');
 
   const [person, setPerson] = useState<AdminPerson | null>(null);
   const [notes, setNotes] = useState<PastoralNote[] | null>(null);
@@ -107,8 +110,7 @@ export default function AdminPersonDetailPage() {
           email: formData.get('email'),
           phone: formData.get('phone') || undefined,
           dateOfBirth: formData.get('dateOfBirth') || undefined,
-          gender: formData.get('gender') || undefined,
-          maritalStatus: formData.get('maritalStatus') || undefined,
+          ...(superAdmin ? { gender: formData.get('gender') || undefined, maritalStatus: formData.get('maritalStatus') || undefined } : {}),
           status: formData.get('status'),
           lifecycleStage: formData.get('lifecycleStage'),
           pastoralStatus: formData.get('pastoralStatus'),
@@ -174,8 +176,9 @@ export default function AdminPersonDetailPage() {
               <Input name="email" type="email" label="Email" defaultValue={person.email} required />
               <Input name="phone" type="tel" label="Phone" defaultValue={person.phone ?? ''} />
               <Input name="dateOfBirth" type="date" label="Date of birth" defaultValue={person.dateOfBirth?.slice(0, 10) ?? ''} />
-              <Select name="gender" label="Gender" options={[{ value: '', label: 'Choose…' }, ...GENDER_OPTIONS]} defaultValue={person.gender === 'NOT_SPECIFIED' ? '' : person.gender} />
-              <Select name="maritalStatus" label="Marital status" options={[{ value: '', label: 'Choose…' }, ...MARITAL_OPTIONS]} defaultValue={person.maritalStatus ?? ''} />
+              <Select name="gender" label="Gender" options={[{ value: '', label: 'Choose…' }, ...GENDER_OPTIONS]} defaultValue={person.gender === 'NOT_SPECIFIED' ? '' : person.gender} disabled={!superAdmin} required={superAdmin} />
+              <Select name="maritalStatus" label="Marital status" options={[{ value: '', label: 'Choose…' }, ...MARITAL_OPTIONS]} defaultValue={person.maritalStatus ?? ''} disabled={!superAdmin} required={superAdmin} />
+              {!superAdmin && <p className="text-xs text-ink-soft sm:col-span-2">Only a Super Admin can change gender or marital status.</p>}
               <Select name="status" label="Status" options={STATUS_OPTIONS} defaultValue={person.status} />
               <Select name="lifecycleStage" label="Lifecycle stage" options={LIFECYCLE_OPTIONS} defaultValue={person.lifecycleStage} />
               <Select name="pastoralStatus" label="Pastoral status" options={PASTORAL_OPTIONS} defaultValue={person.pastoralStatus} />

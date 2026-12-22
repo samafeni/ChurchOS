@@ -1,4 +1,4 @@
-import { IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Gender } from '@prisma/client';
 
 export class CreateFamilyDto {
@@ -37,9 +37,11 @@ export class CreateFamilyChildDto {
   @IsDateString()
   dateOfBirth!: string;
 
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
+  @IsIn(['MALE', 'FEMALE'])
+  gender!: Gender;
+
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus!: string;
 
   @IsOptional()
   @IsEmail()
@@ -64,8 +66,12 @@ export class UpdateFamilyChildDto {
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsEnum(Gender)
+  @IsIn(['MALE', 'FEMALE'])
   gender?: Gender;
+
+  @IsOptional()
+  @IsIn(['SINGLE', 'MARRIED', 'WIDOWED', 'DIVORCED', 'SEPARATED'])
+  maritalStatus?: string;
 
   @IsOptional()
   @IsEmail()

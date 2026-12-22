@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { useAuth } from '@/lib/auth-context';
 
 export const GENDER_OPTIONS = [
   { value: 'MALE', label: 'Male' },
@@ -16,7 +17,8 @@ export const MARITAL_OPTIONS = [
   { value: 'SEPARATED', label: 'Separated' },
 ];
 
-// Quick gender + marital status picker for admin lists (families, all
+// Quick gender + marital status picker for admin lists (Super Admin only;
+// everyone else sees the values read-only) (families, all
 // people). Saves on change; fellowship lists pick it up on the next hourly
 // sync. A missing value shows amber so gaps stand out.
 export function SexMaritalEditor({
@@ -29,6 +31,8 @@ export function SexMaritalEditor({
   maritalStatus?: string | null;
 }) {
   const { portalFetch } = usePortalApi();
+  const { person } = useAuth();
+  const superAdmin = !!person?.roles?.includes('SUPER_ADMIN');
   const [g, setG] = useState(gender && gender !== 'NOT_SPECIFIED' ? gender : '');
   const [m, setM] = useState(maritalStatus ?? '');
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -41,6 +45,18 @@ export function SexMaritalEditor({
     } catch {
       setState('error');
     }
+  }
+
+  // Only a Super Admin can set or change these (church decision 22/12/2026).
+  if (!superAdmin) {
+    const label = (opts: { value: string; label: string }[], v: string) => opts.find((o) => o.value === v)?.label;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5 text-[13px]">
+        {g ? <span className="text-ink">{label(GENDER_OPTIONS, g)}</span> : <span className="rounded bg-amber-50 px-1.5 text-amber-800">Gender not set</span>}
+        <span className="text-ink-faint">·</span>
+        {m ? <span className="text-ink">{label(MARITAL_OPTIONS, m)}</span> : <span className="rounded bg-amber-50 px-1.5 text-amber-800">Marital status not set</span>}
+      </span>
+    );
   }
 
   const cls = (empty: boolean) =>

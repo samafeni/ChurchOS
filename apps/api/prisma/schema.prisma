@@ -531,6 +531,7 @@ model FamilyChild {
   lastName    String
   dateOfBirth DateTime
   gender      Gender    @default(NOT_SPECIFIED)
+  maritalStatus String?
   email       String?
   phone       String?
   createdAt   DateTime  @default(now())
