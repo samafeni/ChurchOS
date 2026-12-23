@@ -41,6 +41,27 @@ export function splitAgeGroups(
   return g;
 }
 
+// Single adults (18 and over, or no date of birth) by male and female.
+// Children and teens are left out: they are recorded as single by default.
+export function countSingles(
+  people: { gender: string | null; dateOfBirth: Date | null; maritalStatus: string | null }[],
+  kids: { gender?: string | null; dateOfBirth: Date | null; maritalStatus?: string | null }[],
+  now: Date,
+) {
+  const s = { total: 0, male: 0, female: 0 };
+  const add = (gender: string | null | undefined, dob: Date | null, marital: string | null | undefined, isChild: boolean) => {
+    if (marital !== 'SINGLE') return;
+    const age = dob ? ageOn(dob, now) : null;
+    if (age !== null ? age < 18 : isChild) return;
+    s.total++;
+    if (gender === 'MALE') s.male++;
+    else if (gender === 'FEMALE') s.female++;
+  };
+  for (const p of people) add(p.gender, p.dateOfBirth, p.maritalStatus, false);
+  for (const k of kids) add(k.gender, k.dateOfBirth, k.maritalStatus, true);
+  return s;
+}
+
 const LIVE = { NOT: { email: { endsWith: '@deleted.invalid' } } };
 // Gifts that count: confirmed by finance and not rejected.
 const COUNTED = { confirmedAt: { not: null }, rejectedAt: null };
@@ -119,11 +140,11 @@ export class ReportsService {
   // account under 18 counts as a teen, a child with no age counts as a child.
   async ageGroups(now = new Date()) {
     const [people, kids] = await Promise.all([
-      this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true } }),
-      this.prisma.familyChild.findMany({ select: { gender: true, dateOfBirth: true } }),
+      this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true, maritalStatus: true } }),
+      this.prisma.familyChild.findMany({ select: { gender: true, dateOfBirth: true, maritalStatus: true } }),
     ]);
     const families = await this.prisma.family.count();
-    return { ...splitAgeGroups(people, kids, now), families };
+    return { ...splitAgeGroups(people, kids, now), families, singles: countSingles(people, kids, now) };
   }
 
   async training() {

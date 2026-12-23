@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/format';
 interface PeopleGrowthReport {
   total: number;
   newLast30Days: number;
-  groups?: { men: number; women: number; youths?: number; teens?: number; children: number; notSpecified: number; families: number };
+  groups?: { men: number; women: number; youths?: number; teens?: number; children: number; notSpecified: number; families: number; singles?: { total: number; male: number; female: number } };
 }
 
 interface GivingReport {
@@ -107,6 +107,23 @@ export default function AdminDashboardPage() {
                 <p className="text-sm text-ink-soft">{label}</p>
               </div>
             ))}
+            {peopleGrowth.groups.singles && (
+              <div className="col-span-full mt-1 grid grid-cols-3 gap-3 border-t border-ink/10 pt-4">
+                <p className="col-span-full -mb-1 text-sm font-semibold text-ink">
+                  Singles <span className="font-normal text-ink-soft">(adults 18 and over who are single)</span>
+                </p>
+                {([
+                  ['All singles', peopleGrowth.groups.singles.total],
+                  ['Single men', peopleGrowth.groups.singles.male],
+                  ['Single women', peopleGrowth.groups.singles.female],
+                ] as const).map(([label, n]) => (
+                  <div key={label} className="rounded-md border border-ink/10 px-3 py-4 text-center">
+                    <p className="font-display text-3xl font-semibold text-ink">{n}</p>
+                    <p className="text-sm text-ink-soft">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
             {peopleGrowth.groups.notSpecified > 0 && (
               <p className="col-span-full text-xs text-ink-soft">
                 {peopleGrowth.groups.notSpecified} {peopleGrowth.groups.notSpecified === 1 ? 'person has' : 'people have'} no male/female recorded.{' '}
