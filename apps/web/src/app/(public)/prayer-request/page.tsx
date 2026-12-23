@@ -11,7 +11,7 @@ export default function PrayerRequestPage() {
       <PageHero
         eyebrow="PRAYER"
         title={<>You don&apos;t have to <Accent>carry it alone.</Accent></>}
-        image={{ src: '/images/in-prayer.jpg', alt: 'A member in prayer during a Sunday service', position: 'center 18%' }}
+        image={{ src: '/images/prayer-ministry.jpg', alt: 'A minister praying over a member at a Sunday service', position: 'center 30%' }}
         lede="Whatever you are facing, our pastors and prayer team will stand with you in prayer."
       />
       <FormLayout

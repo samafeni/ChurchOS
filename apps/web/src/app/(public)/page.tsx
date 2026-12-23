@@ -196,7 +196,7 @@ export default function HomePage() {
           <Photo src="/images/church-family-group.jpg" alt="The church family together after a Sunday service" caption="All nations, one family" className="h-64 md:h-[230px]" position="center 35%" />
           <Photo src="/images/baptism.jpg" alt="A newly baptised member with friends from the church" caption="Baptism day" className="h-64 md:h-[230px]" position="center 30%" />
           <Photo src="/images/outing-games.jpg" alt="Children and adults playing table football at the church summer outing" caption="Summer fun" className="h-64 md:h-[230px]" position="center 45%" />
-          <Photo src="/images/warm-welcome.jpg" alt="Smiling members at a Sunday service" caption="A warm welcome" className="h-64 md:h-[230px]" position="center 35%" />
+          <Photo src="/images/minister-speaking.jpg" alt="A minister speaking to the congregation at a Sunday service" caption="Ministering the Word" className="h-64 md:h-[230px]" position="center 25%" />
           <Photo src="/images/listening-mixed.jpg" alt="Members of many nations listening and taking notes at a Sunday service" caption="Hearing the Word" className="h-64 md:h-[230px]" position="center 35%" />
         </div>
       </section>
