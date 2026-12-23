@@ -62,6 +62,8 @@ export interface ChurchConfig {
   sundayServices: string[];
   /** The midweek meeting, as said in a sentence: "Our Wednesday Bible Study (online, 7pm)". */
   midweekLine: string;
+  /** Meetings the ushers can record a head-count for (Attendance page). */
+  attendanceServices: string[];
   /** For the assistant: one line per regular meeting. */
   assistantServices: string[];
 

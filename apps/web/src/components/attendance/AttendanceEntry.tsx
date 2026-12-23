@@ -8,6 +8,7 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
 import { formatDmy } from '@/lib/format';
 import { ApiError } from '@/services/api-client';
+import { church } from '@churchos/church-config';
 
 interface AttendanceRecord {
   id: string;
@@ -24,7 +25,9 @@ interface AttendanceRecord {
   notes: string | null;
 }
 
-const SERVICES = ['1st service', '2nd service', 'Sunday service', 'Midweek service', 'Revival Tent', 'Special service'];
+const SERVICES = church.attendanceServices;
+// Church 1 counts its 2nd (main) service most; otherwise the first listed.
+const DEFAULT_SERVICE = SERVICES.includes('2nd service') ? '2nd service' : SERVICES[0];
 const today = () => new Date().toISOString().slice(0, 10);
 
 type Form = {
@@ -39,7 +42,7 @@ type Form = {
   newConverts: string;
   notes: string;
 };
-const blank = (): Form => ({ date: today(), service: '2nd service', men: '', women: '', teens: '', children: '', sundaySchool: '', newComers: '', newConverts: '', notes: '' });
+const blank = (): Form => ({ date: today(), service: DEFAULT_SERVICE, men: '', women: '', teens: '', children: '', sundaySchool: '', newComers: '', newConverts: '', notes: '' });
 const num = (v: string) => (v.trim() === '' ? 0 : Math.max(0, parseInt(v, 10) || 0));
 const opt = (v: string) => (v.trim() === '' ? undefined : Math.max(0, parseInt(v, 10) || 0));
 

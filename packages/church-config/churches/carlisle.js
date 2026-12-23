@@ -36,6 +36,7 @@ module.exports = {
     { label: 'Wednesday Midweek (Online, Teams)', time: '7:00pm – 8:00pm' },
   ],
   sundayServices: ['Solemn Service 10am', 'Celebration Service 11am'],
+  attendanceServices: ['1st service', '2nd service', 'Sunday service', 'Midweek service', 'Revival Tent', 'Special service'],
   midweekLine: 'Our Wednesday Bible Study (online, 7pm)',
   assistantServices: [
     'Sunday 10:00am–11:00am: 1st Solemn Service (quiet, reverent worship and the Word)',
