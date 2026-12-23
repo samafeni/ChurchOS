@@ -82,6 +82,16 @@ export const TOOLS: ToolSpec[] = [
     },
   },
   {
+    name: 'set_service_reminders',
+    description:
+      'Switch WhatsApp service reminders on or off for this person: a message on Saturday evening about Sunday services, and on Wednesday afternoon with the link to the 7pm midweek service on Teams. Only works on WhatsApp. Use when they ask to be reminded (or to stop reminders), or after they accept your offer.',
+    input_schema: {
+      type: 'object',
+      properties: { on: { type: 'boolean', description: 'true to start reminders, false to stop them' } },
+      required: ['on'],
+    },
+  },
+  {
     name: 'hand_over_to_person',
     description:
       'Pass the conversation to church staff. Use when: they ask for a person/pastor; anything about money problems, giving records or refunds; a complaint; a question you cannot answer from what you know; or any pastoral/safeguarding concern. Write a short summary staff can act on.',

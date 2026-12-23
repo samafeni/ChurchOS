@@ -200,6 +200,26 @@ describe('Pastor\'s Assistant', () => {
     expect(await h.svc.runTool('save_contact_details', { email: 'nope' }, ctx)).toContain('Nothing saved');
   });
 
+  it('switches WhatsApp service reminders on and off, keeping the portal setting in step', async () => {
+    const h = harness();
+    const prisma = (h as any).svc['prisma'];
+    const convoUpdates: any[] = [];
+    prisma.waConversation.update = jest.fn(async ({ data }: any) => (convoUpdates.push(data), data));
+    prisma.person.findUnique = jest.fn(async () => ({ notificationPreferences: { SHARE_CELEBRATIONS: ['ON'] } }));
+    prisma.person.update = jest.fn(async (a: any) => a);
+    const ctx = { conversationId: 'c1', phone: '+447700900123', personId: 'p1' };
+
+    expect(await h.svc.runTool('set_service_reminders', { on: true }, ctx)).toContain('Reminders on');
+    expect(convoUpdates[0]).toEqual({ remindersOptIn: true });
+    expect(prisma.person.update.mock.calls[0][0].data.notificationPreferences).toEqual({ SHARE_CELEBRATIONS: ['ON'], SERVICE_REMINDERS: ['WHATSAPP'] });
+
+    expect(await h.svc.runTool('set_service_reminders', { on: false }, { ...ctx, personId: null })).toContain('Reminders off');
+    expect(convoUpdates[1]).toEqual({ remindersOptIn: false });
+
+    // The website chat can't send WhatsApp reminders: it points them there.
+    expect(await h.svc.runTool('set_service_reminders', { on: true }, { conversationId: 'w1', phone: 'web-abcdefghijklmnop', personId: null })).toContain('Not done');
+  });
+
   it('sensitive chats are for Super Admins only', async () => {
     const h = harness();
     const prisma = (h as any).svc['prisma'];

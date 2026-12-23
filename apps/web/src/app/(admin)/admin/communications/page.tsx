@@ -62,6 +62,8 @@ const TEMPLATE_INFO: Record<string, { label: string; help: string }> = {
   'greeting.wedding-anniversary.whatsapp': { label: 'Wedding anniversary: WhatsApp to the celebrant', help: 'Sent once WhatsApp is approved. Changing it later needs Meta to approve the new wording.' },
   'greeting.church-family.email': { label: 'Celebrations: email to the church family', help: '{{firstName}} = the reader, {{list}} = today’s celebrants, {{date}} = today, {{settingsLink}} = their settings page.' },
   'greeting.community.whatsapp': { label: 'Celebrations: message for the WhatsApp community', help: 'Sent to the pastors each morning to forward. {{list}} = today’s celebrants, {{date}} = today. *bold* and _italics_ work in WhatsApp.' },
+  'reminder.sunday.community': { label: 'Reminders: Sunday post for the WhatsApp community', help: 'Sent to the community admins on Saturday evening to forward. {{site}} = the website.' },
+  'reminder.midweek.community': { label: 'Reminders: midweek post for the WhatsApp community', help: 'Sent to the community admins on Wednesday afternoon to forward. {{teamsLink}} = the Teams link.' },
   'greeting.pastors-digest.email': { label: 'Celebrations: morning list for the pastors', help: '{{date}}, {{list}} and {{community}} (the WhatsApp message with a share link).' },
 };
 const CHANNEL_LABEL: Record<string, string> = { EMAIL: 'Email', SMS: 'Text', PORTAL: 'Portal', WHATSAPP: 'WhatsApp' };

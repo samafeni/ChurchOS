@@ -1499,6 +1499,9 @@ model WaConversation {
   contactPhone  String?
   noticeSentAt  DateTime?
   lastInboundAt DateTime?
+  // Asked on WhatsApp for service reminders (Saturday for Sunday, and the
+  // Wednesday midweek service). STOP (OPTED_OUT) always wins.
+  remindersOptIn Boolean             @default(false)
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
@@ -1560,4 +1563,16 @@ model AttendanceRecord {
 
   @@unique([parishId, date, service])
   @@index([parishId, date])
+}
+
+// A ready-to-forward post for the church WhatsApp community. WhatsApp lets no
+// system post into a community, so admins get a link that opens WhatsApp with
+// the post filled in; they choose the community and press send. Kept 30 days.
+model CommunityPost {
+  id        String   @id // random and unguessable: it may hold members' names
+  kind      String // sunday | midweek | celebrations
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

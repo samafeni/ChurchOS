@@ -21,7 +21,7 @@ const TYPE_LABEL: Record<(typeof NOTIFICATION_TYPES)[number], string> = {
   BIRTHDAY_ANNIVERSARY: 'Birthday & wedding anniversary greetings to me',
 };
 
-type Preferences = Partial<Record<(typeof NOTIFICATION_TYPES)[number], (typeof CHANNELS)[number][]>> & { SHARE_CELEBRATIONS?: string[] };
+type Preferences = Partial<Record<(typeof NOTIFICATION_TYPES)[number], (typeof CHANNELS)[number][]>> & { SHARE_CELEBRATIONS?: string[]; SERVICE_REMINDERS?: string[] };
 
 export default function SettingsPage() {
   const { portalFetch } = usePortalApi();
@@ -205,6 +205,20 @@ export default function SettingsPage() {
                 Let the church family know about my birthday and wedding anniversary
                 <span className="block text-sm text-ink-soft">
                   On the day, members get an email and the church WhatsApp community a message, inviting them to greet you. Only your name is shared, never your age or the year.
+                </span>
+              </span>
+            </label>
+            <label className="mt-4 flex items-start gap-3 border-t border-ink/10 pt-4 text-[15px] text-ink">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-ink/30"
+                checked={(preferences.SERVICE_REMINDERS ?? []).includes('WHATSAPP')}
+                onChange={(e) => setPreferences((prev) => ({ ...prev, SERVICE_REMINDERS: e.target.checked ? ['WHATSAPP'] : [] }))}
+              />
+              <span>
+                Remind me on WhatsApp before services
+                <span className="block text-sm text-ink-soft">
+                  On Saturday evening for Sunday, and on Wednesday afternoon with the link to the 7pm midweek service. Sent to the mobile number in your profile; reply STOP on WhatsApp to stop.
                 </span>
               </span>
             </label>

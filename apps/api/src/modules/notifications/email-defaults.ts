@@ -230,6 +230,34 @@ _"Rejoice with them that do rejoice."_ (Romans 12:15)
 Pastor Samuel & Pastor Christabel Afeni`,
 };
 
+// Ready-to-forward posts for the church WhatsApp community (the admins get a
+// link each time that opens WhatsApp with the post filled in).
+export const COMMUNITY_SUNDAY_WHATSAPP: DefaultEmail = {
+  key: 'reminder.sunday.community',
+  subject: '',
+  body: `⛪ *See you tomorrow, church family!*
+
+Join us for Sunday worship at RCCG Carlisle Prayer Chapel:
+🕙 10:00am – Solemn Service
+🕚 11:00am – Celebration Service
+👧 Sunday School 11:00–11:30am
+📍 Botcherby Community Centre, Victoria Road, Carlisle CA1 2UE
+
+Come expectant, and bring a friend! 🙏
+
+What's on: {{site}}/events`,
+};
+
+export const COMMUNITY_MIDWEEK_WHATSAPP: DefaultEmail = {
+  key: 'reminder.midweek.community',
+  subject: '',
+  body: `📖 *Midweek Service tonight, 7:00pm* on Microsoft Teams
+
+Join here: {{teamsLink}}
+
+Bring your prayer points and expect a word from God. Everyone is welcome! 🙏`,
+};
+
 export const PASTORS_DIGEST_EMAIL: DefaultEmail = {
   key: 'greeting.pastors-digest.email',
   subject: "Today's birthdays and anniversaries ({{date}})",

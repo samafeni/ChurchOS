@@ -14,18 +14,28 @@ import { normalisePhone } from '../../common/validation/phone';
 import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
+import { CommunityRemindersService } from './community-reminders.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 // UK calendar date and hour for a moment in time.
-export function londonParts(at: Date): { date: string; month: number; day: number; hour: number } {
+export function londonParts(at: Date): { date: string; month: number; day: number; hour: number; weekday: string } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour) };
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour), weekday: parts.weekday };
+}
+
+// WhatsApp service reminders: Saturday 5–8pm for Sunday, Wednesday 3–6pm for
+// the 7pm midweek service. Outside these hours (e.g. after a long outage)
+// the reminder is skipped rather than sent late.
+export function reminderDue(today: { weekday: string; hour: number }): 'sunday' | 'midweek' | null {
+  if (today.weekday === 'Sat' && today.hour >= 17 && today.hour < 20) return 'sunday';
+  if (today.weekday === 'Wed' && today.hour >= 15 && today.hour < 18) return 'midweek';
+  return null;
 }
 
 // Does a stored date (birthday, wedding day) fall on this UK month/day?
@@ -88,6 +98,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly assistant: AssistantService,
     private readonly teams: MinistryTeamsService,
     private readonly whatsapp: WhatsAppService,
+    private readonly reminders: CommunityRemindersService,
   ) {}
 
   onApplicationBootstrap() {
@@ -134,7 +145,15 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       }
       if (await this.claim('xero-sync', today.date)) await this.xero.sync();
       // WhatsApp assistant messages are kept 12 months (privacy notice).
-      if (await this.claim('assistant-purge', today.date)) await this.assistant.purgeOld(now);
+      if (await this.claim('assistant-purge', today.date)) {
+        await this.assistant.purgeOld(now);
+        await this.reminders.purgeOldPosts(now);
+      }
+      const due = reminderDue(today);
+      if (due && (await this.claim(`whatsapp-${due}-reminder`, today.date))) {
+        const summary = await this.reminders.sendReminders(due);
+        await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: `whatsapp-${due}-reminder`, runDate: today.date } }, data: { summary } });
+      }
       // From 9am, so follow-up messages don't land too early on a Saturday.
       if (today.hour >= 9 && (await this.claim('follow-up', today.date))) {
         const summary = await this.followUp.run(now);
@@ -221,6 +240,12 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       const date = ukDate(today.date);
       const message = await this.notifications.communityCelebrationMessage(date, list.whatsapp);
       community = `For the church WhatsApp community, tap to post (choose the group):\nhttps://wa.me/?text=${encodeURIComponent(message)}\n\nOr copy this:\n\n${message}`;
+      // The community admins also get it on WhatsApp, ready to forward.
+      try {
+        await this.reminders.sendToAdmins('celebrations', message);
+      } catch (err) {
+        this.logger.warn(`Celebration post to admins failed: ${(err as Error).message}`);
+      }
       // Everyone registered except today's celebrants; spaced, so not awaited.
       const celebrantIds = new Set(shared.map((s) => s.id));
       const family = await this.prisma.person.findMany({

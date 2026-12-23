@@ -44,6 +44,13 @@ export default () => ({
     // Meta-approved WhatsApp greeting templates (Twilio Content SIDs, HX…).
     waBirthdaySid: process.env.TWILIO_WA_BIRTHDAY_SID,
     waAnniversarySid: process.env.TWILIO_WA_ANNIVERSARY_SID,
+    // Service reminders to people who asked for them (first name in {{1}};
+    // the midweek one has the Teams link in {{2}}).
+    waSundaySid: process.env.TWILIO_WA_SUNDAY_SID,
+    waMidweekSid: process.env.TWILIO_WA_MIDWEEK_SID,
+    // To the community admins: {{1}} first name, {{2}} what it is, {{3}} the
+    // link that opens the ready-made post in WhatsApp.
+    waCommunityPostSid: process.env.TWILIO_WA_COMMUNITY_POST_SID,
     // Only if Twilio calls a different address than <FRONTEND_URL>/api/assistant/whatsapp.
     webhookUrl: process.env.TWILIO_WEBHOOK_URL,
   },
@@ -81,6 +88,9 @@ export default () => ({
   },
 
   whatsappCommunityLink: process.env.WHATSAPP_COMMUNITY_LINK,
+  // Who gets the ready-to-forward WhatsApp community posts, e.g.
+  // "Samuel:+447700900001,Pastor Sam:+447700900002".
+  whatsappCommunityAdmins: process.env.WHATSAPP_COMMUNITY_ADMINS,
 
   // Deferred integrations (ADR-005) — present in config, unused until each
   // ParishSettings feature flag is flipped on.

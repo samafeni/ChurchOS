@@ -206,9 +206,10 @@ export function ChatWidget() {
             href={`https://wa.me/${wa}?text=${encodeURIComponent('Hello RCCG Carlisle Prayer Chapel')}`}
             target="_blank"
             rel="noreferrer"
+            aria-label="Chat with the church on WhatsApp"
             className="flex h-12 items-center gap-2 rounded-full bg-[#25D366] px-4 text-[15px] font-semibold text-white shadow-lg hover:brightness-95"
           >
-            <WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp us</span>
+            <WhatsAppIcon /> <span className="hidden sm:inline">Chat on WhatsApp</span>
           </a>
         )}
         <button

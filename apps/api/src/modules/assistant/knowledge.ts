@@ -8,6 +8,8 @@ CHURCH
 - Address: Botcherby Community Centre, Victoria Road, Carlisle, CA1 2UE. Directions: https://www.google.com/maps/search/?api=1&query=Botcherby+Community+Centre+Victoria+Road+Carlisle+CA1+2UE
 - Email: hello@rccgcarlisle.org. Website: ${site}
 - WhatsApp community: https://chat.whatsapp.com/EvqeSAnlJ6mCsoXNFLmHEj
+- Church WhatsApp (this assistant): +44 7723 144860, https://wa.me/447723144860. Phone calls to that number go to Pastor Sam (voicemail if he can't answer).
+- WhatsApp reminders: Saturday evening for Sunday, Wednesday afternoon for the midweek service; say "remind me" on WhatsApp, or tick it in the portal settings.
 
 SERVICES (UK time)
 - Sunday 10:00am–11:00am: 1st Solemn Service (quiet, reverent worship and the Word)

@@ -35,7 +35,8 @@ describe('daily greetings', () => {
       sendPastorsDigest: jest.fn(),
     };
     const whatsapp = { isConfigured: false, sendTemplate: jest.fn() };
-    const svc = new DailyJobsService(prisma as any, {} as any, notifications as any, { get: () => undefined } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, whatsapp as any);
+    const reminders = { sendToAdmins: jest.fn(async () => 2) };
+    const svc = new DailyJobsService(prisma as any, {} as any, notifications as any, { get: () => undefined } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, whatsapp as any, reminders as any);
     const result = await svc.sendGreetings({ date: '2026-12-03', month: 12, day: 3 });
 
     expect(result).toMatchObject({ celebrations: 3, emails: 2, portal: 2, texts: 1, whatsapps: 0, churchFamily: 1 });
@@ -55,6 +56,8 @@ describe('daily greetings', () => {
     expect(digest).toContain('Ben Eze: wedding anniversary (greetings turned off)');
     expect(digest).toContain('Dee Ola: birthday (not shared with the church)');
     expect(community).toContain('https://wa.me/?text=');
+    // The community admins get the same post on WhatsApp, ready to forward.
+    expect(reminders.sendToAdmins).toHaveBeenCalledWith('celebrations', expect.stringContaining('Ada Obi'));
   });
 
   it('sends the WhatsApp greeting only with an approved template', async () => {
@@ -66,7 +69,7 @@ describe('daily greetings', () => {
     };
     const whatsapp = { isConfigured: true, sendTemplate: jest.fn(async () => true) };
     const config = { get: (k: string) => (k === 'twilio' ? { waBirthdaySid: 'HX' + 'a'.repeat(32) } : undefined) };
-    const svc = new DailyJobsService(prisma as any, {} as any, notifications, config as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, whatsapp as any);
+    const svc = new DailyJobsService(prisma as any, {} as any, notifications, config as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, whatsapp as any, { sendToAdmins: jest.fn(async () => 0) } as any);
     const result = await svc.sendGreetings({ date: '2026-12-03', month: 12, day: 3 });
     expect(whatsapp.sendTemplate).toHaveBeenCalledWith('+447700900001', 'HX' + 'a'.repeat(32), { '1': 'Ada' });
     expect(result.whatsapps).toBe(1);

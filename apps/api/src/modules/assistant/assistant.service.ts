@@ -227,6 +227,8 @@ WHAT YOU DO
 - Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until Pastor Sam confirms*, and they'll hear back here.
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
+- Reminders: on WhatsApp, if they ask about service times or say they'll come, offer once (lightly) to remind them before Sunday and the Wednesday midweek service. If they say yes, or ask to stop, call set_service_reminders. On the website chat, tell them to message the church on WhatsApp and say "remind me".
+- Members: if they're on the church records (see CONTEXT), greet them by name like family. Point them to their portal for their profile, household, certificates and settings.
 
 STAYING IN TOUCH (gently)
 - The church likes to follow up with people it meets. Once you have helped with their first question, and only if you don't already have them (see CONTEXT), ask once, lightly, for their first name and a phone number or email, e.g. "So someone from church can follow up with you, may I take your name and a phone number or email? Totally optional." On WhatsApp you already have their number, so just ask their name (and email if they'd like).
@@ -358,6 +360,21 @@ ${churchKnowledge(this.site)}`;
           data: { contactName: name, contactEmail: validEmail, contactPhone: ph, ...(known ? { personId: known.id } : {}) },
         });
         return `Saved${name ? ` name ${name}` : ''}${validEmail ? ` email ${validEmail}` : ''}${ph ? ` phone ${ph}` : ''}.${known ? ' They are already on the church records.' : ''}${input.email && !validEmail ? ' The email looked wrong; ask them to check it.' : ''}`;
+      }
+      case 'set_service_reminders': {
+        if (!onWhatsApp(ctx.phone)) return `Not done: reminders are sent on WhatsApp. Invite them to message the church on WhatsApp (${this.site}) and say "remind me", or to tick it in their portal settings (${this.site}/portal/settings).`;
+        const on = Boolean(input.on);
+        await this.prisma.waConversation.update({ where: { id: ctx.conversationId }, data: { remindersOptIn: on } });
+        // Keep their portal setting the same, if they're on the church records.
+        if (ctx.personId) {
+          const person = await this.prisma.person.findUnique({ where: { id: ctx.personId }, select: { notificationPreferences: true } });
+          const prefs = { ...((person?.notificationPreferences as Record<string, string[]> | null) ?? {}) };
+          prefs.SERVICE_REMINDERS = on ? ['WHATSAPP'] : [];
+          await this.prisma.person.update({ where: { id: ctx.personId }, data: { notificationPreferences: prefs } });
+        }
+        return on
+          ? 'Reminders on: Saturday evening for Sunday, Wednesday afternoon for the 7pm midweek service. They can say "stop reminders" any time.'
+          : 'Reminders off. They can ask again any time.';
       }
       case 'hand_over_to_person': {
         await this.handover(ctx, asReason(input.reason), str(input.summary, 600) || 'Needs a person');

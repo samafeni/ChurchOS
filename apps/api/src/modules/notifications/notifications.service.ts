@@ -21,6 +21,8 @@ import {
   ANNIVERSARY_GREETING_WHATSAPP,
   CHURCH_FAMILY_CELEBRATION_EMAIL,
   COMMUNITY_CELEBRATION_WHATSAPP,
+  COMMUNITY_SUNDAY_WHATSAPP,
+  COMMUNITY_MIDWEEK_WHATSAPP,
   ANNIVERSARY_GREETING_EMAIL,
   PASTORS_DIGEST_EMAIL,
   PASSWORD_RESET_EMAIL,
@@ -190,6 +192,12 @@ export class NotificationsService {
   }
 
   /** The message for the church WhatsApp community, ready to forward. */
+  /** The WhatsApp community post before Sunday or the midweek service (editable). */
+  async communityReminderMessage(kind: 'sunday' | 'midweek', vars: { site: string; teamsLink: string }): Promise<string> {
+    const { body } = await this.resolveTemplate(kind === 'sunday' ? COMMUNITY_SUNDAY_WHATSAPP : COMMUNITY_MIDWEEK_WHATSAPP);
+    return MailService.render(body, vars);
+  }
+
   async communityCelebrationMessage(date: string, list: string): Promise<string> {
     const { body } = await this.resolveTemplate(COMMUNITY_CELEBRATION_WHATSAPP);
     return MailService.render(body, { date, list });
