@@ -91,7 +91,9 @@ module.exports = {
   assistantWhatsapp: '',
   youtubeChannelId: 'UCA9EXYqK-gFEz5iVbHmORbQ',
   youtubeLiveUrl: 'https://www.youtube.com/@TheLimelightChurchRCCG/live',
-  teamsLink: '', // the church's Teams link, when they give us one
+  // "Limelight General Meeting": weekly series with no end date, organised by
+  // samuel.ejeh@rccgtlcmanchester.org (23/12/2026), so the link never expires.
+  teamsLink: 'https://teams.microsoft.com/meet/338993868891199?p=BDnPQfjA8KRiODPqvL',
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(the\\s+)?(limelight church|limelight|tlc)(,?\\s*rccg)?(,?\\s*manchester(,?\\s*uk)?)?|\\bmanchester(,?\\s*uk)?\\b|\\brccg\\b',
 
