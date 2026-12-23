@@ -26,14 +26,19 @@ export function BookAppointmentForm() {
     apiFetch<Slot[]>('/appointments/slots').then(setSlots).catch(() => setSlots([]));
   }, []);
 
+  // Group by UK date and show each time on its own button. Formatted here
+  // from startsAt rather than split out of the label, whose punctuation
+  // varies by server.
   const days = useMemo(() => {
+    const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
     const map = new Map<string, Slot[]>();
     for (const s of slots ?? []) {
-      const [d] = s.label.split(', ');
+      const d = day.format(new Date(s.startsAt)).replace(',', '');
       map.set(d, [...(map.get(d) ?? []), s]);
     }
     return map;
   }, [slots]);
+  const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -116,7 +121,7 @@ export function BookAppointmentForm() {
               <div className="flex flex-col divide-y divide-ivory-line rounded-2xl border border-ivory-line bg-white">
                 {[...days.entries()].slice(0, showAll ? undefined : 7).map(([d, times]) => (
                   <div key={d} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
-                    <p className="w-40 shrink-0 font-semibold text-midnight">{d}</p>
+                    <p className="w-48 shrink-0 font-semibold text-midnight">{d}</p>
                     <div className="flex flex-wrap gap-2">
                       {times.map((s) => (
                         <button
@@ -128,7 +133,7 @@ export function BookAppointmentForm() {
                             chosen === s.startsAt ? 'border-midnight bg-midnight text-white' : 'border-ivory-line bg-ivory text-ink hover:border-midnight'
                           }`}
                         >
-                          {s.label.split(', ')[1]}
+                          {timeOf(s.startsAt)}
                         </button>
                       ))}
                     </div>
@@ -143,7 +148,7 @@ export function BookAppointmentForm() {
             )}
             {chosen && (
               <p className="mt-2 text-[15px] text-forest">
-                You&apos;ve chosen {slots?.find((s) => s.startsAt === chosen)?.label}.
+                You&apos;ve chosen {new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(chosen)).replace(',', '')} at {timeOf(chosen)}.
               </p>
             )}
           </fieldset>
