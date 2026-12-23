@@ -60,6 +60,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <li><strong>To run church life:</strong> events, ministry teams, courses, certificates, and the welcome gift for new households. Legal basis: our legitimate interests.</li>
           <li><strong>To run your account securely:</strong> sign-in, password resets and two-step sign-in. Legal basis: our legitimate interests, and providing the service you asked for.</li>
           <li><strong>Birthday and anniversary greetings, and announcements:</strong> sent only while you keep them switched on in your settings. Legal basis: your consent, which you can withdraw at any time.</li>
+          <li><strong>Service reminders on WhatsApp:</strong> adults on our records with a mobile number get a short reminder before Sunday and the midweek service, from the church&apos;s WhatsApp number. You can stop them at any time by replying STOP or unticking them in your settings. Legal basis: our legitimate interests as a church.</li>
           <li><strong>To meet our legal duties:</strong> for example safeguarding and charity law. Legal basis: legal obligation.</li>
         </ul>
         <p>
@@ -113,6 +114,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <ul>
           <li><strong>Microsoft Azure</strong> hosts the website and our database in the UK (UK South region).</li>
           <li><strong>Microsoft 365</strong> sends our emails from the church&apos;s own mailbox.</li>
+          <li><strong>Twilio and WhatsApp (Meta)</strong> deliver our texts and WhatsApp messages, including the church&apos;s WhatsApp assistant.</li>
           <li><strong>Bunny.net</strong> streams sermon videos. When you watch, your device&apos;s internet address is used to deliver the video.</li>
         </ul>
         <p>

@@ -61,6 +61,9 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
   // Not a message type: "Let the church family know about my birthday or
   // anniversary" (on unless the member switches it off).
   SHARE_CELEBRATIONS: ['ON'],
+  // WhatsApp reminders before Sunday and the midweek service: on for
+  // everyone (existing and new) until they untick it in Settings or reply STOP.
+  SERVICE_REMINDERS: ['WHATSAPP'],
   FOLLOW_UP: ['EMAIL', 'PORTAL', 'SMS'],
   PRAYER: ['EMAIL', 'PORTAL', 'SMS'],
   TRAINING: ['EMAIL', 'PORTAL'],

@@ -30,16 +30,20 @@ export function parseAdmins(raw: string | undefined): { name: string; phone: str
     .filter((a): a is { name: string; phone: string } => a !== null);
 }
 
-/** Does this person (or WhatsApp chat) want service reminders on WhatsApp? */
+/** On by default; off only if the person unticked it in their settings. */
 export function wantsReminders(prefs: unknown): boolean {
   const p = (prefs as Record<string, string[]> | null) ?? {};
-  return (p.SERVICE_REMINDERS ?? []).includes('WHATSAPP');
+  return (p.SERVICE_REMINDERS ?? ['WHATSAPP']).includes('WHATSAPP');
 }
+
+// WhatsApp needs a mobile: UK landlines (01/02/03) are skipped.
+const isMobile = (phone: string) => !/^\+44[123]/.test(phone);
 
 // WhatsApp reminders before Sunday (Saturday evening) and the Wednesday
 // midweek service:
-//  - to everyone who asked for them (portal settings, or "remind me" to the
-//    assistant), with the church's Meta-approved templates;
+//  - to every adult on the church records with a mobile (on by default; they
+//    can untick it in Settings or reply STOP), and anyone who asked the
+//    assistant, with the church's Meta-approved templates;
 //  - and, because WhatsApp lets no system post into a community, a
 //    ready-made post for the community admins: one tap opens WhatsApp with it
 //    filled in, they choose the community and press send.
@@ -80,7 +84,7 @@ export class CommunityRemindersService {
     const out = new Map<string, string>();
     for (const p of people) {
       const phone = normalisePhone(p.phone);
-      if (phone && !blocked.has(phone) && wantsReminders(p.notificationPreferences)) out.set(phone, p.firstName);
+      if (phone && isMobile(phone) && !blocked.has(phone) && wantsReminders(p.notificationPreferences)) out.set(phone, p.firstName);
     }
     for (const c of chats) {
       if (blocked.has(c.phone) || out.has(c.phone)) continue;

@@ -41,11 +41,12 @@ describe('WhatsApp service reminders', () => {
     expect(parseAdmins(undefined)).toEqual([]);
   });
 
-  it('only sends to people who asked, once per phone, and never after STOP', async () => {
+  it('sends to everyone who has not unticked it, once per phone, mobiles only, never after STOP', async () => {
     const prisma = prismaWith(
       [
         { phone: '07700900001', firstName: 'Ada', notificationPreferences: { SERVICE_REMINDERS: ['WHATSAPP'] } },
-        { phone: '07700900002', firstName: 'Ben', notificationPreferences: null }, // didn't ask
+        { phone: '07700900002', firstName: 'Ben', notificationPreferences: { SERVICE_REMINDERS: [] } }, // unticked it
+        { phone: '01228 900001', firstName: 'Lan', notificationPreferences: null }, // landline: no WhatsApp
         { phone: '07700900003', firstName: 'Cy', notificationPreferences: { SERVICE_REMINDERS: ['WHATSAPP'] } }, // said STOP
       ],
       [
@@ -59,7 +60,9 @@ describe('WhatsApp service reminders', () => {
       { phone: '+447700900001', firstName: 'Ada' },
       { phone: '+447700900004', firstName: 'Dee' },
     ]);
-    expect(wantsReminders(null)).toBe(false);
+    // On by default for everyone, existing and new.
+    expect(wantsReminders(null)).toBe(true);
+    expect(wantsReminders({ SHARE_CELEBRATIONS: ['ON'] })).toBe(true);
   });
 
   it('sends the midweek template with the Teams link, and the ready-made post to each admin', async () => {
