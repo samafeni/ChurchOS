@@ -6,7 +6,7 @@ import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
 // Imported (not a path) so Next.js adds a tiny blurred preview that shows
 // instantly while the full photo arrives.
-import heroImage from '../../../public/images/hero-bible.jpg';
+import heroImage from '../../../public/images/hero-congregation.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -70,7 +70,7 @@ export default function HomePage() {
           <Image
             src={heroImage}
             placeholder="blur"
-            alt="An open Bible on a wooden table"
+            alt="Members of many nations listening and taking notes at a Sunday service"
             fill
             priority
             quality={80}
