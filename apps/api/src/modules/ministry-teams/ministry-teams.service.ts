@@ -6,9 +6,11 @@ import { SmsService } from '../mail/sms.service';
 import { ConfigService } from '@nestjs/config';
 import { FellowshipRule, GroupKind, NotificationType, TeamAppointmentKind, TeamRequestStatus } from '@prisma/client';
 import { londonLabel, londonToUtc } from '../../common/time/london';
+import { church } from '@churchos/church-config';
 
 /** The church's own Teams meeting link (each group can have its own instead). */
-export const CHURCH_TEAMS_LINK = 'https://teams.microsoft.com/meet/367810943632546?p=ujKcqiuWZr0jETqvtS';
+// The church's Teams link comes from church-config (CHURCH_TEAMS_LINK overrides it).
+export const CHURCH_TEAMS_LINK = church.teamsLink;
 
 const PERSON_CARD = { id: true, firstName: true, lastName: true, photoUrl: true } as const;
 const RECIPIENT = { id: true, email: true, firstName: true, lastName: true, phone: true, notificationPreferences: true } as const;
@@ -831,6 +833,7 @@ export class MinistryTeamsService {
     const { startsAt, endsAt } = this.meetingTimes(dto);
     const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
     const link = team.meetingLink || this.churchLink();
+    if (!link) throw new BadRequestException("Add a Teams link for this group first (Edit group › Teams link). The church doesn't have one set yet.");
     const meeting = await this.prisma.teamMeeting.create({ data: { teamId, unitId, title, startsAt, endsAt, link, createdById: personId } });
     const unit = unitId ? await this.prisma.teamUnit.findUnique({ where: { id: unitId } }) : null;
     const to = unit ? `${unit.name} (${team.name})` : team.name;

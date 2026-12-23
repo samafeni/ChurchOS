@@ -4,6 +4,7 @@ import { FeedbackStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
+import { church } from '@churchos/church-config';
 
 const TOPIC: Record<string, string> = { GENERAL: 'General', SERMON: 'Sunday service or sermon', EVENT: 'An event', TRAINING: 'Training', PORTAL: 'Website or portal' };
 
@@ -30,7 +31,7 @@ export class FeedbackService {
     });
     // Let the pastors know; never blocks the person's submission. Anonymous
     // feedback stays anonymous in the alert too.
-    const frontend = this.config.get<string>('frontendUrl') ?? 'https://rccgcarlisle.org';
+    const frontend = this.config.get<string>('frontendUrl') ?? church.siteUrl;
     const preview = dto.content.trim().slice(0, 300);
     this.notifications
       .alertPastors(`New feedback: ${TOPIC[dto.type] ?? 'General'}`, `${preview}${dto.content.trim().length > 300 ? '…' : ''}`, `${frontend}/admin/feedback`)

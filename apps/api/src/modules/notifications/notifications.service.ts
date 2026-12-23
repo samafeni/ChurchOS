@@ -248,7 +248,7 @@ export class NotificationsService {
         personId: a.id,
         templateKey: 'pastor.alert',
         subject,
-        body: `Hi ${a.firstName || 'Pastor'},\n\n${text}\n\nRCCG Carlisle Prayer Chapel`,
+        body: `Hi ${a.firstName || 'Pastor'},\n\n${text}\n\n${church.name}`,
       });
     }
     await this.notifyPortal(admins.map((a) => a.id), type, subject, body.trim());

@@ -1,8 +1,9 @@
 import { FeedbackForm } from '@/components/forms/FeedbackForm';
 import { PageHero, Accent, FormLayout } from '@/components/layout/PageHero';
 import { AsideList } from '@/components/layout/Asides';
+import { church } from '@churchos/church-config';
 
-export const metadata = { title: 'Feedback — RCCG Carlisle Prayer Chapel' };
+export const metadata = { title: `Feedback — ${church.name}` };
 
 export default function FeedbackPage() {
   return (

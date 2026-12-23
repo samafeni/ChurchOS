@@ -22,8 +22,8 @@ CREATE UNIQUE INDEX "AttendanceRecord_parishId_date_service_key" ON "AttendanceR
 CREATE INDEX "AttendanceRecord_parishId_date_idx" ON "AttendanceRecord"("parishId", "date");
 ALTER TABLE "AttendanceRecord" ADD CONSTRAINT "AttendanceRecord_parishId_fkey" FOREIGN KEY ("parishId") REFERENCES "Parish"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- History from RCCG Carlisle Prayer Chapel's paper sheets, loaded only into
--- Carlisle's own database (charity 1217433), never another church's.
+-- History from church 1's paper sheets, loaded only into that church's own
+-- database (charity 1217433), never another church's.
 -- History from the paper sheets (16/11/2025 to 06/12/2026). The column
 -- headed "New converts" was used for teens, and paper totals include them.
 INSERT INTO "AttendanceRecord" ("id", "parishId", "date", "service", "men", "women", "teens", "children", "total", "sundaySchool", "newComers", "notes")

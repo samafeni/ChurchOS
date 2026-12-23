@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { MessageStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { normalisePhone } from '../../common/validation/phone';
+import { church } from '@churchos/church-config';
 
 export interface OutgoingSms {
   to: string | null | undefined;
@@ -44,7 +45,7 @@ export class SmsService {
 
   /** A notice text that ends with how to stop texts, still within ~300 characters. */
   static withStop(text: string): string {
-    const stop = ' Stop texts: rccgcarlisle.org/portal/settings';
+    const stop = ` Stop texts: ${church.domain}/portal/settings`;
     const clean = text.replace(/\s+/g, ' ').trim();
     const room = 300 - stop.length;
     return (clean.length <= room ? clean : `${clean.slice(0, room - 1).trimEnd()}…`) + stop;

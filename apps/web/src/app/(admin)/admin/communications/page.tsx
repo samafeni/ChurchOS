@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/format';
 import type { PersonSummary } from '@churchos/shared-types';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/services/api-client';
+import { church } from '@churchos/church-config';
 
 type Scope = 'EVERYONE' | 'TEAM' | 'SEGMENT' | 'INDIVIDUAL';
 
@@ -236,7 +237,7 @@ export default function AdminCommunicationsPage() {
               />
             </div>
 
-            {smsOn && <p className="-mt-2 text-sm text-ink-soft">Texts come from &ldquo;RCCGCPC&rdquo;, are cut at about 250 characters and cost a few pence each. Members can switch texts off in Settings.</p>}
+            {smsOn && <p className="-mt-2 text-sm text-ink-soft">Texts come from &ldquo;{church.codes.smsSender}&rdquo;, are cut at about 250 characters and cost a few pence each. Members can switch texts off in Settings.</p>}
 
             {scope === 'TEAM' && (
               <Select name="teamId" label="Fellowship or department" options={teams.map((t) => ({ value: t.id, label: t.name }))} required />

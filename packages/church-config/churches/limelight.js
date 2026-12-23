@@ -89,6 +89,7 @@ module.exports = {
   assistantWhatsapp: '',
   youtubeChannelId: 'UCA9EXYqK-gFEz5iVbHmORbQ',
   youtubeLiveUrl: 'https://www.youtube.com/@TheLimelightChurchRCCG/live',
+  teamsLink: '', // the church's Teams link, when they give us one
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(the\\s+)?(limelight church|limelight|tlc)(,?\\s*rccg)?(,?\\s*manchester(,?\\s*uk)?)?|\\bmanchester(,?\\s*uk)?\\b|\\brccg\\b',
 

@@ -150,13 +150,13 @@ and your church family`,
 export const BIRTHDAY_GREETING_SMS: DefaultEmail = {
   key: 'greeting.birthday.sms',
   subject: '',
-  body: 'Happy birthday, {{firstName}}! We thank God for your life. May this new year bring you joy, good health and His favour. (Numbers 6:24-25) With love, Pastors Samuel & Christabel and your RCCG Carlisle Prayer Chapel family',
+  body: `Happy birthday, {{firstName}}! We thank God for your life. May this new year bring you joy, good health and His favour. (Numbers 6:24-25) With love, ${church.pastors.textSignOff} and your ${church.name} family`,
 };
 
 export const ANNIVERSARY_GREETING_SMS: DefaultEmail = {
   key: 'greeting.wedding-anniversary.sms',
   subject: '',
-  body: 'Happy wedding anniversary, {{firstName}}! We thank God for your marriage and pray He fills your home with love, peace and joy. (Mark 10:9) With love, Pastors Samuel & Christabel and your RCCG Carlisle Prayer Chapel family',
+  body: `Happy wedding anniversary, {{firstName}}! We thank God for your marriage and pray He fills your home with love, peace and joy. (Mark 10:9) With love, ${church.pastors.textSignOff} and your ${church.name} family`,
 };
 
 // Sent once the church's WhatsApp number and its Meta-approved greeting
@@ -167,14 +167,14 @@ export const BIRTHDAY_GREETING_WHATSAPP: DefaultEmail = {
   subject: '',
   body: `🎉 *Happy birthday, {{firstName}}!* 🎂
 
-All of us at RCCG Carlisle Prayer Chapel thank God for your life.
+All of us at ${church.name} thank God for your life.
 
 _"The Lord bless you and keep you; the Lord make his face shine on you and be gracious to you."_ (Numbers 6:24-25)
 
 May this new year bring you joy, good health and His favour in everything you do.
 
 With love,
-Pastor Samuel & Pastor Christabel Afeni
+${church.pastors.together}
 and your church family 🙏`,
 };
 
@@ -183,14 +183,14 @@ export const ANNIVERSARY_GREETING_WHATSAPP: DefaultEmail = {
   subject: '',
   body: `💍 *Happy wedding anniversary, {{firstName}}!* 🎉
 
-All of us at RCCG Carlisle Prayer Chapel thank God for your marriage.
+All of us at ${church.name} thank God for your marriage.
 
 _"Therefore what God has joined together, let no one separate."_ (Mark 10:9)
 
 May He continue to fill your home with love, peace and joy.
 
 With love,
-Pastor Samuel & Pastor Christabel Afeni
+${church.pastors.together}
 and your church family 🙏`,
 };
 
@@ -210,8 +210,8 @@ Please take a moment to reach out to them today with a call, a message or a word
 "Rejoice with them that do rejoice." (Romans 12:15)
 
 With love,
-Pastor Samuel & Pastor Christabel Afeni
-RCCG Carlisle Prayer Chapel
+${church.pastors.together}
+${church.name}
 
 You can choose which messages you get: {{settingsLink}}`,
 };
@@ -229,7 +229,7 @@ Church family, please join us in celebrating them! Send a message, give them a c
 
 _"Rejoice with them that do rejoice."_ (Romans 12:15)
 
-Pastor Samuel & Pastor Christabel Afeni`,
+${church.pastors.together}`,
 };
 
 export const PASTORS_DIGEST_EMAIL: DefaultEmail = {

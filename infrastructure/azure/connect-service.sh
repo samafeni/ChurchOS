@@ -5,7 +5,7 @@
 #
 # Run in Azure Cloud Shell (Bash), from the repo root:
 #   bash infrastructure/azure/connect-service.sh twilio    # text messages
-#   bash infrastructure/azure/connect-service.sh sms-sender  # texts from the name RCCGCPC
+#   bash infrastructure/azure/connect-service.sh sms-sender  # texts from the church's name (SMS_SENDER_ID)
 #   bash infrastructure/azure/connect-service.sh address   # postcode search (Ideal Postcodes)
 #   bash infrastructure/azure/connect-service.sh xero      # Xero giving import
 #   bash infrastructure/azure/connect-service.sh assistant # Pastor's Assistant: Claude key + WhatsApp sender
@@ -20,6 +20,8 @@ SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-13172b5c-74f4-4ce7-9083-8a1f6651196a}"
 RG="${RESOURCE_GROUP:-rg-churchos-prod}"
 APP="ca-$PREFIX-api"
 SERVICE="${1:-}"
+SITE_DOMAIN="${DOMAIN:-rccgcarlisle.org}"
+SMS_SENDER_ID="${SMS_SENDER_ID:-RCCGCPC}"
 
 az account set --subscription "$SUBSCRIPTION_ID"
 VAULT="$(az keyvault list -g "$RG" --query "[0].name" -o tsv)"
@@ -42,12 +44,13 @@ case "$SERVICE" in
       "TWILIO_ACCOUNT_SID=$SID" "TWILIO_PHONE_NUMBER=$FROM" "TWILIO_AUTH_TOKEN=secretref:twilio-auth-token"
     ;;
   sms-sender)
-    # One-way texts from the name RCCGCPC (no number needed; people can't reply).
+    # One-way texts from the church's name, e.g. RCCGCPC or RCCGTLC (no number
+    # needed; people can't reply). Set SMS_SENDER_ID in churches/<name>.env.
     # Uses the Twilio account already connected for the Pastor's Assistant.
     HAS=$(az containerapp show -g "$RG" -n "$APP" --query "length(properties.template.containers[0].env[?name=='TWILIO_ACCOUNT_SID' || name=='TWILIO_AUTH_TOKEN'])" -o tsv)
     if [ "$HAS" != "2" ]; then echo "Twilio isn't connected yet: run 'bash infrastructure/azure/connect-service.sh twilio' first."; exit 1; fi
-    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "TWILIO_SENDER_ID=RCCGCPC"
-    echo "Done. Texts now send from RCCGCPC. The API restarts in about a minute."
+    az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars "TWILIO_SENDER_ID=$SMS_SENDER_ID"
+    echo "Done. Texts now send from $SMS_SENDER_ID. The API restarts in about a minute."
     ;;
   sms-number)
     # After Twilio approves the UK number: replies and two-way texts use it.
@@ -78,7 +81,7 @@ case "$SERVICE" in
     az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
       "ANTHROPIC_API_KEY=secretref:anthropic-api-key" "TWILIO_WHATSAPP_FROM=whatsapp:${WA#whatsapp:}"
     echo "In Twilio, set the WhatsApp sender's 'When a message comes in' webhook to:"
-    echo "  https://${DOMAIN:-rccgcarlisle.org}/api/assistant/whatsapp   (HTTP POST)"
+    echo "  https://$SITE_DOMAIN/api/assistant/whatsapp   (HTTP POST)"
     ;;
   storage)
     # Private storage for testimony videos recorded on the website. Videos
@@ -97,7 +100,7 @@ case "$SERVICE" in
     # Let the website (and only the website) upload from people's browsers.
     az storage cors clear --services b --account-name "$SA" --account-key "$KEY" -o none
     az storage cors add --services b --methods GET HEAD PUT OPTIONS \
-      --origins "https://rccgcarlisle.org" "https://www.rccgcarlisle.org" \
+      --origins "https://$SITE_DOMAIN" "https://www.$SITE_DOMAIN" \
       --allowed-headers "*" --exposed-headers "*" --max-age 3600 \
       --account-name "$SA" --account-key "$KEY" -o none
     CS="$(az storage account show-connection-string -g "$RG" -n "$SA" --query connectionString -o tsv)"

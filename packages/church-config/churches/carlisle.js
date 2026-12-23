@@ -87,6 +87,7 @@ module.exports = {
   assistantWhatsapp: '',
   youtubeChannelId: 'UCrRhO-DdS6BmFDG4GIocjBw',
   youtubeLiveUrl: 'https://www.youtube.com/@rccgcarlisle/live',
+  teamsLink: 'https://teams.microsoft.com/meet/367810943632546?p=ujKcqiuWZr0jETqvtS',
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(carlisle prayer chapel|prayer chapel|kingdom life sanctuary|kls)(,?\\s*rccg)?(,?\\s*carlisle(,?\\s*uk)?)?|\\bcarlisle(,?\\s*uk)?\\b|\\brccg\\b',
 

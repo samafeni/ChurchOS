@@ -92,7 +92,7 @@ export default function AdminTeamsPage() {
               </div>
             </div>
             <p className="-mt-1 text-sm text-ink-soft">
-              Married men go to Redeemer Men&apos;s, married women to Good Women, and everyone aged 13–25 to Youth (married under-26s are in both). Widowed, divorced and separated adults go with the married fellowships. Super Admins can change each rule in the fellowship&apos;s settings. Lists update every hour.
+              Married men go to the men&apos;s fellowship, married women to the women&apos;s fellowship, and everyone aged 13–25 to the youth fellowship (married under-26s are in both). Widowed, divorced and separated adults go with the married fellowships. Super Admins can change each rule in the fellowship&apos;s settings. Lists update every hour.
             </p>
             <MissingDetails send={portalFetch} />
             {fellowships.length === 0 ? (
