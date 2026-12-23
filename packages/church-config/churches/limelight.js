@@ -86,7 +86,8 @@ module.exports = {
   ],
   facebookUrl: 'https://www.facebook.com/profile.php?id=100090230643116',
   linktreeUrl: 'https://linktr.ee/rccgthelimelightchurch',
-  whatsappCommunityLink: 'https://chat.whatsapp.com/IMwGtUn48gmHX0d8bC75cw',
+  // Off at the church's request (23/12/2026): no WhatsApp community anywhere.
+  whatsappCommunityLink: '',
   assistantWhatsapp: '',
   youtubeChannelId: 'UCA9EXYqK-gFEz5iVbHmORbQ',
   youtubeLiveUrl: 'https://www.youtube.com/@TheLimelightChurchRCCG/live',

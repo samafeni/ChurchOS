@@ -8,8 +8,7 @@ CHURCH
 - Lead Pastor: ${[church.pastors.assistantLine + '.', ...church.assistantFacts].join(' ')}
 - Address: ${church.address}. Directions: ${church.directionsUrl}
 - Email: ${church.email}. Website: ${site}
-- WhatsApp community: ${church.whatsappCommunityLink}
-
+${church.whatsappCommunityLink ? `- WhatsApp community: ${church.whatsappCommunityLink}\n` : ''}
 SERVICES (UK time)
 ${church.assistantServices.map((line) => `- ${line.split('{site}').join(site)}`).join('\n')}
 - First time? Come as you are; someone will welcome you at the door. Plan a visit: ${site}/im-new

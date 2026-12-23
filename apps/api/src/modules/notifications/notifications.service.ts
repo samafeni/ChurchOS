@@ -99,6 +99,12 @@ export class NotificationsService implements OnApplicationBootstrap {
     }
   }
 
+  /** The church's WhatsApp community link, or '' where the church has none. */
+  private whatsappLink(): string {
+    if (!church.whatsappCommunityLink) return '';
+    return this.config.get<string>('whatsappCommunityLink') || church.whatsappCommunityLink;
+  }
+
   // Admin-edited wording (isDefault = false) wins; otherwise the built-in text.
   private async resolveTemplate(fallback: DefaultEmail): Promise<{ subject: string; body: string }> {
     const custom = await this.prisma.communicationTemplate
@@ -146,7 +152,7 @@ export class NotificationsService implements OnApplicationBootstrap {
 
   async sendVisitorWelcome(person: Recipient): Promise<void> {
     await this.sendTemplate(VISITOR_WELCOME_EMAIL, person, {
-      whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+      whatsappLink: this.whatsappLink(),
       givingLink: `${this.frontendUrl}/give`,
     });
   }
@@ -157,7 +163,7 @@ export class NotificationsService implements OnApplicationBootstrap {
     if (alreadyCollected) return this.sendVisitorWelcome(person);
     await this.sendTemplate(FAMILY_WELCOME_EMAIL, person, {
       giftCode,
-      whatsappLink: this.config.get<string>('whatsappCommunityLink') ?? '',
+      whatsappLink: this.whatsappLink(),
       givingLink: `${this.frontendUrl}/give`,
     });
   }

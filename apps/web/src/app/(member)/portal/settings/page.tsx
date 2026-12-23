@@ -8,6 +8,7 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { church } from '@churchos/church-config';
+import { churchProfile } from '@/lib/church-profile';
 
 const NOTIFICATION_TYPES = ['FOLLOW_UP', 'TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
@@ -205,7 +206,7 @@ export default function SettingsPage() {
               <span>
                 Let the church family know about my birthday and wedding anniversary
                 <span className="block text-sm text-ink-soft">
-                  On the day, members get an email and the church WhatsApp community a message, inviting them to greet you. Only your name is shared, never your age or the year.
+                  On the day, members get an email{churchProfile.whatsappCommunityLink ? ' and the church WhatsApp community a message' : ''}, inviting them to greet you. Only your name is shared, never your age or the year.
                 </span>
               </span>
             </label>

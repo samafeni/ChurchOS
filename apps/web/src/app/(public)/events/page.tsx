@@ -7,6 +7,7 @@ import { serverFetch } from '@/lib/server-api';
 import type { EventSummary } from '@churchos/shared-types';
 import { church } from '@churchos/church-config';
 import { site } from '@/churches';
+import { churchProfile } from '@/lib/church-profile';
 
 export const metadata = { title: `Events — ${church.name}` };
 
@@ -35,7 +36,7 @@ export default async function EventsPage() {
 
       {events.length === 0 ? (
         <div>
-          <EmptyState icon={<Calendar className="h-8 w-8 text-brass-dark" />} title="No upcoming events just yet" description="Join our WhatsApp community to hear about new events first." />
+          <EmptyState icon={<Calendar className="h-8 w-8 text-brass-dark" />} title="No upcoming events just yet" description={churchProfile.whatsappCommunityLink ? 'Join our WhatsApp community to hear about new events first.' : 'Check back soon for new events.'} />
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

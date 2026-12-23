@@ -220,8 +220,10 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     if (shared.length) {
       const list = celebrationList(shared);
       const date = ukDate(today.date);
-      const message = await this.notifications.communityCelebrationMessage(date, list.whatsapp);
-      community = `For the church WhatsApp community, tap to post (choose the group):\nhttps://wa.me/?text=${encodeURIComponent(message)}\n\nOr copy this:\n\n${message}`;
+      if (church.whatsappCommunityLink) {
+        const message = await this.notifications.communityCelebrationMessage(date, list.whatsapp);
+        community = `For the church WhatsApp community, tap to post (choose the group):\nhttps://wa.me/?text=${encodeURIComponent(message)}\n\nOr copy this:\n\n${message}`;
+      }
       // Everyone registered except today's celebrants; spaced, so not awaited.
       const celebrantIds = new Set(shared.map((s) => s.id));
       const family = await this.prisma.person.findMany({

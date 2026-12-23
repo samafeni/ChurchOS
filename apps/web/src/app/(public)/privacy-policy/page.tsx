@@ -118,8 +118,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         </ul>
         <p>
           Microsoft or Bunny.net may occasionally process information outside the UK (for example, Bunny.net is based in the EU). Where
-          that happens, it is protected by UK-approved safeguards. Stewardship (giving) and WhatsApp (our community group, if you join) are
-          separate organisations with their own privacy policies.
+          that happens, it is protected by UK-approved safeguards. {churchProfile.whatsappCommunityLink ? 'Stewardship (giving) and WhatsApp (our community group, if you join) are' : 'Stewardship (giving) is a'}{' '}
+          {churchProfile.whatsappCommunityLink ? 'separate organisations with their own privacy policies.' : 'separate organisation with its own privacy policy.'}
         </p>
       </>
     ),

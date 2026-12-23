@@ -41,8 +41,18 @@ export class MailService {
     return Boolean(g?.tenantId && g?.clientId && g?.clientSecret && g?.sender);
   }
 
-  /** Replaces {{name}} placeholders. Unknown placeholders become empty. */
+  /**
+   * Replaces {{name}} placeholders. Unknown placeholders become empty. A line
+   * built around a link that was passed but is empty (e.g. "Join our WhatsApp
+   * community: {{whatsappLink}}" for a church without one) is left out whole.
+   */
   static render(template: string, vars: Record<string, string | null | undefined>): string {
+    const emptyLink = (key: string) => key.endsWith('Link') && key in vars && !vars[key];
+    template = template
+      .split('\n')
+      .filter((line) => ![...line.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].some((m) => emptyLink(m[1])))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n');
     return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => vars[key] ?? '');
   }
 
