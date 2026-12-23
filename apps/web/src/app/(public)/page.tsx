@@ -129,7 +129,7 @@ export default function HomePage() {
           </p>
         </div>
         <figure className="relative aspect-[16/11] overflow-hidden rounded-2xl">
-          <Image src="/images/congregation-mixed.jpg" alt="Members of many nations side by side at a Sunday service at Botcherby Community Centre" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_60%]" />
+          <Image src="/images/preaching-all-people.jpg" alt="A guest speaker addressing the congregation beside the Carlisle Prayer Chapel banner, a Church for All People" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_45%]" />
         </figure>
       </section>
 
@@ -197,7 +197,7 @@ export default function HomePage() {
           <Photo src="/images/baptism.jpg" alt="A newly baptised member with friends from the church" caption="Baptism day" className="h-64 md:h-[230px]" position="center 30%" />
           <Photo src="/images/outing-games.jpg" alt="Children and adults playing table football at the church summer outing" caption="Summer fun" className="h-64 md:h-[230px]" position="center 45%" />
           <Photo src="/images/warm-welcome.jpg" alt="Smiling members at a Sunday service" caption="A warm welcome" className="h-64 md:h-[230px]" position="center 35%" />
-          <Photo src="/images/outing.jpg" alt="Smiling church members together on a summer outing by a lake" caption="Summer outing" className="h-64 md:h-[230px]" position="center" />
+          <Photo src="/images/listening-mixed.jpg" alt="Members of many nations listening and taking notes at a Sunday service" caption="Hearing the Word" className="h-64 md:h-[230px]" position="center 35%" />
         </div>
       </section>
 

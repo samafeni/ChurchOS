@@ -20,7 +20,7 @@ export default async function WatchPage() {
       <PageHero
         eyebrow="WATCH"
         title={<>Worship with us, <Accent>wherever you are.</Accent></>}
-        image={{ src: '/images/worship-hands.jpg', alt: 'The congregation worshipping with hands raised at a Sunday service', position: 'center 35%' }}
+        image={{ src: '/images/preacher-blue.jpg', alt: 'Preaching at the RCCG lectern at a Sunday service', position: 'center 30%' }}
         lede="Join us on Sundays, or catch up on the sermon archive."
       >
         <a href={churchProfile.socials[0].href} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[17px] font-semibold text-midnight">
