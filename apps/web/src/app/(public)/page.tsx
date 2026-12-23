@@ -6,7 +6,7 @@ import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
 // Imported (not a path) so Next.js adds a tiny blurred preview that shows
 // instantly while the full photo arrives.
-import heroImage from '../../../public/images/hero-nations.jpg';
+import heroImage from '../../../public/images/hero-bible.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -70,7 +70,7 @@ export default function HomePage() {
           <Image
             src={heroImage}
             placeholder="blur"
-            alt="Members of many nations sitting side by side during a Sunday service at Botcherby Community Centre"
+            alt="An open Bible on a wooden table"
             fill
             priority
             quality={80}
@@ -129,7 +129,7 @@ export default function HomePage() {
           </p>
         </div>
         <figure className="relative aspect-[16/11] overflow-hidden rounded-2xl">
-          <Image src="/images/hero-lake.jpg" alt="The RCCG Carlisle Prayer Chapel church family together at a summer picnic in the Lake District" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_65%]" />
+          <Image src="/images/congregation-mixed.jpg" alt="Members of many nations side by side at a Sunday service at Botcherby Community Centre" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_60%]" />
         </figure>
       </section>
 
@@ -193,9 +193,9 @@ export default function HomePage() {
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
           <Photo src="/images/worship-hands.jpg" alt="The congregation worshipping with hands raised" caption="Sunday worship" className="h-64 md:col-span-2 md:row-span-2 md:h-full" position="center 35%" />
-          <Photo src="/images/choir-celebration.jpg" alt="The choir leading a celebration service" caption="Celebration service" className="h-64 md:h-[230px]" position="center 40%" />
+          <Photo src="/images/church-family-group.jpg" alt="The church family together after a Sunday service" caption="All nations, one family" className="h-64 md:h-[230px]" position="center 35%" />
           <Photo src="/images/baptism.jpg" alt="A newly baptised member with friends from the church" caption="Baptism day" className="h-64 md:h-[230px]" position="center 30%" />
-          <Photo src="/images/all-people.jpg" alt="Preaching under the Carlisle Prayer Chapel banner, a Church for All People" caption="A church for all people" className="h-64 md:h-[230px]" position="center 40%" />
+          <Photo src="/images/outing-games.jpg" alt="Children and adults playing table football at the church summer outing" caption="Summer fun" className="h-64 md:h-[230px]" position="center 45%" />
           <Photo src="/images/warm-welcome.jpg" alt="Smiling members at a Sunday service" caption="A warm welcome" className="h-64 md:h-[230px]" position="center 35%" />
           <Photo src="/images/outing.jpg" alt="Smiling church members together on a summer outing by a lake" caption="Summer outing" className="h-64 md:h-[230px]" position="center" />
         </div>

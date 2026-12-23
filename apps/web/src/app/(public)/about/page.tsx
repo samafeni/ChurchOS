@@ -125,7 +125,7 @@ export default function AboutPage() {
           {[
             ['/images/baptism.jpg', 'A newly baptised member with friends from the church', 'center 30%'],
             ['/images/sunday-service.jpg', 'Members listening during a Sunday service', 'center 35%'],
-            ['/images/outing.jpg', 'Church members on a summer outing by a lake', 'center'],
+            ['/images/church-family-group.jpg', 'The church family together after a Sunday service', 'center 35%'],
           ].map(([src, alt, pos]) => (
             <div key={src} className="relative h-72 overflow-hidden rounded-2xl md:h-96">
               <Image src={src} alt={alt} fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" style={{ objectPosition: pos }} />

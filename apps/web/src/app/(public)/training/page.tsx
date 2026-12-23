@@ -46,7 +46,7 @@ export default function TrainingPage() {
       <PageHero
         eyebrow="DISCIPLESHIP"
         title={<>Grow deeper. <Accent>Serve with purpose.</Accent></>}
-        image={{ src: '/images/word-and-worship.jpg', alt: 'Members following the Bible reading at a Sunday service', position: 'center 35%' }}
+        image={{ src: '/images/training-class.jpg', alt: 'Adults with Bibles open on their laps during a class', position: 'center 40%' }}
         lede="Training and discipleship programmes for every stage of your journey at RCCG Carlisle Prayer Chapel."
       />
 
