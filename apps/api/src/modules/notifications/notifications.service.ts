@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -66,7 +66,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Record<string, string[]> = {
 };
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(NotificationsService.name);
 
   constructor(
@@ -75,6 +75,29 @@ export class NotificationsService {
     private readonly config: ConfigService,
     private readonly sms: SmsService,
   ) {}
+
+  // Birthday and anniversary wording, listed in Messages › templates so a
+  // Super Admin can edit it. Added once per church database, in that
+  // church's own name and pastors (church-config); never overwritten.
+  async onApplicationBootstrap() {
+    const celebrations: [DefaultEmail, 'SMS' | 'WHATSAPP' | 'EMAIL'][] = [
+      [BIRTHDAY_GREETING_SMS, 'SMS'],
+      [ANNIVERSARY_GREETING_SMS, 'SMS'],
+      [BIRTHDAY_GREETING_WHATSAPP, 'WHATSAPP'],
+      [ANNIVERSARY_GREETING_WHATSAPP, 'WHATSAPP'],
+      [CHURCH_FAMILY_CELEBRATION_EMAIL, 'EMAIL'],
+      [COMMUNITY_CELEBRATION_WHATSAPP, 'WHATSAPP'],
+    ];
+    for (const [t, channel] of celebrations) {
+      await this.prisma.communicationTemplate
+        .upsert({
+          where: { key: t.key },
+          update: {},
+          create: { key: t.key, channel: channel as any, subject: t.subject || null, body: t.body, isDefault: true },
+        })
+        .catch((e) => this.logger.warn(`Couldn't add template ${t.key}: ${e?.message ?? e}`));
+    }
+  }
 
   // Admin-edited wording (isDefault = false) wins; otherwise the built-in text.
   private async resolveTemplate(fallback: DefaultEmail): Promise<{ subject: string; body: string }> {

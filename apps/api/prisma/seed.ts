@@ -2,14 +2,6 @@ import { Prisma, PrismaClient, RoleName, EventType, EventFormat, EventPublishSta
 import { church } from '@churchos/church-config';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
-import {
-  BIRTHDAY_GREETING_SMS,
-  ANNIVERSARY_GREETING_SMS,
-  BIRTHDAY_GREETING_WHATSAPP,
-  ANNIVERSARY_GREETING_WHATSAPP,
-  CHURCH_FAMILY_CELEBRATION_EMAIL,
-  COMMUNITY_CELEBRATION_WHATSAPP,
-} from '../src/modules/notifications/email-defaults';
 
 const prisma = new PrismaClient();
 
@@ -145,24 +137,6 @@ async function main() {
         body: t.body,
         isDefault: true,
       },
-    });
-  }
-
-  // Birthday and anniversary wording, so it shows in Messages › templates to
-  // edit. The wording uses this church's name and pastors (church-config).
-  const celebrations = [
-    [BIRTHDAY_GREETING_SMS, 'SMS'],
-    [ANNIVERSARY_GREETING_SMS, 'SMS'],
-    [BIRTHDAY_GREETING_WHATSAPP, 'WHATSAPP'],
-    [ANNIVERSARY_GREETING_WHATSAPP, 'WHATSAPP'],
-    [CHURCH_FAMILY_CELEBRATION_EMAIL, 'EMAIL'],
-    [COMMUNITY_CELEBRATION_WHATSAPP, 'WHATSAPP'],
-  ] as const;
-  for (const [t, channel] of celebrations) {
-    await prisma.communicationTemplate.upsert({
-      where: { key: t.key },
-      update: {},
-      create: { key: t.key, channel: channel as any, subject: t.subject || null, body: t.body, isDefault: true },
     });
   }
 
