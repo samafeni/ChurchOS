@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/format';
 interface PeopleGrowthReport {
   total: number;
   newLast30Days: number;
-  groups?: { men: number; women: number; youths?: number; teens?: number; children: number; notSpecified: number; families: number };
+  groups?: { men: number; women: number; youths?: number; teens?: number; children: number; notSpecified: number; families: number; singles?: { total: number; male: number; female: number } };
 }
 
 interface GivingReport {
@@ -107,6 +107,27 @@ export default function AdminDashboardPage() {
                 <p className="text-sm text-ink-soft">{label}</p>
               </div>
             ))}
+            {peopleGrowth.groups.singles && (
+              <div className="col-span-full rounded-md border border-ink/10 px-4 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                  <p className="text-sm font-semibold text-ink">
+                    Singles <span className="font-normal text-ink-soft">(18 and over, recorded as single)</span>
+                  </p>
+                  <div className="flex gap-6 text-center">
+                    {([
+                      ['Total', peopleGrowth.groups.singles.total],
+                      ['Male', peopleGrowth.groups.singles.male],
+                      ['Female', peopleGrowth.groups.singles.female],
+                    ] as const).map(([label, n]) => (
+                      <div key={label}>
+                        <p className="font-display text-2xl font-semibold text-ink">{n}</p>
+                        <p className="text-xs text-ink-soft">{label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
             {peopleGrowth.groups.notSpecified > 0 && (
               <p className="col-span-full text-xs text-ink-soft">
                 {peopleGrowth.groups.notSpecified} {peopleGrowth.groups.notSpecified === 1 ? 'person has' : 'people have'} no male/female recorded.{' '}

@@ -41,6 +41,30 @@ export function splitAgeGroups(
   return g;
 }
 
+/**
+ * Singles: adults (18+) recorded as Single, split by gender. A member with
+ * no date of birth counts as an adult; a household child with none doesn't.
+ * Singles overlap the age groups above (a single 24-year-old is also a youth).
+ */
+export function countSingles(
+  people: { gender: string; dateOfBirth: Date | null; maritalStatus?: string | null }[],
+  kids: { gender?: string; dateOfBirth: Date | null; maritalStatus?: string | null }[],
+  now: Date,
+) {
+  const s = { total: 0, male: 0, female: 0 };
+  const add = (gender: string | undefined, dob: Date | null, marital: string | null | undefined, unknownAgeIsAdult: boolean) => {
+    if (marital !== 'SINGLE') return;
+    const age = dob ? ageOn(dob, now) : null;
+    if (age === null ? !unknownAgeIsAdult : age < 18) return;
+    s.total++;
+    if (gender === 'MALE') s.male++;
+    else if (gender === 'FEMALE') s.female++;
+  };
+  for (const p of people) add(p.gender, p.dateOfBirth, p.maritalStatus, true);
+  for (const k of kids) add(k.gender, k.dateOfBirth, k.maritalStatus, false);
+  return s;
+}
+
 const LIVE = { NOT: { email: { endsWith: '@deleted.invalid' } } };
 // Gifts that count: confirmed by finance and not rejected.
 const COUNTED = { confirmedAt: { not: null }, rejectedAt: null };
@@ -119,11 +143,11 @@ export class ReportsService {
   // account under 18 counts as a teen, a child with no age counts as a child.
   async ageGroups(now = new Date()) {
     const [people, kids] = await Promise.all([
-      this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true } }),
-      this.prisma.familyChild.findMany({ select: { gender: true, dateOfBirth: true } }),
+      this.prisma.person.findMany({ where: LIVE, select: { gender: true, dateOfBirth: true, maritalStatus: true } }),
+      this.prisma.familyChild.findMany({ select: { gender: true, dateOfBirth: true, maritalStatus: true } }),
     ]);
     const families = await this.prisma.family.count();
-    return { ...splitAgeGroups(people, kids, now), families };
+    return { ...splitAgeGroups(people, kids, now), families, singles: countSingles(people, kids, now) };
   }
 
   async training() {

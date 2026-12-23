@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { TestimoniesService, upcomingSundays } from '../src/modules/testimonies/testimonies.service';
 import { FeedbackService } from '../src/modules/feedback/feedback.service';
 import { PrayerService } from '../src/modules/prayer/prayer.service';
-import { splitAgeGroups } from '../src/modules/reports/reports.service';
+import { countSingles, splitAgeGroups } from '../src/modules/reports/reports.service';
 
 const config: any = { get: () => 'https://rccgcarlisle.org' };
 
@@ -144,5 +144,29 @@ describe('dashboard age groups', () => {
       now,
     );
     expect(g).toEqual({ men: 1, women: 2, youths: 2, teens: 2, children: 1, notSpecified: 2 });
+  });
+});
+
+describe('dashboard singles', () => {
+  const now = new Date('2026-12-23T12:00:00Z');
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  it('counts adults recorded as single, by gender; children and married people are left out', () => {
+    const s = countSingles(
+      [
+        { gender: 'MALE', dateOfBirth: d('1995-01-01'), maritalStatus: 'SINGLE' }, // single man
+        { gender: 'FEMALE', dateOfBirth: d('2003-06-01'), maritalStatus: 'SINGLE' }, // single woman, 23
+        { gender: 'FEMALE', dateOfBirth: null, maritalStatus: 'SINGLE' }, // no age: adult
+        { gender: 'MALE', dateOfBirth: d('2010-01-01'), maritalStatus: 'SINGLE' }, // 16: not counted
+        { gender: 'MALE', dateOfBirth: d('1980-01-01'), maritalStatus: 'MARRIED' },
+        { gender: 'NOT_SPECIFIED', dateOfBirth: d('1990-01-01'), maritalStatus: 'SINGLE' }, // in total only
+      ],
+      [
+        { gender: 'MALE', dateOfBirth: d('2015-01-01'), maritalStatus: 'SINGLE' }, // child: not counted
+        { gender: 'MALE', dateOfBirth: d('2006-01-01'), maritalStatus: 'SINGLE' }, // 20, household: counted
+        { gender: 'FEMALE', dateOfBirth: null, maritalStatus: 'SINGLE' }, // household child, no age: not counted
+      ],
+      now,
+    );
+    expect(s).toEqual({ total: 5, male: 2, female: 2 });
   });
 });
