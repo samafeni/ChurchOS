@@ -58,9 +58,10 @@ const WhatsAppIcon = () => (
   </svg>
 );
 
-// The Pastor's Assistant on every public page, like a receptionist at the
-// door: website chat (orange-gold) and, once the number is live, WhatsApp.
-export function ChatWidget() {
+// The Pastor's Assistant on every page, like a receptionist at the door:
+// website chat (orange-gold) and WhatsApp. In the portal and admin (`compact`)
+// it is a small round button so it stays out of the way of forms.
+export function ChatWidget({ compact = false }: { compact?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -130,7 +131,7 @@ export function ChatWidget() {
   const wa = churchProfile.assistantWhatsapp;
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex flex-col items-end gap-3 print:hidden md:bottom-6 md:right-6">
+    <div className={`fixed right-4 z-50 flex flex-col items-end gap-3 print:hidden md:bottom-6 md:right-6 ${compact ? 'bottom-4' : 'bottom-20'}`}>
       {open && (
         <div
           role="dialog"
@@ -198,7 +199,7 @@ export function ChatWidget() {
       )}
 
       <div className="flex items-center gap-2">
-        {wa && !open && (
+        {wa && !open && !compact && (
           <a
             href={`https://wa.me/${wa}?text=${encodeURIComponent('Hello RCCG Carlisle Prayer Chapel')}`}
             target="_blank"
@@ -213,10 +214,11 @@ export function ChatWidget() {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={open ? 'Close chat' : 'Chat with us'}
-          className={`flex h-12 items-center gap-2 rounded-full bg-brass text-[15px] font-semibold text-midnight shadow-lg transition hover:bg-brass-light ${open ? 'w-12 justify-center' : 'px-4'}`}
+          aria-label={open ? 'Close chat' : "Chat with the Pastor's Assistant"}
+          title={compact && !open ? "Chat with the Pastor's Assistant" : undefined}
+          className={`flex h-12 items-center gap-2 rounded-full bg-brass text-[15px] font-semibold text-midnight shadow-lg transition hover:bg-brass-light ${open || compact ? 'w-12 justify-center' : 'px-4'}`}
         >
-          {open ? <X className="h-5 w-5" aria-hidden /> : <><MessageCircle className="h-5 w-5" aria-hidden /> Chat with us</>}
+          {open ? <X className="h-5 w-5" aria-hidden /> : compact ? <MessageCircle className="h-5 w-5" aria-hidden /> : <><MessageCircle className="h-5 w-5" aria-hidden /> Chat with us</>}
         </button>
       </div>
     </div>
