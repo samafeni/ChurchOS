@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { Avatar, Button } from '@/components/ui';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 
@@ -37,6 +37,21 @@ export function PhotoUpload({
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Like an attach menu: tapping outside it, or Escape, closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: PointerEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenuOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menuOpen]);
 
   const base = img ? VIEW / Math.min(img.naturalWidth, img.naturalHeight) : 1;
   const w = img ? img.naturalWidth * base * zoom : 0;
@@ -138,31 +153,55 @@ export function PhotoUpload({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="lg" className="!h-20 !w-20 text-xl" />
-      {allowed ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            <Button intent="secondary" size="sm" onClick={() => pick.current?.click()}>
-              <ImagePlus className="h-4 w-4" /> {photoUrl ? 'Change photo' : 'Upload photo'}
-            </Button>
-            <Button intent="secondary" size="sm" className="sm:hidden" onClick={() => snap.current?.click()}>
-              <Camera className="h-4 w-4" /> Take a photo
-            </Button>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+      <div className="relative w-fit" ref={menuRef}>
+        <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="lg" className="!h-24 !w-24 text-2xl" />
+        {allowed && (
+          <button
+            type="button"
+            aria-label={photoUrl ? 'Change or remove your photo' : 'Add a photo'}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+            className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-midnight text-white shadow-md hover:bg-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        )}
+        {menuOpen && (
+          <div role="menu" className="absolute left-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-lg border border-ink/10 bg-white py-1 shadow-lg">
+            <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-ink hover:bg-ink/5" onClick={() => { setMenuOpen(false); snap.current?.click(); }}>
+              <Camera className="h-5 w-5 text-ink-soft" /> Camera
+            </button>
+            <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-ink hover:bg-ink/5" onClick={() => { setMenuOpen(false); pick.current?.click(); }}>
+              <ImagePlus className="h-5 w-5 text-ink-soft" /> Photos
+            </button>
             {photoUrl && (
-              <Button intent="secondary" size="sm" onClick={remove}>
-                <Trash2 className="h-4 w-4" /> Remove
-              </Button>
+              <>
+                <div className="my-1 border-t border-ink/10" />
+                <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-red-700 hover:bg-red-50" onClick={() => { setMenuOpen(false); remove(); }}>
+                  <Trash2 className="h-5 w-5" /> Remove photo
+                </button>
+              </>
             )}
           </div>
-          <p className="text-sm text-ink-soft">Shown to your fellowship, departments and church admins. Never on the public website.</p>
-          {error && <p className="text-sm text-red-700">{error}</p>}
-          <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = ''; }} />
-          <input ref={snap} type="file" accept="image/*" capture="user" hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = ''; }} />
-        </div>
-      ) : (
-        <p className="text-sm text-ink-soft">Profile photos are for members aged 18 and over.</p>
-      )}
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        {allowed ? (
+          <>
+            <p className="font-medium text-ink">{photoUrl ? 'Your photo' : 'Add a photo'}</p>
+            <p className="text-sm text-ink-soft">
+              Tap + to take a photo or choose one. Seen only by you, your household, people in your fellowships and departments, and church admins. Never on the public website.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-ink-soft">Profile photos are for members aged 18 and over.</p>
+        )}
+        {error && <p className="text-sm text-red-700">{error}</p>}
+      </div>
+      <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={snap} type="file" accept="image/*" capture="user" hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );
 }
