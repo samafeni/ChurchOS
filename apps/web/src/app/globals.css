@@ -64,3 +64,13 @@
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Countdown digits: each new number drops in gently. */
+@keyframes cd-tick {
+  from { transform: translateY(-35%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.cd-tick { display: inline-block; animation: cd-tick 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .cd-tick { animation: none; }
+}

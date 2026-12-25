@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Calendar, MapPin, Video } from 'lucide-react';
-import { Container, Card, CardBody, Badge } from '@/components/ui';
+import { Container, Card, CardBody } from '@/components/ui';
 import { Countdown } from '@/components/events/Countdown';
 import { ShareLinks } from '@/components/events/ShareLinks';
 import { RsvpForm } from '@/components/events/RsvpForm';
@@ -35,10 +35,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
   return (
     <Container className="py-14 md:py-20">
       <div className="mx-auto max-w-2xl">
-        <Badge tone="gold">
-          <Countdown startsAt={event.startsAt} />
-        </Badge>
-        <h1 className="mt-3 font-display text-[40px] font-semibold leading-tight text-midnight md:text-[52px] uppercase tracking-[0.01em]">{event.title}</h1>
+        <h1 className="font-display text-[40px] font-semibold leading-tight text-midnight md:text-[52px] uppercase tracking-[0.01em]">{event.title}</h1>
 
         <div className="mt-3 flex flex-col gap-1 text-ink-soft">
           <p className="flex items-center gap-1.5">
@@ -49,6 +46,10 @@ export default async function EventDetailPage({ params }: { params: { id: string
             {isOnline ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
             {isOnline ? 'Online' : (event.venue ?? churchProfile.address)}
           </p>
+        </div>
+
+        <div className="mt-8 rounded-[24px] border border-ivory-line bg-white px-4 py-7">
+          <Countdown startsAt={event.startsAt} variant="rings" />
         </div>
 
         <div className="mt-4">

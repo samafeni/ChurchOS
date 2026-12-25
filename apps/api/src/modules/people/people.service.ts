@@ -99,9 +99,11 @@ export class PeopleService {
     const referralCode = await this.generateReferralCode();
 
     let referredByPersonId: string | undefined;
+    let invitedBy: { firstName: string; lastName: string } | null = null;
     if (dto.referralCode) {
       const referrer = await this.prisma.person.findUnique({ where: { referralCode: dto.referralCode } });
       referredByPersonId = referrer?.id;
+      if (referrer) invitedBy = { firstName: referrer.firstName, lastName: referrer.lastName };
     }
 
     const addr = tidyAddress(dto, false);
@@ -143,6 +145,10 @@ export class PeopleService {
     // Fire-and-forget: a slow or failed email never blocks the form.
     if (gift.giftCode) void this.notifications.sendFamilyWelcome(visitor, gift.giftCode, gift.collected);
     else void this.notifications.sendHouseholdPending(visitor, dto.householdSize ?? 1);
+    // Leaders from Admin upwards hear about every new visitor (and who invited them).
+    void this.notifications
+      .alertNewVisitor({ id: visitor.id, firstName: visitor.firstName, lastName: visitor.lastName, email: visitor.email, phone: visitor.phone, howHeard: dto.howHeard ?? null, invitedBy, householdSize: dto.householdSize ?? null })
+      .catch(() => undefined);
 
     return {
       firstName: visitor.firstName,
