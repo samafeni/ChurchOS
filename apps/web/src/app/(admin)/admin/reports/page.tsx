@@ -90,7 +90,7 @@ interface AttendanceData {
   average4: number;
   average12: number;
   highest: { date: string; total: number } | null;
-  makeUp12: { men: number; women: number; teens: number; children: number };
+  makeUp12: { men: number; women: number; teens: number; children: number; unidentified?: number };
   newComers12: number;
   newConverts12: number;
   weeks: AttendanceDay[];
@@ -109,8 +109,8 @@ function AttendanceReport({ data }: { data: AttendanceData }) {
     );
   }
   const max = Math.max(...data.weeks.map((w) => w.total), 1);
-  const mk = data.makeUp12;
-  const mkTotal = mk.men + mk.women + mk.teens + mk.children || 1;
+  const mk = { ...data.makeUp12, unidentified: data.makeUp12.unidentified ?? 0 };
+  const mkTotal = mk.men + mk.women + mk.teens + mk.children + mk.unidentified || 1;
   const stat = (label: string, value: string, sub?: string) => (
     <div className="rounded-lg border border-ink/10 p-4">
       <p className="text-[13px] font-medium text-ink-soft">{label}</p>
@@ -144,9 +144,9 @@ function AttendanceReport({ data }: { data: AttendanceData }) {
         <div>
           <p className="mb-2 text-sm font-medium text-ink-soft">Who comes (average, last 12 weeks)</p>
           <ul className="flex flex-col gap-2 text-sm text-ink">
-            {(['men', 'women', 'children', 'teens'] as const).map((k) => (
+            {(['men', 'women', 'children', 'teens', 'unidentified'] as const).filter((k) => k !== 'unidentified' || mk.unidentified > 0).map((k) => (
               <li key={k}>
-                <div className="flex justify-between"><span className="capitalize">{k}</span><span>{mk[k]} ({Math.round((mk[k] / mkTotal) * 100)}%)</span></div>
+                <div className="flex justify-between"><span className="capitalize">{k === 'unidentified' ? 'Not identified' : k}</span><span>{mk[k]} ({Math.round((mk[k] / mkTotal) * 100)}%)</span></div>
                 <div className="mt-1 h-2 rounded bg-ink/10"><div className="h-2 rounded bg-brass" style={{ width: `${(mk[k] / mkTotal) * 100}%` }} /></div>
               </li>
             ))}

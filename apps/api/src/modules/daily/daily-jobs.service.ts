@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { backfillMemberNumbers } from '../../common/member-number';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
@@ -15,6 +15,7 @@ import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 import { CommunityRemindersService } from './community-reminders.service';
+import { TeamsAttendanceService } from '../attendance/teams-attendance.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -36,6 +37,11 @@ export function reminderDue(today: { weekday: string; hour: number }): 'sunday' 
   if (today.weekday === 'Sat' && today.hour >= 17 && today.hour < 20) return 'sunday';
   if (today.weekday === 'Wed' && today.hour >= 15 && today.hour < 18) return 'midweek';
   return null;
+}
+
+// The midweek service ends at 8pm on Wednesday; its Teams report is read from then until midnight.
+export function midweekAttendanceDue(today: { weekday: string; hour: number }): boolean {
+  return today.weekday === 'Wed' && today.hour >= 20;
 }
 
 // Does a stored date (birthday, wedding day) fall on this UK month/day?
@@ -99,6 +105,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly teams: MinistryTeamsService,
     private readonly whatsapp: WhatsAppService,
     private readonly reminders: CommunityRemindersService,
+    @Optional() private readonly teamsAttendance?: TeamsAttendanceService,
   ) {}
 
   onApplicationBootstrap() {
@@ -154,6 +161,18 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
         const summary = await this.reminders.sendReminders(due);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: `whatsapp-${due}-reminder`, runDate: today.date } }, data: { summary } });
       }
+      // Midweek Teams attendance: the final report, read once the meeting is over
+      // (Wednesday from 8pm, retried every 10 minutes until a report is found).
+      if (midweekAttendanceDue(today) && this.teamsAttendance?.isConfigured && !(await this.ran('teams-attendance', today.date))) {
+        try {
+          const r = await this.teamsAttendance.capture(today.date);
+          if (r && (await this.claim('teams-attendance', today.date))) {
+            await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'teams-attendance', runDate: today.date } }, data: { summary: `${r.count.total} joined, ${r.count.unidentified} not identified` } });
+          }
+        } catch (err) {
+          this.logger.warn(`Teams attendance failed: ${(err as Error).message}`);
+        }
+      }
       // From 9am, so follow-up messages don't land too early on a Saturday.
       if (today.hour >= 9 && (await this.claim('follow-up', today.date))) {
         const summary = await this.followUp.run(now);
@@ -167,6 +186,10 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
   }
 
   // True only for the first caller of the day (database-enforced).
+  private async ran(job: string, runDate: string): Promise<boolean> {
+    return Boolean(await this.prisma.dailyJobRun.findUnique({ where: { job_runDate: { job, runDate } } }));
+  }
+
   private async claim(job: string, runDate: string): Promise<boolean> {
     try {
       await this.prisma.dailyJobRun.create({ data: { job, runDate } });
