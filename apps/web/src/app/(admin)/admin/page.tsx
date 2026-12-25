@@ -108,23 +108,21 @@ export default function AdminDashboardPage() {
               </div>
             ))}
             {peopleGrowth.groups.singles && (
-              <div className="col-span-full rounded-md border border-ink/10 px-4 py-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                  <p className="text-sm font-semibold text-ink">
-                    Singles <span className="font-normal text-ink-soft">(18 and over, recorded as single)</span>
-                  </p>
-                  <div className="flex gap-6 text-center">
-                    {([
-                      ['Total', peopleGrowth.groups.singles.total],
-                      ['Male', peopleGrowth.groups.singles.male],
-                      ['Female', peopleGrowth.groups.singles.female],
-                    ] as const).map(([label, n]) => (
-                      <div key={label}>
-                        <p className="font-display text-2xl font-semibold text-ink">{n}</p>
-                        <p className="text-xs text-ink-soft">{label}</p>
-                      </div>
-                    ))}
-                  </div>
+              <div className="col-span-full mt-2 flex flex-col gap-3 border-t border-ink/10 pt-5">
+                <p className="text-[15px] font-semibold text-ink">
+                  Singles <span className="font-normal text-ink-soft">(adults 18 and over who are single)</span>
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {([
+                    ['All singles', peopleGrowth.groups.singles.total],
+                    ['Single men', peopleGrowth.groups.singles.male],
+                    ['Single women', peopleGrowth.groups.singles.female],
+                  ] as const).map(([label, n]) => (
+                    <div key={label} className="rounded-md border border-ink/10 px-3 py-4 text-center">
+                      <p className="font-display text-3xl font-semibold text-ink">{n}</p>
+                      <p className="text-sm text-ink-soft">{label}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
