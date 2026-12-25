@@ -40,6 +40,43 @@ export function ProfilePhoto({ firstName, lastName, photoUrl, canUpload, adultsO
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  // Webcam on computers (phones use their own camera app via capture="user").
+  const [cam, setCam] = useState<MediaStream | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (cam && video.current) video.current.srcObject = cam;
+    return () => cam?.getTracks().forEach((t) => t.stop());
+  }, [cam]);
+  async function camera() {
+    setError(null);
+    const phone = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    if (phone || !navigator.mediaDevices?.getUserMedia) return snap.current?.click();
+    try {
+      setCam(await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }));
+    } catch (e) {
+      const name = (e as { name?: string })?.name;
+      setError(name === 'NotAllowedError'
+        ? 'Camera access was blocked. Allow the camera for this site in your browser (the camera icon in the address bar), or choose Photos instead.'
+        : 'No camera was found on this computer. Please choose Photos instead.');
+    }
+  }
+  function takeShot() {
+    const v = video.current;
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    // Save it the way the preview shows it (mirrored, like a mirror).
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(v, 0, 0);
+    const el = new Image();
+    el.onload = () => { setImg(el); setZoom(1); setOff({ x: 0, y: 0 }); };
+    el.src = c.toDataURL('image/jpeg', 0.92);
+    setCam(null);
+  }
   const menuRef = useRef<HTMLDivElement>(null);
   // Close the + menu on a tap outside it or Escape.
   useEffect(() => {
@@ -80,7 +117,7 @@ export function ProfilePhoto({ firstName, lastName, photoUrl, canUpload, adultsO
   }
 
   function close() {
-    if (img) URL.revokeObjectURL(img.src);
+    if (img?.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     setImg(null);
   }
 
@@ -125,6 +162,24 @@ export function ProfilePhoto({ firstName, lastName, photoUrl, canUpload, adultsO
     } finally {
       setBusy(false);
     }
+  }
+
+  if (cam) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 sm:items-start">
+        <div className="relative overflow-hidden rounded-md bg-ink" style={{ width: VIEW, height: VIEW }}>
+          <video ref={video} autoPlay playsInline muted className="h-full w-full object-cover" style={{ transform: 'scaleX(-1)' }} />
+          <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: '0 0 0 200px rgba(255,255,255,0.55)' }} />
+        </div>
+        <p className="text-sm text-ink-soft">Look at the camera, then take the photo. You can move and zoom it next.</p>
+        <div className="flex gap-2">
+          <Button type="button" intent="primary" size="sm" onClick={takeShot}>
+            <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" /> Take photo
+          </Button>
+          <Button type="button" intent="secondary" size="sm" onClick={() => setCam(null)}>Cancel</Button>
+        </div>
+      </div>
+    );
   }
 
   if (img) {
@@ -188,7 +243,7 @@ export function ProfilePhoto({ firstName, lastName, photoUrl, canUpload, adultsO
             </button>
             {menu && (
               <div role="menu" className="absolute left-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 shadow-lg">
-                <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); snap.current?.click(); }}>
+                <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); camera(); }}>
                   <Camera className="h-5 w-5 text-ink-soft" aria-hidden="true" /> Camera
                 </button>
                 <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); pick.current?.click(); }}>
