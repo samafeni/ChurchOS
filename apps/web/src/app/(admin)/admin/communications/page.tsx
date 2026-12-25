@@ -49,6 +49,7 @@ const CHANNEL_OPTIONS = [
   { value: 'PORTAL', label: 'Portal (in-app)' },
   { value: 'EMAIL', label: 'Email' },
   { value: 'SMS', label: 'Text message' },
+  { value: 'WHATSAPP', label: 'WhatsApp' },
   { value: 'ALL', label: 'Everything: email, portal and text' },
 ];
 
@@ -125,15 +126,18 @@ export default function AdminCommunicationsPage() {
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [sent, setSent] = useState(false);
   const [smsOn, setSmsOn] = useState(false);
+  const [waOn, setWaOn] = useState(false);
+  const [channel, setChannel] = useState('PORTAL');
 
   const load = useCallback(async () => {
     const [broadcastData, templateData, teamData, channels] = await Promise.all([
       portalFetch<BroadcastRow[]>('/communications/broadcasts'),
       portalFetch<Template[]>('/communications/templates'),
       portalFetch<Team[]>('/ministry-teams'),
-      portalFetch<{ sms: boolean }>('/communications/channels').catch(() => ({ sms: false })),
+      portalFetch<{ sms: boolean; whatsapp?: boolean }>('/communications/channels').catch(() => ({ sms: false, whatsapp: false })),
     ]);
     setSmsOn(channels.sms);
+    setWaOn(Boolean(channels.whatsapp));
     setBroadcasts(broadcastData);
     setTemplates(templateData);
     setTeams(teamData);
@@ -233,12 +237,16 @@ export default function AdminCommunicationsPage() {
               <Select
                 name="channel"
                 label="Channel"
-                options={smsOn ? CHANNEL_OPTIONS : CHANNEL_OPTIONS.filter((o) => o.value !== 'SMS').map((o) => (o.value === 'ALL' ? { ...o, label: 'Everything: email and portal (texts not switched on yet)' } : o))}
-                defaultValue="PORTAL"
+                options={(smsOn ? CHANNEL_OPTIONS : CHANNEL_OPTIONS.filter((o) => o.value !== 'SMS').map((o) => (o.value === 'ALL' ? { ...o, label: 'Everything: email and portal (texts not switched on yet)' } : o))).map((o) =>
+                  o.value === 'WHATSAPP' && !waOn ? { ...o, label: 'WhatsApp (waiting for Meta to approve)', disabled: true } : o,
+                )}
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
               />
             </div>
 
-            {smsOn && <p className="-mt-2 text-sm text-ink-soft">Texts come from &ldquo;RCCGCPC&rdquo;, are cut at about 250 characters and cost a few pence each. Members can switch texts off in Settings.</p>}
+            {channel === 'WHATSAPP' && <p className="-mt-2 text-sm text-ink-soft">Sent from the church WhatsApp number as &ldquo;Hello [first name], here is a message from RCCG Carlisle Prayer Chapel: [your message]&rdquo;. Goes to members with a mobile who haven&apos;t switched WhatsApp messages off; line breaks become &ldquo;·&rdquo;.</p>}
+            {smsOn && (channel === 'SMS' || channel === 'ALL') && <p className="-mt-2 text-sm text-ink-soft">Texts come from &ldquo;RCCGCPC&rdquo;, are cut at about 250 characters and cost a few pence each. Members can switch texts off in Settings.</p>}
 
             {scope === 'TEAM' && (
               <Select name="teamId" label="Fellowship or department" options={teams.map((t) => ({ value: t.id, label: t.name }))} required />
@@ -345,7 +353,7 @@ export default function AdminCommunicationsPage() {
                                   {r.person ? `${r.person.firstName} ${r.person.lastName}` : 'Removed person'}
                                   <span className="text-ink-soft">
                                     {broadcast.channel === 'EMAIL' && r.person?.email ? ` · ${r.person.email}` : ''}
-                                    {broadcast.channel === 'SMS' && r.person?.phone ? ` · ${r.person.phone}` : ''}
+                                    {(broadcast.channel === 'SMS' || broadcast.channel === 'WHATSAPP') && r.person?.phone ? ` · ${r.person.phone}` : ''}
                                   </span>
                                 </span>
                                 <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-soft">{r.status.toLowerCase()}</span>

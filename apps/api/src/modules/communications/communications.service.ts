@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
-import { MessageStatus, NotificationChannel, NotificationType } from '@prisma/client';
+import { MessageStatus, NotificationChannel, NotificationType, WaConversationStatus } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { PeopleService } from '../people/people.service';
 import { MinistryTeamsService } from '../ministry-teams/ministry-teams.service';
@@ -7,6 +8,21 @@ import { CreateBroadcastDto, UpdateTemplateDto } from './dto/communications.dto'
 import { SmsService } from '../mail/sms.service';
 import { NotificationsService, SEND_SPACING_MS } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
+import { WhatsAppService } from '../assistant/whatsapp.service';
+import { wantsReminders } from '../daily/community-reminders.service';
+import { normalisePhone } from '../../common/validation/phone';
+
+// WhatsApp needs a mobile: UK landlines (01/02/03) are skipped.
+const waMobile = (raw: string | null | undefined) => {
+  const phone = normalisePhone(raw);
+  return phone && !/^\+44[123]/.test(phone) ? phone : null;
+};
+
+/** WhatsApp template values can't hold line breaks or long runs of spaces. */
+export function waTemplateText(subject: string | null | undefined, body: string): string {
+  const text = `${subject ? `${subject.trim()}: ` : ''}${body}`.replace(/\s*\n\s*/g, ' · ').replace(/[\t ]{2,}/g, ' ').trim();
+  return text.length > 900 ? `${text.slice(0, 897)}...` : text;
+}
 
 @Injectable()
 export class CommunicationsService implements OnApplicationBootstrap {
@@ -18,7 +34,18 @@ export class CommunicationsService implements OnApplicationBootstrap {
     private readonly ministryTeams: MinistryTeamsService,
     private readonly notifications: NotificationsService,
     private readonly sms: SmsService,
+    private readonly whatsapp?: WhatsAppService,
+    private readonly config?: ConfigService,
   ) {}
+
+  private get waSid(): string | undefined {
+    const sid = this.config?.get<string>('twilio.waAnnouncementSid');
+    return sid && /^HX[0-9a-f]{32}$/i.test(sid) ? sid : undefined;
+  }
+
+  private get whatsappOn(): boolean {
+    return Boolean(this.whatsapp?.isConfigured && this.waSid);
+  }
 
   private draining = false;
 
@@ -29,7 +56,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
   }
 
   channels() {
-    return { email: true, portal: true, sms: this.sms.isConfigured };
+    return { email: true, portal: true, sms: this.sms.isConfigured, whatsapp: this.whatsappOn };
   }
 
   private async resolveRecipients(dto: CreateBroadcastDto) {
@@ -63,6 +90,9 @@ export class CommunicationsService implements OnApplicationBootstrap {
     if (dto.channel === 'SMS' && !this.sms.isConfigured) {
       throw new BadRequestException("Text messages aren't switched on yet (the Twilio details need adding). Send by email or portal for now.");
     }
+    if (dto.channel === 'WHATSAPP' && !this.whatsappOn) {
+      throw new BadRequestException("WhatsApp broadcasts aren't switched on yet (waiting for Meta to approve the message template). Send by email, portal or text for now.");
+    }
     const everyone = await this.resolveRecipients(dto);
     const recipients = everyone.filter((r) => !r.email?.endsWith('@deleted.invalid'));
     const respectPrefs = dto.scope === 'EVERYONE' || dto.scope === 'SEGMENT';
@@ -71,11 +101,26 @@ export class CommunicationsService implements OnApplicationBootstrap {
         ? [NotificationChannel.EMAIL, NotificationChannel.PORTAL, ...(this.sms.isConfigured ? [NotificationChannel.SMS] : [])]
         : [dto.channel as NotificationChannel];
 
+    // People who replied STOP to the church WhatsApp number.
+    const stopped =
+      dto.channel === 'WHATSAPP'
+        ? new Set((await this.prisma.waConversation.findMany({ where: { status: WaConversationStatus.OPTED_OUT }, select: { phone: true } })).map((c) => c.phone))
+        : new Set<string>();
+
     const broadcasts = [];
     for (const channel of channels) {
+      const seenPhones = new Set<string>();
       const audience = recipients.filter((r) => {
         if (channel === NotificationChannel.EMAIL && !r.email) return false;
         if (channel === NotificationChannel.SMS && !r.phone) return false;
+        if (channel === NotificationChannel.WHATSAPP) {
+          // A mobile, not opted out, and (for everyone/segment) WhatsApp messages left switched on in Settings.
+          const phone = waMobile(r.phone);
+          if (!phone || stopped.has(phone) || seenPhones.has(phone)) return false;
+          if (respectPrefs && !wantsReminders(r.notificationPreferences)) return false;
+          seenPhones.add(phone);
+          return true;
+        }
         return !respectPrefs || NotificationsService.wants(r.notificationPreferences, NotificationType.ANNOUNCEMENT, channel);
       });
       const isPortal = channel === NotificationChannel.PORTAL;
@@ -122,7 +167,7 @@ export class CommunicationsService implements OnApplicationBootstrap {
     try {
       for (;;) {
         const batch = await this.prisma.communicationBroadcastRecipient.findMany({
-          where: { status: MessageStatus.QUEUED, broadcast: { channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS] } } },
+          where: { status: MessageStatus.QUEUED, broadcast: { channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.WHATSAPP] } } },
           include: { broadcast: true },
           take: 20,
         });
@@ -132,8 +177,12 @@ export class CommunicationsService implements OnApplicationBootstrap {
         for (const r of batch) {
           const person = byId.get(r.personId);
           const subject = r.broadcast.subject || 'A message from RCCG Carlisle Prayer Chapel';
+          const waPhone = waMobile(person?.phone);
           const ok =
-            r.broadcast.channel === NotificationChannel.SMS
+            r.broadcast.channel === NotificationChannel.WHATSAPP
+              ? Boolean(waPhone && this.whatsapp && this.waSid) &&
+                (await this.whatsapp!.sendTemplate(waPhone!, this.waSid!, { '1': person?.firstName?.trim() || 'friend', '2': waTemplateText(r.broadcast.subject, r.broadcast.body) }))
+              : r.broadcast.channel === NotificationChannel.SMS
               ? await this.notifications.sendText(person?.phone, SmsService.withStop(`${subject}: ${r.broadcast.body} - RCCG CPC`), person?.firstName, `broadcast.${r.broadcastId}`, person?.id)
               : person?.email
                 ? await this.notifications.sendMessage(person, subject, r.broadcast.body, `broadcast.${r.broadcastId}`)

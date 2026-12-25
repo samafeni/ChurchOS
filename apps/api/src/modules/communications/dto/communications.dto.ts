@@ -1,7 +1,7 @@
 import { IsArray, IsEnum, IsIn, IsObject, IsOptional, IsString } from 'class-validator';
 
 export type BroadcastScope = 'EVERYONE' | 'TEAM' | 'SEGMENT' | 'INDIVIDUAL';
-export type BroadcastChannel = 'EMAIL' | 'SMS' | 'PORTAL' | 'ALL';
+export type BroadcastChannel = 'EMAIL' | 'SMS' | 'PORTAL' | 'WHATSAPP' | 'ALL';
 
 export class SegmentFilterDto {
   @IsOptional()
@@ -17,7 +17,7 @@ export class CreateBroadcastDto {
   @IsIn(['EVERYONE', 'TEAM', 'SEGMENT', 'INDIVIDUAL'])
   scope!: BroadcastScope;
 
-  @IsIn(['EMAIL', 'SMS', 'PORTAL', 'ALL'])
+  @IsIn(['EMAIL', 'SMS', 'PORTAL', 'WHATSAPP', 'ALL'])
   channel!: BroadcastChannel;
 
   @IsOptional()

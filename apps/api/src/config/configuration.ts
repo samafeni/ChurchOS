@@ -54,6 +54,8 @@ export default () => ({
     // To the community admins: {{1}} first name, {{2}} what it is, {{3}} the
     // link that opens the ready-made post in WhatsApp.
     waCommunityPostSid: process.env.TWILIO_WA_COMMUNITY_POST_SID,
+    // Broadcasts from Communications: "Hello {{1}}, here is a message from … {{2}} …".
+    waAnnouncementSid: process.env.TWILIO_WA_ANNOUNCEMENT_SID,
     // Only if Twilio calls a different address than <FRONTEND_URL>/api/assistant/whatsapp.
     webhookUrl: process.env.TWILIO_WEBHOOK_URL,
   },
