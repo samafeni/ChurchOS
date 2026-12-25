@@ -28,6 +28,7 @@ interface FullProfile {
   maritalStatus?: string | null;
   photoUrl?: string | null;
   photoUploads?: boolean;
+  photoAdultsOnly?: boolean;
 }
 
 interface Home {
@@ -171,6 +172,7 @@ export default function ProfilePage() {
           lastName={profile.lastName}
           photoUrl={profile.photoUrl}
           canUpload={!!profile.photoUploads}
+          adultsOnly={!!profile.photoAdultsOnly}
           onChange={(photoUrl) => setProfile((p) => (p ? { ...p, photoUrl } : p))}
         />
 

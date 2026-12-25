@@ -139,7 +139,7 @@ export class MinistryTeamsService {
     const overseenIds = new Set(overseen.map((o) => o.teamId));
     const oversight = overseen
       .filter((o) => !memberTeamIds.has(o.teamId))
-      .map((o) => ({ ...toTeamView(o.team, { isHod: false }), myUnit: null, isUnitLeader: false, isOverseer: true }));
+      .map((o) => ({ ...toTeamView(o.team, { isHod: false }), myUnit: null, isUnitLeader: false, isOverseer: true, isMember: false }));
     return [
       ...oversight,
       ...memberships
@@ -172,7 +172,8 @@ export class MinistryTeamsService {
       canManage: staff || isOverseer || isHod,
       // Super Admins appoint the head; a Minister in Charge can put one
       // forward for a Super Admin to approve.
-      canAppointHead: superAdmin || isOverseer,
+      // Only a Super Admin appoints the Head/HOD (church decision 25/12/2026).
+      canAppointHead: superAdmin,
       // Unit leaders: Super Admins and the Minister in Charge straight away;
       // the head's choice waits for their approval.
       leaderNeedsApproval: !(superAdmin || isOverseer),
@@ -620,10 +621,13 @@ export class MinistryTeamsService {
   async changeHod(teamId: string, newHodPersonId: string, actor?: { id: string; roles: string[] }) {
     if (actor) {
       const a = await this.access(teamId, actor.id, actor.roles);
-      if (!a.canAppointHead) throw new ForbiddenException('Only the Pastor in Charge or the Minister in Charge can appoint the head.');
-      // A Minister in Charge's choice waits for a Super Admin.
-      if (!a.superAdmin) return this.requestAppointment(teamId, TeamAppointmentKind.HOD, newHodPersonId, null, actor.id);
+      if (!a.canAppointHead) throw new ForbiddenException('Only a Super Admin can appoint the head.');
     }
+    // The head can be anyone in the church (they're added to the group), but
+    // not an under-18.
+    const p = await this.prisma.person.findUnique({ where: { id: newHodPersonId }, select: { dateOfBirth: true, isMinor: true, email: true } });
+    if (!p || p.email?.endsWith('@deleted.invalid')) throw new NotFoundException('That person could not be found.');
+    if (p.isMinor || (p.dateOfBirth && ageOn(p.dateOfBirth, new Date()) < 18)) throw new BadRequestException('The head must be 18 or over.');
     await this.applyHod(teamId, newHodPersonId, actor?.id);
     return { pending: false };
   }

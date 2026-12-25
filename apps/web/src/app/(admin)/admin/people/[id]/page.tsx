@@ -3,7 +3,7 @@
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge } from '@/components/ui';
+import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge, Avatar } from '@/components/ui';
 
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
@@ -31,6 +31,8 @@ interface AdminPerson {
   isBaptised: boolean;
   giftAidEligible: boolean;
   createdAt: string;
+  photoUrl?: string | null;
+  hasPhoto?: boolean;
 }
 
 interface PastoralNote {
@@ -73,6 +75,16 @@ export default function AdminPersonDetailPage() {
   const { portalFetch } = usePortalApi();
   const { person: me } = useAuth();
   const superAdmin = !!me?.roles?.includes('SUPER_ADMIN');
+  async function removePhoto() {
+    if (!person) return;
+    if (!(await ask({
+      title: `Remove ${person.firstName} ${person.lastName}'s photo?`,
+      impact: ['Use this for a photo that is unsuitable for church. It is deleted straight away and their initials show instead.', 'They can upload a new photo themselves.'],
+      confirmLabel: 'Remove photo',
+    }))) return;
+    await portalFetch(`/people/${person.id}/photo`, { method: 'DELETE' });
+    setPerson((p) => (p ? { ...p, photoUrl: null, hasPhoto: false } : p));
+  }
 
   const [person, setPerson] = useState<AdminPerson | null>(null);
   const [notes, setNotes] = useState<PastoralNote[] | null>(null);
@@ -166,12 +178,21 @@ export default function AdminPersonDetailPage() {
 
   return (
     <Container className="flex flex-col gap-6 py-8">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-ink">
-          {person.firstName} {person.lastName}
-        </h1>
-        {person.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {person.memberNumber}</p>}
-        {person.joinedChurchAt && <p className="mt-1 text-sm text-ink-soft">Attending since {joinedLabel(person.joinedChurchAt)}</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar firstName={person.firstName} lastName={person.lastName} photoUrl={person.photoUrl} size="xl" />
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-ink">
+            {person.firstName} {person.lastName}
+          </h1>
+          {person.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {person.memberNumber}</p>}
+          {person.joinedChurchAt && <p className="mt-1 text-sm text-ink-soft">Attending since {joinedLabel(person.joinedChurchAt)}</p>}
+          {person.hasPhoto && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button size="sm" intent="secondary" onClick={removePhoto}>Remove unsuitable photo</Button>
+              {!person.photoUrl && <span className="text-xs text-ink-soft">They have a photo; it&apos;s shown only to people in their groups and Super Admins.</span>}
+            </div>
+          )}
+        </div>
       </div>
 
       <Card>

@@ -32,6 +32,7 @@ interface TeamSummary {
   headLabel?: string;
   isUnitLeader?: boolean;
   isOverseer?: boolean;
+  isMember?: boolean;
   myUnit?: string | null;
 }
 
@@ -227,8 +228,9 @@ export default function DashboardPage() {
 
       {/* Fellowships and departments, shown separately */}
       {([
-        ['My fellowships', teams.filter((t) => t.kind === 'FELLOWSHIP')],
-        ['My departments', teams.filter((t) => t.kind !== 'FELLOWSHIP')],
+        ['Groups I oversee (Minister in Charge)', teams.filter((t) => t.isOverseer)],
+        ['My fellowships', teams.filter((t) => t.kind === 'FELLOWSHIP' && t.isMember !== false)],
+        ['My departments', teams.filter((t) => t.kind !== 'FELLOWSHIP' && t.isMember !== false)],
       ] as const).map(([title, list]) =>
         list.length > 0 ? (
           <section key={title}>

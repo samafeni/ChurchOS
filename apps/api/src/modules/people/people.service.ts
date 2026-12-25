@@ -342,13 +342,13 @@ export class PeopleService {
 
   async findMe(personId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
-    return { ...this.omitSensitive(person), photoUploads: this.photos.enabled && !isUnder18(person.dateOfBirth) };
+    return { ...this.omitSensitive(person), photoUploads: this.photos.enabled, photoAdultsOnly: person.isMinor || isUnder18(person.dateOfBirth) };
   }
 
   /** Member uploads (or replaces) their own profile photo. Not for under-18s. */
   async setMyPhoto(personId: string, dataUrl: string) {
-    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { id: true, dateOfBirth: true, photoUrl: true } });
-    if (isUnder18(person.dateOfBirth)) throw new ForbiddenException("Photos aren't available for under-18s.");
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { id: true, dateOfBirth: true, isMinor: true, photoUrl: true } });
+    if (person.isMinor || isUnder18(person.dateOfBirth)) throw new ForbiddenException('Profile photos are for members aged 18 and over.');
     const value = await this.photos.save(person.id, dataUrl);
     await this.prisma.person.update({ where: { id: person.id }, data: { photoUrl: value } });
     await this.photos.remove(person.photoUrl);
@@ -832,7 +832,8 @@ export class PeopleService {
 
   async findByIdAdmin(id: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id } });
-    return this.omitSensitive(person);
+    // hasPhoto lets an admin take down a photo even where they may not see it.
+    return { ...this.omitSensitive(person), hasPhoto: !!person.photoUrl };
   }
 
   async createByAdmin(dto: CreatePersonAdminDto) {
