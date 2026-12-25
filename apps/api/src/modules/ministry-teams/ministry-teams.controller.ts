@@ -19,10 +19,22 @@ export class MinistryTeamsController {
     return this.teams.findTeamsFor(person.sub, isStaff(person.roles));
   }
 
+  // What the church calls its groups and leaders (everyone signed in reads them).
+  @Get('names')
+  async names() {
+    return this.teams.getNames();
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Patch('names')
+  async saveNames(@Body() body: Record<string, unknown>) {
+    return this.teams.saveNames(body);
+  }
+
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Post()
   async create(@Body() body: { name: string; kind?: GroupKind; description?: string }) {
-    const kind = body.kind === GroupKind.FELLOWSHIP ? GroupKind.FELLOWSHIP : GroupKind.DEPARTMENT;
+    const kind = body.kind === GroupKind.FELLOWSHIP || body.kind === GroupKind.COMMUNITY ? body.kind : GroupKind.DEPARTMENT;
     return this.teams.create(body.name, kind, body.description);
   }
 

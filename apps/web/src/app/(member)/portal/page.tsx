@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useMinistryNames } from '@/lib/ministry-names';
 import { Flame, PlayCircle, HandHeart, Calendar as CalendarIcon, HandCoins, Share2, Phone } from 'lucide-react';
 import { Container, Card, CardBody, Badge, Button, buttonVariants, Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
@@ -28,7 +29,7 @@ interface TeamSummary {
   id: string;
   name: string;
   isHod: boolean;
-  kind?: 'DEPARTMENT' | 'FELLOWSHIP';
+  kind?: 'DEPARTMENT' | 'FELLOWSHIP' | 'COMMUNITY';
   headLabel?: string;
   isUnitLeader?: boolean;
   isOverseer?: boolean;
@@ -42,6 +43,7 @@ interface ReferralSummary {
 }
 
 export default function DashboardPage() {
+  const names = useMinistryNames();
   const { profile } = useAuth();
   const { portalFetch } = usePortalApi();
 
@@ -228,9 +230,10 @@ export default function DashboardPage() {
 
       {/* Fellowships and departments, shown separately */}
       {([
-        ['Groups I oversee (Minister in Charge)', teams.filter((t) => t.isOverseer)],
+        [`Groups I oversee (${names.minister})`, teams.filter((t) => t.isOverseer)],
         ['My fellowships', teams.filter((t) => t.kind === 'FELLOWSHIP' && t.isMember !== false)],
-        ['My departments', teams.filter((t) => t.kind !== 'FELLOWSHIP' && t.isMember !== false)],
+        ['My departments', teams.filter((t) => t.kind === 'DEPARTMENT' && t.isMember !== false)],
+        [`My ${names.community.toLowerCase()}`, teams.filter((t) => t.kind === 'COMMUNITY' && t.isMember !== false)],
       ] as const).map(([title, list]) =>
         list.length > 0 ? (
           <section key={title}>
@@ -241,7 +244,7 @@ export default function DashboardPage() {
                   <CardBody className="flex flex-col gap-2">
                     <p className="font-medium text-ink">{team.name}</p>
                     <div className="flex flex-wrap gap-2">
-                      {team.isOverseer && <Badge tone="gold">Minister in Charge</Badge>}
+                      {team.isOverseer && <Badge tone="gold">{names.minister}</Badge>}
                       {team.isHod && <Badge tone="gold">{team.headLabel ?? 'HOD'}</Badge>}
                       {team.isUnitLeader && team.myUnit && <Badge tone="green">{team.myUnit} leader</Badge>}
                     </div>

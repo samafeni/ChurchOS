@@ -7,6 +7,7 @@ import { ChevronDown, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ADMIN_NAV, allowed, NavGroup } from '@/lib/admin-nav';
+import { useMinistryNames } from '@/lib/ministry-names';
 import { PORTAL_NAV } from '@/lib/portal-nav';
 import { Avatar } from '@/components/ui';
 import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
@@ -42,12 +43,13 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
   const [drawer, setDrawer] = useState(false);
   const roles = person?.roles as readonly string[] | undefined;
 
+  const names = useMinistryNames();
   const groups = useMemo(
     () =>
       (area === 'admin' ? ADMIN_NAV : PORTAL_NAV).filter((g) => allowed(g.roles, roles))
-        .map((g) => ({ ...g, links: g.links?.filter((l) => allowed(l.roles, roles)) }))
+        .map((g) => ({ ...g, links: g.links?.filter((l) => allowed(l.roles, roles)).map((l) => (l.nameKey ? { ...l, label: names[l.nameKey] } : l)) }))
         .filter((g) => g.href || g.links?.length),
-    [roles, area],
+    [roles, area, names],
   );
 
   const entries: SearchEntry[] = useMemo(

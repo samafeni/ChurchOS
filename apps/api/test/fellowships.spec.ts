@@ -260,3 +260,37 @@ describe('online meetings', () => {
     await expect(svc.meetingClashes('t1', { unitId: 'u2', date: '2027-01-05', start: '19:30' }, 'me', ['MEMBER'])).rejects.toThrow('unit leader');
   });
 });
+
+import { mergeNames, DEFAULT_MINISTRY_NAMES, setMinistryNames } from '../src/modules/ministry-teams/ministry-names';
+
+describe('ministry names and Community Outreach', () => {
+  afterEach(() => setMinistryNames({ ...DEFAULT_MINISTRY_NAMES }));
+
+  it('uses saved names over the defaults; blank or odd values fall back', () => {
+    const n = mergeNames({ community: 'Outreach', minister: '  ', headCommunity: 5 });
+    expect(n.community).toBe('Outreach');
+    expect(n.minister).toBe('Minister in Charge');
+    expect(n.headCommunity).toBe('Coordinator');
+  });
+
+  it('a Super Admin renames; only changed names are saved', async () => {
+    const { svc, prisma } = make();
+    prisma.parishSettings = { findFirst: jest.fn(async () => ({ id: 's1', ministryNamesJson: null })), update: jest.fn() };
+    const r = await svc.saveNames({ community: 'Outreach Teams', department: 'Department', unitLeader: '' });
+    expect(prisma.parishSettings.update.mock.calls[0][0].data.ministryNamesJson).toEqual({ community: 'Outreach Teams' });
+    expect(r.names.community).toBe('Outreach Teams');
+    await expect(svc.saveNames({ minister: 'x'.repeat(41) })).rejects.toThrow('under 40');
+  });
+
+  it('a department can move to Community Outreach; an automatic fellowship cannot', async () => {
+    const { svc, prisma } = make();
+    prisma.ministryTeam.findUnique = jest.fn(async () => ({ id: 't1', name: 'Evangelism', kind: 'DEPARTMENT', autoRule: null }));
+    prisma.ministryTeam.update = jest.fn(async ({ data }: any) => ({ id: 't1', name: 'Evangelism', kind: data.kind ?? 'DEPARTMENT' }));
+    await svc.update('t1', { kind: 'COMMUNITY' }, 'sa');
+    expect(prisma.ministryTeam.update.mock.calls[0][0].data.kind).toBe('COMMUNITY');
+    expect(prisma.teamActivity.create.mock.calls[0][0].data.summary).toContain('moved the group from Department to Community Outreach');
+
+    prisma.ministryTeam.findUnique = jest.fn(async () => ({ id: 't2', name: 'Men', kind: 'FELLOWSHIP', autoRule: 'MEN' }));
+    await expect(svc.update('t2', { kind: 'DEPARTMENT' }, 'sa')).rejects.toThrow('stays a fellowship');
+  });
+});

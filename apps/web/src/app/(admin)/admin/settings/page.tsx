@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Container, Card, CardHeader, CardBody, Input, Textarea, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { MinistryNamesCard } from '@/components/admin/MinistryNamesCard';
 
 interface Parish {
   id: string;
@@ -97,6 +98,8 @@ export default function AdminSettingsPage() {
   return (
     <Container className="flex flex-col gap-6 py-8">
       <h1 className="font-display text-2xl font-semibold text-ink">Settings</h1>
+
+      <MinistryNamesCard />
 
       <Card>
         <CardHeader>

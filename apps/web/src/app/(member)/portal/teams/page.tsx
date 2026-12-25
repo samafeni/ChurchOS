@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { Users } from 'lucide-react';
 import { Container, Card, CardBody, Badge, EmptyState, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { useMinistryNames } from '@/lib/ministry-names';
 
 interface TeamSummary {
   id: string;
   name: string;
-  kind: 'DEPARTMENT' | 'FELLOWSHIP';
+  kind: 'DEPARTMENT' | 'FELLOWSHIP' | 'COMMUNITY';
   headLabel: string;
   isHod: boolean;
   isUnitLeader: boolean;
@@ -20,6 +21,7 @@ interface TeamSummary {
 }
 
 function Section({ title, teams }: { title: string; teams: TeamSummary[] }) {
+  const names = useMinistryNames();
   if (!teams.length) return null;
   return (
     <section className="flex flex-col gap-3">
@@ -31,10 +33,10 @@ function Section({ title, teams }: { title: string; teams: TeamSummary[] }) {
               <CardBody className="flex flex-col gap-2">
                 <p className="font-display text-lg font-semibold text-ink">{t.name}</p>
                 <p className="text-sm text-ink-soft">
-                  {t.memberCount} members{t.hod ? ` · ${t.kind === 'FELLOWSHIP' ? 'Head' : 'HOD'}: ${t.hod.firstName} ${t.hod.lastName}` : ''}
+                  {t.memberCount} members{t.hod ? ` · ${t.headLabel}: ${t.hod.firstName} ${t.hod.lastName}` : ''}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {t.isOverseer && <Badge tone="gold">Minister in Charge</Badge>}
+                  {t.isOverseer && <Badge tone="gold">{names.minister}</Badge>}
                   {t.isHod && <Badge tone="gold">{t.headLabel}</Badge>}
                   {t.isUnitLeader && t.myUnit && <Badge tone="green">{t.myUnit} leader</Badge>}
                   {!t.isUnitLeader && t.myUnit && <Badge>{t.myUnit}</Badge>}
@@ -49,6 +51,7 @@ function Section({ title, teams }: { title: string; teams: TeamSummary[] }) {
 }
 
 export default function MyTeamsPage() {
+  const names = useMinistryNames();
   const { portalFetch } = usePortalApi();
   const [teams, setTeams] = useState<TeamSummary[] | null>(null);
 
@@ -75,9 +78,10 @@ export default function MyTeamsPage() {
         />
       ) : (
         <>
-          <Section title="I'm Minister in Charge of" teams={teams.filter((t) => t.isOverseer)} />
-          <Section title="Fellowship" teams={teams.filter((t) => !t.isOverseer && t.kind === 'FELLOWSHIP')} />
-          <Section title="Departments" teams={teams.filter((t) => !t.isOverseer && t.kind === 'DEPARTMENT')} />
+          <Section title={`I'm ${names.minister} of`} teams={teams.filter((t) => t.isOverseer)} />
+          <Section title={names.fellowship} teams={teams.filter((t) => !t.isOverseer && t.kind === 'FELLOWSHIP')} />
+          <Section title={names.department} teams={teams.filter((t) => !t.isOverseer && t.kind === 'DEPARTMENT')} />
+          <Section title={names.community} teams={teams.filter((t) => !t.isOverseer && t.kind === 'COMMUNITY')} />
         </>
       )}
     </Container>

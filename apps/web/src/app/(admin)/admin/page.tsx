@@ -131,7 +131,7 @@ export default function AdminDashboardPage() {
             {peopleGrowth.groups.notSpecified > 0 && (
               <p className="col-span-full text-xs text-ink-soft">
                 {peopleGrowth.groups.notSpecified} {peopleGrowth.groups.notSpecified === 1 ? 'person has' : 'people have'} no male/female recorded.{' '}
-                <Link href="/admin/teams" className="underline">Fix in Fellowships &amp; departments</Link>
+                <Link href="/admin/fellowships" className="underline">Fix in Fellowship</Link>
               </p>
             )}
           </CardBody>
