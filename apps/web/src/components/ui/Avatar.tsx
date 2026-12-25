@@ -29,7 +29,7 @@ export function Avatar({ photoUrl, firstName, lastName, size = 'md', className }
         width={64}
         height={64}
         unoptimized
-        className={cn('rounded-full object-cover', SIZE_CLASSES[size], className)}
+        className={cn('max-w-none shrink-0 rounded-full object-cover', SIZE_CLASSES[size], className)}
       />
     );
   }
@@ -37,7 +37,7 @@ export function Avatar({ photoUrl, firstName, lastName, size = 'md', className }
   return (
     <div
       className={cn(
-        'flex items-center justify-center rounded-full bg-navy font-semibold text-white',
+        'flex shrink-0 items-center justify-center rounded-full bg-navy font-semibold text-white',
         SIZE_CLASSES[size],
         className,
       )}

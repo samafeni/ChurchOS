@@ -209,8 +209,15 @@ export function PhotoUpload({
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-      <div className="relative w-fit" ref={menuRef}>
-        <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="lg" className="!h-24 !w-24 text-2xl" />
+      {/* shrink-0: a long note beside it must never squash the photo into an oval */}
+      <div className="relative w-fit shrink-0" ref={menuRef}>
+        <Avatar
+          firstName={firstName}
+          lastName={lastName}
+          photoUrl={photoUrl}
+          size="lg"
+          className="!h-28 !w-28 !max-w-none shrink-0 text-3xl shadow-md ring-4 ring-white"
+        />
         {allowed && (
           <button
             type="button"
@@ -218,9 +225,9 @@ export function PhotoUpload({
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((o) => !o)}
-            className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-midnight text-white shadow-md hover:bg-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+            className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-midnight text-white shadow-md hover:bg-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className="h-4 w-4" />
           </button>
         )}
         {menuOpen && (
