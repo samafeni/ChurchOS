@@ -53,8 +53,11 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
           {action}
         </nav>
 
+        {/* On phones Give lives in the bottom bar, so the header button is Sign in. */}
         <div className="flex items-center gap-2.5 lg:hidden">
-          {action}
+          <Link href="/login" className="btn-square bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white sm:px-5 sm:py-2.5">
+            Sign in
+          </Link>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
