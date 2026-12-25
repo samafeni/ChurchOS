@@ -1,6 +1,8 @@
 'use client';
 
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import Link from 'next/link';
+import { useMinistryNames, kindName, KIND_PATH } from '@/lib/ministry-names';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Mail, Phone, Users, CalendarCheck, Send, Plus, Trash2, Pencil } from 'lucide-react';
 import { Card, CardHeader, CardBody, Input, Textarea, Button, Avatar, Badge, Spinner } from '@/components/ui';
@@ -31,7 +33,7 @@ interface Unit {
 export interface GroupView {
   id: string;
   name: string;
-  kind: 'DEPARTMENT' | 'FELLOWSHIP';
+  kind: 'DEPARTMENT' | 'FELLOWSHIP' | 'COMMUNITY';
   autoRule: 'MEN' | 'WOMEN' | 'YOUTH' | null;
   description: string | null;
   headLabel: string;
@@ -63,7 +65,8 @@ export interface GroupView {
 const ukDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 const londonToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
-export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
+export function GroupDetail({ id, send, adminBack }: { id: string; send: Fetch; adminBack?: boolean }) {
+  const names = useMinistryNames();
   const [g, setG] = useState<GroupView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attUnit, setAttUnit] = useState<string | null>(null);
@@ -88,11 +91,12 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {adminBack && <Link href={KIND_PATH[g.kind]} className="-mb-2 text-sm text-ink-soft underline">← {kindName(names, g.kind)}</Link>}
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-display text-2xl font-semibold text-ink">{g.name}</h1>
-          <Badge tone="navy">{g.kind === 'FELLOWSHIP' ? 'Fellowship' : 'Department'}</Badge>
-          {g.isOverseer && <Badge tone="gold">You&apos;re Minister in Charge</Badge>}
+          <Badge tone="navy">{kindName(names, g.kind)}</Badge>
+          {g.isOverseer && <Badge tone="gold">You&apos;re {names.minister}</Badge>}
           {g.isHod && <Badge tone="gold">You&apos;re the {g.headLabel}</Badge>}
           {ledUnit && <Badge tone="green">You lead {ledUnit.name}</Badge>}
           {!ledUnit && myUnit && <Badge>Your unit: {myUnit.name}</Badge>}
@@ -346,6 +350,7 @@ function AttendanceCard({ teamId, unitId, send, onClose }: { teamId: string; uni
 }
 
 function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const names = useMinistryNames();
   const ask = useConfirm();
   const [filter, setFilter] = useState('');
   const [q, setQ] = useState('');
@@ -376,7 +381,7 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
   const [writeTo, setWriteTo] = useState<Member | null>(null);
   async function place(m: Member, body: { unitId?: string | null; isUnitLeader?: boolean }) {
     const r = await send<{ pending?: boolean }>(`/ministry-teams/${g.id}/members/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-    setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as unit leader. It takes effect once the Minister in Charge or the Pastor in Charge approves.` : null);
+    setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as unit leader. It takes effect once the ${names.minister} or the Pastor in Charge approves.` : null);
     await reload();
   }
   async function makeHead(m: Member) {
@@ -385,7 +390,7 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
     await reload();
   }
   async function makeMinister(m: Member) {
-    if (!(await ask({ title: `Make ${m.firstName} ${m.lastName} Minister in Charge of ${g.name}?`, impact: `They will oversee the ${g.headLabel.toLowerCase()} and the whole group, and approve its unit leaders. They will be told.`, confirmLabel: 'Make Minister in Charge' }))) return;
+    if (!(await ask({ title: `Make ${m.firstName} ${m.lastName} ${names.minister} of ${g.name}?`, impact: `They will oversee the ${g.headLabel.toLowerCase()} and the whole group, and approve its unit leaders. They will be told.`, confirmLabel: `Make ${names.minister}` }))) return;
     await send(`/ministry-teams/${g.id}/overseers`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
     await reload();
   }
@@ -451,9 +456,9 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
                       // Only the options this person is allowed to give.
                       const opts: [string, string, boolean?][] = [];
                       if (g.canAppointHead && !m.isHod && !m.isMinor) opts.push(['head', g.headLabel]);
-                      if (g.canAssignMinister && !m.isMinor && !g.ministersInCharge.some((p) => p.id === m.id)) opts.push(['minister', 'Minister in Charge']);
+                      if (g.canAssignMinister && !m.isMinor && !g.ministersInCharge.some((p) => p.id === m.id)) opts.push(['minister', names.minister]);
                       if (m.isUnitLeader) opts.push(['not-leader', `Not ${unit?.name ?? 'unit'} leader`]);
-                      else if (!m.isMinor) opts.push(['leader', m.unitId ? `${unit?.name ?? 'Unit'} leader${g.leaderNeedsApproval ? ' (needs approval)' : ''}` : 'Unit leader (pick a unit)', !m.unitId]);
+                      else if (!m.isMinor) opts.push(['leader', m.unitId ? `${unit?.name ?? 'Unit'} leader${g.leaderNeedsApproval ? ' (needs approval)' : ''}` : `${names.unitLeader} (pick a unit)`, !m.unitId]);
                       if (!opts.length) return null;
                       return (
                         <select
@@ -516,7 +521,8 @@ function LeadershipCard({ g, send, reload }: { g: GroupView; send: Fetch; reload
   const [editing, setEditing] = useState<'head' | 'minister' | null>(null);
   const [q, setQ] = useState('');
   const [found, setFound] = useState<(PersonRef & { memberNumber: string | null })[] | null>(null);
-  const kind = g.kind === 'FELLOWSHIP' ? 'fellowship' : 'department';
+  const names = useMinistryNames();
+  const kind = kindName(names, g.kind).toLowerCase();
 
   const close = () => { setEditing(null); setQ(''); setFound(null); };
   async function searchMinister() {
@@ -526,13 +532,13 @@ function LeadershipCard({ g, send, reload }: { g: GroupView; send: Fetch; reload
     setFound(r.filter((p) => !ids.has(p.id)));
   }
   async function addMinister(p: PersonRef) {
-    if (!(await ask({ title: `Make ${p.firstName} ${p.lastName} Minister in Charge of ${g.name}?`, impact: `They will oversee the ${g.headLabel.toLowerCase()} and the whole ${kind}, and approve its unit leaders. They will be told.`, confirmLabel: 'Make Minister in Charge' }))) return;
+    if (!(await ask({ title: `Make ${p.firstName} ${p.lastName} ${names.minister} of ${g.name}?`, impact: `They will oversee the ${g.headLabel.toLowerCase()} and the whole ${kind}, and approve its unit leaders. They will be told.`, confirmLabel: `Make ${names.minister}` }))) return;
     await send(`/ministry-teams/${g.id}/overseers`, { method: 'POST', body: JSON.stringify({ personId: p.id }) });
     close();
     await reload();
   }
   async function removeMinister(p: PersonRef) {
-    if (!(await ask({ title: `Remove ${p.firstName} ${p.lastName} as Minister in Charge?`, impact: `They will no longer oversee ${g.name}, approve its appointments or see its activity.`, confirmLabel: 'Remove Minister in Charge' }))) return;
+    if (!(await ask({ title: `Remove ${p.firstName} ${p.lastName} as ${names.minister}?`, impact: `They will no longer oversee ${g.name}, approve its appointments or see its activity.`, confirmLabel: `Remove ${names.minister}` }))) return;
     await send(`/ministry-teams/${g.id}/overseers/${p.id}`, { method: 'DELETE' });
     await reload();
   }
@@ -578,7 +584,7 @@ function LeadershipCard({ g, send, reload }: { g: GroupView; send: Fetch; reload
         </div>
 
         <div className="flex flex-col gap-2 rounded-md border border-ink/10 p-3">
-          <p className="text-sm font-semibold text-ink-soft">Minister in Charge</p>
+          <p className="text-sm font-semibold text-ink-soft">{names.minister}</p>
           {g.ministersInCharge.length === 0 && <p className="text-[15px] text-gold-700">Not assigned yet</p>}
           {g.ministersInCharge.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2">
@@ -643,6 +649,7 @@ const MARITAL_LABELS: [string, string][] = [['SINGLE', 'Single'], ['MARRIED', 'M
 const selectCls = 'h-11 rounded-md border border-ink/15 bg-white px-3 text-[15px]';
 
 function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const names = useMinistryNames();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [marital, setMarital] = useState<string[]>(g.rule?.ruleMarital ?? []);
@@ -655,6 +662,7 @@ function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; rel
       headTitle: f.get('headTitle') ?? '',
       meetingLink: f.get('meetingLink') ?? '',
     };
+    if (!g.autoRule && f.get('kind')) body.kind = f.get('kind');
     if (g.rule) {
       body.ruleGender = f.get('ruleGender') || null;
       body.ruleMarital = marital;
@@ -684,7 +692,17 @@ function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; rel
           <form onSubmit={save} className="flex flex-col gap-4">
             <Input name="name" label="Name" defaultValue={g.name} required />
             <Input name="description" label="Short description" defaultValue={g.description ?? ''} />
-            <Input name="headTitle" label="What the head is called" placeholder={g.kind === 'FELLOWSHIP' ? 'e.g. President, Leader' : 'Head of Department'} defaultValue={g.headTitle ?? ''} />
+            <Input name="headTitle" label="What the head is called" placeholder={g.kind === 'FELLOWSHIP' ? 'e.g. President, Leader' : g.headLabel} defaultValue={g.headTitle ?? ''} />
+            {!g.autoRule && (
+              <label className="flex flex-col gap-1 text-[15px] text-ink">
+                Listed under
+                <select name="kind" defaultValue={g.kind} className={selectCls}>
+                  <option value="DEPARTMENT">{names.department}</option>
+                  <option value="FELLOWSHIP">{names.fellowship}</option>
+                  <option value="COMMUNITY">{names.community}</option>
+                </select>
+              </label>
+            )}
             <Input name="meetingLink" label="This group's Teams link (leave empty to use the church link)" placeholder="https://teams.microsoft.com/…" defaultValue={g.meetingLink ?? ''} />
             {g.rule && (
               <fieldset className="flex flex-col gap-3 rounded-md border border-ink/10 p-3">
@@ -725,6 +743,7 @@ function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; rel
 }
 
 function RequestsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+  const names = useMinistryNames();
   async function decide(id: string, ok: boolean) {
     await send(`/ministry-teams/${g.id}/requests/${id}/${ok ? 'approve' : 'decline'}`, { method: 'POST' });
     await reload();
@@ -747,7 +766,7 @@ function RequestsCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
                 <Button size="sm" intent="secondary" onClick={() => decide(r.id, false)}>Decline</Button>
               </div>
             ) : (
-              <Badge tone="gold">{r.kind === 'HOD' ? 'With a Super Admin' : 'With the Minister in Charge'}</Badge>
+              <Badge tone="gold">{r.kind === 'HOD' ? 'With a Super Admin' : `With the ${names.minister}`}</Badge>
             )}
           </div>
         ))}

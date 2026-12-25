@@ -15,6 +15,8 @@ export interface NavLink {
   roles?: string[];
   // Extra words people might type into search to find this page.
   keywords?: string;
+  // Label comes from the church's Ministry names (Admin > Settings).
+  nameKey?: 'fellowship' | 'department' | 'community';
 }
 
 export interface NavGroup {
@@ -63,7 +65,9 @@ export const ADMIN_NAV: NavGroup[] = [
     links: [
       { href: '/admin/training', label: 'Training', keywords: 'courses foundation class baptism class invite' },
       { href: '/admin/certificates', label: 'Certificates', keywords: 'approve certificate' },
-      { href: '/admin/teams', label: 'Fellowships & departments', keywords: 'ministry teams departments fellowship head of department hod unit leader men women youth' },
+      { href: '/admin/departments', label: 'Department', nameKey: 'department', keywords: 'ministry team departments head of department hod unit leader minister in charge' },
+      { href: '/admin/fellowships', label: 'Fellowship', nameKey: 'fellowship', keywords: 'ministry team fellowships men women youth head minister in charge' },
+      { href: '/admin/community-outreach', label: 'Community Outreach', nameKey: 'community', keywords: 'ministry team community outreach coordinator minister in charge' },
     ],
   },
   {

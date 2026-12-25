@@ -6,6 +6,7 @@ import { SmsService } from '../mail/sms.service';
 import { ConfigService } from '@nestjs/config';
 import { FellowshipRule, GroupKind, NotificationType, TeamAppointmentKind, TeamRequestStatus } from '@prisma/client';
 import { londonLabel, londonToUtc } from '../../common/time/london';
+import { DEFAULT_MINISTRY_NAMES, MINISTRY_NAME_KEYS, MinistryNames, mergeNames, ministryNames, setMinistryNames } from './ministry-names';
 
 /** The church's own Teams meeting link (each group can have its own instead). */
 export const CHURCH_TEAMS_LINK = 'https://teams.microsoft.com/meet/367810943632546?p=ujKcqiuWZr0jETqvtS';
@@ -84,8 +85,12 @@ type TeamWithMembers = {
 
 /** "President", "Leader", or Head of Fellowship / Head of Department. */
 function headLabel(team: { kind: GroupKind; headTitle?: string | null }) {
-  return team.headTitle?.trim() || (team.kind === GroupKind.FELLOWSHIP ? 'Head of Fellowship' : 'Head of Department');
+  const n = ministryNames();
+  return team.headTitle?.trim() || (team.kind === GroupKind.FELLOWSHIP ? n.headFellowship : team.kind === GroupKind.COMMUNITY ? n.headCommunity : n.headDepartment);
 }
+
+/** Fellowships first, then departments, then Community Outreach. */
+const KIND_ORDER: Record<GroupKind, number> = { FELLOWSHIP: 0, DEPARTMENT: 1, COMMUNITY: 2 };
 
 function toTeamView(team: TeamWithMembers, me: { isHod: boolean; handoverUntil?: Date | null }) {
   const hod = team.memberships.find((m) => m.isHod);
@@ -120,8 +125,47 @@ export class MinistryTeamsService {
 
   private static readonly PERSON = { id: true, email: true, firstName: true, lastName: true } as const;
 
+  // ---- Names the church uses (Admin > Settings > Ministry names) ----------
+  private namesLoadedAt = 0;
+  /** Loads the saved names (at most once a minute) so labels and messages use them. */
+  async loadNames(): Promise<MinistryNames> {
+    if (Date.now() - this.namesLoadedAt > 60_000) {
+      try {
+        const s = await this.prisma.parishSettings.findFirst({ select: { ministryNamesJson: true } });
+        setMinistryNames(mergeNames(s?.ministryNamesJson));
+      } catch {
+        // keep the names we have
+      }
+      this.namesLoadedAt = Date.now();
+    }
+    return ministryNames();
+  }
+
+  async getNames() {
+    return { names: await this.loadNames(), defaults: DEFAULT_MINISTRY_NAMES };
+  }
+
+  /** Super Admins rename groups and leaders. Blank goes back to the default. */
+  async saveNames(input: Record<string, unknown>) {
+    const clean: Partial<MinistryNames> = {};
+    for (const k of MINISTRY_NAME_KEYS) {
+      const v = input?.[k];
+      if (v === undefined) continue;
+      if (typeof v !== 'string') throw new BadRequestException('Names must be text.');
+      if (v.trim().length > 40) throw new BadRequestException('Please keep each name under 40 characters.');
+      if (v.trim() && v.trim() !== DEFAULT_MINISTRY_NAMES[k]) clean[k] = v.trim();
+    }
+    const settings = await this.prisma.parishSettings.findFirst({ select: { id: true } });
+    if (!settings) throw new NotFoundException('Church settings not found.');
+    await this.prisma.parishSettings.update({ where: { id: settings.id }, data: { ministryNamesJson: clean } });
+    setMinistryNames(mergeNames(clean));
+    this.namesLoadedAt = Date.now();
+    return this.getNames();
+  }
+
   // Departments and fellowships a member belongs to; staff see every group.
   async findTeamsFor(personId: string, staff: boolean) {
+    await this.loadNames();
     if (staff) {
       const teams = await this.prisma.ministryTeam.findMany({ include: TEAM_INCLUDE, orderBy: [{ kind: 'desc' }, { createdAt: 'asc' }] });
       return teams.map((team) => {
@@ -141,7 +185,7 @@ export class MinistryTeamsService {
     return [
       ...oversight,
       ...memberships
-      .sort((a, b) => (a.team.kind === b.team.kind ? a.team.name.localeCompare(b.team.name) : a.team.kind === GroupKind.FELLOWSHIP ? -1 : 1))
+      .sort((a, b) => (a.team.kind === b.team.kind ? a.team.name.localeCompare(b.team.name) : KIND_ORDER[a.team.kind] - KIND_ORDER[b.team.kind]))
       .map((m) => ({
         ...toTeamView(m.team, { isHod: m.isHod, handoverUntil: m.hodHandoverExpiresAt }),
         myUnit: m.unitId ? m.team.units.find((u) => u.id === m.unitId)?.name ?? null : null,
@@ -184,6 +228,7 @@ export class MinistryTeamsService {
   }
 
   async findByIdFor(teamId: string, personId: string, roles: string[] | boolean) {
+    await this.loadNames();
     const roleList = Array.isArray(roles) ? roles : roles ? ['ADMIN'] : [];
     const a = await this.access(teamId, personId, roleList);
     if (!a.membership && !a.staff && !a.isOverseer) throw new ForbiddenException('Not a member of this group');
@@ -276,7 +321,7 @@ export class MinistryTeamsService {
   /** Super Admins: name, description, head title, Teams link and (fellowships) the placement rule. */
   async update(
     teamId: string,
-    data: { name?: string; description?: string; headTitle?: string; meetingLink?: string; ruleGender?: string | null; ruleMarital?: string[]; ruleMinAge?: number | null; ruleMaxAge?: number | null },
+    data: { name?: string; description?: string; headTitle?: string; meetingLink?: string; kind?: string; ruleGender?: string | null; ruleMarital?: string[]; ruleMinAge?: number | null; ruleMaxAge?: number | null },
     actorId?: string,
   ) {
     const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId } });
@@ -284,6 +329,12 @@ export class MinistryTeamsService {
     const link = data.meetingLink === undefined ? undefined : data.meetingLink.trim() || null;
     if (link && !/^https:\/\/[^\s]+$/.test(link)) throw new BadRequestException('Please paste the full Teams link, starting https://');
     const ruleData: Record<string, unknown> = {};
+    // Move the group to another menu (Fellowship / Department / Community Outreach).
+    if (data.kind !== undefined && data.kind !== team.kind) {
+      if (!(Object.values(GroupKind) as string[]).includes(data.kind)) throw new BadRequestException('Unknown kind of group.');
+      if (team.autoRule) throw new BadRequestException('This fellowship fills itself automatically, so it stays a fellowship.');
+      ruleData.kind = data.kind as GroupKind;
+    }
     if (team.autoRule) {
       if (data.ruleGender !== undefined) {
         if (data.ruleGender && !['MALE', 'FEMALE'].includes(data.ruleGender)) throw new BadRequestException('Gender must be male, female or any.');
@@ -309,7 +360,13 @@ export class MinistryTeamsService {
       },
     });
     if (data.name && data.name.trim() !== team.name) await this.log(teamId, actorId, `renamed the group from ${team.name} to ${updated.name}`);
-    if (Object.keys(ruleData).length) await this.log(teamId, actorId, 'changed who is placed here automatically');
+    const kindChanged = 'kind' in ruleData;
+    if (kindChanged) {
+      const n = ministryNames();
+      const label = (k: GroupKind) => (k === GroupKind.FELLOWSHIP ? n.fellowship : k === GroupKind.COMMUNITY ? n.community : n.department);
+      await this.log(teamId, actorId, `moved the group from ${label(team.kind)} to ${label(updated.kind)}`);
+    }
+    if (Object.keys(ruleData).length > (kindChanged ? 1 : 0)) await this.log(teamId, actorId, 'changed who is placed here automatically');
     return updated;
   }
 
@@ -338,11 +395,11 @@ export class MinistryTeamsService {
     if (exists) return exists;
     const row = await this.prisma.teamOverseer.create({ data: { teamId, personId } });
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: MinistryTeamsService.PERSON });
-    await this.log(teamId, actorId, `made ${person.firstName} ${person.lastName} Minister in Charge`);
+    await this.log(teamId, actorId, `made ${person.firstName} ${person.lastName} ${ministryNames().minister}`);
     this.notifications.deliver([person], {
       type: NotificationType.ANNOUNCEMENT,
-      subject: `You are now Minister in Charge of ${team.name}`,
-      body: `You now oversee ${team.name}. You can see its members, units and recent activity, appoint its ${headLabel(team).toLowerCase()} and message the group in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
+      subject: `You are now ${ministryNames().minister} of ${team.name}`,
+      body: `You now oversee ${team.name}. You can see its members, units and recent activity, approve its unit leaders and message the group in the member portal: ${this.notifications.portalUrl}/teams/${team.id}`,
       templateKey: 'team.minister-in-charge',
       respectPreferences: false,
     });
@@ -351,7 +408,7 @@ export class MinistryTeamsService {
 
   async removeOverseer(teamId: string, personId: string, actorId: string) {
     await this.prisma.teamOverseer.deleteMany({ where: { teamId, personId } });
-    await this.log(teamId, actorId, `removed ${await this.nameOf(personId)} as Minister in Charge`);
+    await this.log(teamId, actorId, `removed ${await this.nameOf(personId)} as ${ministryNames().minister}`);
   }
 
   // ---- Positions (Super Admins) -------------------------------------------
@@ -440,7 +497,7 @@ export class MinistryTeamsService {
     if (req.status !== TeamRequestStatus.PENDING) throw new ConflictException('This has already been decided.');
     const a = await this.access(teamId, actorId, roles);
     const allowed = req.kind === TeamAppointmentKind.HOD ? a.superAdmin : a.superAdmin || a.isOverseer;
-    if (!allowed) throw new ForbiddenException(req.kind === TeamAppointmentKind.HOD ? 'Only a Super Admin can approve a new head.' : 'Only the Minister in Charge or a Super Admin can approve this.');
+    if (!allowed) throw new ForbiddenException(req.kind === TeamAppointmentKind.HOD ? 'Only a Super Admin can approve a new head.' : `Only the ${ministryNames().minister} or a Super Admin can approve this.`);
     await this.prisma.teamAppointmentRequest.update({ where: { id: requestId }, data: { status: approve ? TeamRequestStatus.APPROVED : TeamRequestStatus.DECLINED, decidedById: actorId, decidedAt: new Date() } });
     const team = await this.prisma.ministryTeam.findUniqueOrThrow({ where: { id: teamId } });
     const who = await this.nameOf(req.personId);
@@ -457,7 +514,7 @@ export class MinistryTeamsService {
       this.notifications.deliver([requester], {
         type: NotificationType.ANNOUNCEMENT,
         subject: `${approve ? 'Approved' : 'Not approved'}: ${who} as ${role}`,
-        body: approve ? `${who} is now ${role} in ${team.name}.` : `${who} was not approved as ${role} in ${team.name}. Please speak to the Pastor in Charge or the Minister in Charge if you'd like to discuss it.`,
+        body: approve ? `${who} is now ${role} in ${team.name}.` : `${who} was not approved as ${role} in ${team.name}. Please speak to the Pastor in Charge or the ${ministryNames().minister} if you'd like to discuss it.`,
         templateKey: 'team.appointment-decision',
         respectPreferences: false,
       });

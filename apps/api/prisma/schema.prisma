@@ -285,6 +285,10 @@ model ParishSettings {
   // a Super Admin can pause it in Admin > Settings.
   followUpEnabled Boolean @default(true)
 
+  // What the church calls its ministry groups and leaders (Admin > Settings >
+  // Ministry names). Empty means the defaults in ministry-names.ts.
+  ministryNamesJson Json?
+
   updatedAt DateTime @updatedAt
 }
 
@@ -555,6 +559,7 @@ model ImportBatch {
 enum GroupKind {
   DEPARTMENT
   FELLOWSHIP
+  COMMUNITY // Community Outreach (25/12/2026)
 }
 
 // Fellowships fill themselves from gender and date of birth.

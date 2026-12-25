@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useMinistryNames } from '@/lib/ministry-names';
 import { Flame, PlayCircle, HandHeart, Calendar as CalendarIcon, HandCoins, Share2, Phone } from 'lucide-react';
 import { Container, Card, CardBody, Badge, Button, buttonVariants, Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
@@ -27,7 +28,7 @@ interface TeamSummary {
   id: string;
   name: string;
   isHod: boolean;
-  kind?: 'DEPARTMENT' | 'FELLOWSHIP';
+  kind?: 'DEPARTMENT' | 'FELLOWSHIP' | 'COMMUNITY';
   headLabel?: string;
   isUnitLeader?: boolean;
   myUnit?: string | null;
@@ -40,6 +41,7 @@ interface ReferralSummary {
 }
 
 export default function DashboardPage() {
+  const names = useMinistryNames();
   const { profile } = useAuth();
   const { portalFetch } = usePortalApi();
 
@@ -227,8 +229,9 @@ export default function DashboardPage() {
       {/* Fellowships, departments, and groups they oversee: shown apart */}
       {([
         ['My fellowships', teams.filter((t) => !t.isOverseer && t.kind === 'FELLOWSHIP')],
-        ['My departments', teams.filter((t) => !t.isOverseer && t.kind !== 'FELLOWSHIP')],
-        ['Groups I oversee (Minister in Charge)', teams.filter((t) => t.isOverseer)],
+        ['My departments', teams.filter((t) => !t.isOverseer && t.kind === 'DEPARTMENT')],
+        [`My ${names.community.toLowerCase()}`, teams.filter((t) => !t.isOverseer && t.kind === 'COMMUNITY')],
+        [`Groups I oversee (${names.minister})`, teams.filter((t) => t.isOverseer)],
       ] as const).map(([title, list]) =>
         list.length > 0 && (
           <section key={title}>
