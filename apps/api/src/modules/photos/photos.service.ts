@@ -1,7 +1,12 @@
-import { randomBytes } from 'crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { ageOn } from '../reports/reports.service';
+
+/** What a stored photo looks like on Person.photoUrl: never a usable link. */
+export const PHOTO_PREFIX = 'photo:';
+const HOUR = 60 * 60 * 1000;
 
 const MAX_BYTES = 80 * 1024; // a 320×320 JPEG is usually 20–50 KB
 const MAX_SIDE = 1024;
@@ -39,13 +44,39 @@ export function decodePhoto(image: unknown): Buffer {
 }
 
 // Profile photos: members upload their own (adults only); admins can take
-// down an unsuitable one. The photo is served from an unguessable link that
-// changes with each upload, so old links stop working.
+// down an unsuitable one. Person.photoUrl only holds "photo:<token>"; every
+// API answer turns that into a signed link that expires within two hours,
+// and only for people allowed to see it (PhotoAccessInterceptor).
 @Injectable()
 export class PhotosService {
   private readonly logger = new Logger(PhotosService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private sign(token: string, expires: number): string {
+    const key = `photos:${this.config.get<string>('jwt.accessSecret') ?? ''}`;
+    return createHmac('sha256', key).update(`${token}.${expires}`).digest('base64url').slice(0, 32);
+  }
+
+  /** A link that works until the end of the next hour (so browsers can cache it for a while). */
+  signedUrl(stored: string, now = Date.now()): string | null {
+    if (!stored.startsWith(PHOTO_PREFIX)) return null;
+    const token = stored.slice(PHOTO_PREFIX.length);
+    const expires = Math.ceil(now / HOUR) * HOUR + HOUR;
+    return `/api/photos/${token}.jpg?e=${expires}&s=${this.sign(token, expires)}`;
+  }
+
+  /** True when the link was made by us and hasn't expired. */
+  checkLink(token: string, e: string | undefined, s: string | undefined, now = Date.now()): boolean {
+    const expires = Number(e);
+    if (!Number.isFinite(expires) || expires < now || expires > now + 3 * HOUR || typeof s !== 'string') return false;
+    const want = Buffer.from(this.sign(token, expires));
+    const got = Buffer.from(s);
+    return want.length === got.length && timingSafeEqual(want, got);
+  }
 
   async setMine(personId: string, image: unknown) {
     const person = await this.prisma.person.findUnique({ where: { id: personId }, select: { isMinor: true, dateOfBirth: true } });
@@ -54,12 +85,12 @@ export class PhotosService {
     if (under18) throw new ForbiddenException('Profile photos are for members aged 18 and over.');
     const data = new Uint8Array(decodePhoto(image));
     const token = randomBytes(18).toString('base64url');
-    const photoUrl = `/api/photos/${token}.jpg`;
+    const stored = `${PHOTO_PREFIX}${token}`;
     await this.prisma.$transaction([
       this.prisma.personPhoto.upsert({ where: { personId }, update: { token, data }, create: { personId, token, data } }),
-      this.prisma.person.update({ where: { id: personId }, data: { photoUrl } }),
+      this.prisma.person.update({ where: { id: personId }, data: { photoUrl: stored } }),
     ]);
-    return { photoUrl };
+    return { id: personId, photoUrl: stored }; // signed on the way out
   }
 
   async remove(personId: string, byAdminId?: string) {
@@ -71,9 +102,9 @@ export class PhotosService {
     return { photoUrl: null };
   }
 
-  async find(file: string): Promise<Buffer | null> {
+  async find(file: string, e?: string, s?: string): Promise<Buffer | null> {
     const m = /^([A-Za-z0-9_-]{24})\.jpg$/.exec(file);
-    if (!m) return null;
+    if (!m || !this.checkLink(m[1], e, s)) return null;
     const photo = await this.prisma.personPhoto.findUnique({ where: { token: m[1] }, select: { data: true } });
     return photo ? Buffer.from(photo.data) : null;
   }

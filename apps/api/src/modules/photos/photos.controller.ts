@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, NotFoundException, Param, Put, Query, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -13,16 +13,16 @@ import { PhotosService } from './photos.service';
 export class PhotosController {
   constructor(private readonly photos: PhotosService) {}
 
-  // The photo itself, behind its unguessable link (images can't send a
-  // sign-in token). Never indexed or kept in shared caches.
+  // The photo itself, through a signed link that expires (images can't send
+  // a sign-in token). Never indexed or kept in shared caches.
   @Public()
   @Throttle({ default: { limit: 300, ttl: 60_000 } })
   @Get(':file')
-  async show(@Param('file') file: string, @Res() res: Response) {
-    const data = await this.photos.find(file);
+  async show(@Param('file') file: string, @Query('e') e: string | undefined, @Query('s') s: string | undefined, @Res() res: Response) {
+    const data = await this.photos.find(file, e, s);
     if (!data) throw new NotFoundException();
     res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
+    res.setHeader('Cache-Control', `private, max-age=${Math.max(0, Math.floor((Number(e) - Date.now()) / 1000))}`);
     res.setHeader('X-Robots-Tag', 'noindex, noimageindex');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(data);
