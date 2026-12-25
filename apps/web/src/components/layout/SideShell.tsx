@@ -11,6 +11,7 @@ import { useMinistryNames } from '@/lib/ministry-names';
 import { PORTAL_NAV } from '@/lib/portal-nav';
 import { Avatar } from '@/components/ui';
 import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
+import { ChatWidget } from '@/components/assistant/ChatWidget';
 import { cn } from '@/lib/utils';
 import { church } from '@churchos/church-config';
 
@@ -154,6 +155,8 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
           </div>
         </header>
         {children}
+        {/* The church chat follows signed-in members into the portal and Admin. */}
+        <ChatWidget aboveBottomNav={false} />
       </div>
     </div>
   );

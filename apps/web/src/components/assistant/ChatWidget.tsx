@@ -61,7 +61,8 @@ const WhatsAppIcon = () => (
 
 // The Pastor's Assistant on every public page, like a receptionist at the
 // door: website chat (orange-gold) and, once the number is live, WhatsApp.
-export function ChatWidget() {
+// aboveBottomNav: the public site's phone bottom bar needs the button lifted.
+export function ChatWidget({ aboveBottomNav = true }: { aboveBottomNav?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -131,7 +132,7 @@ export function ChatWidget() {
   const wa = churchProfile.assistantWhatsapp;
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex flex-col items-end gap-3 print:hidden md:bottom-6 md:right-6">
+    <div className={`fixed ${aboveBottomNav ? 'bottom-20' : 'bottom-4'} right-4 z-50 flex flex-col items-end gap-3 print:hidden md:bottom-6 md:right-6`}>
       {open && (
         <div
           role="dialog"
