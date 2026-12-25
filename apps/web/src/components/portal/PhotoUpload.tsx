@@ -66,6 +66,49 @@ export function PhotoUpload({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, img]);
 
+  // Camera: phones use their own camera app (capture="user"). On a computer
+  // the browser can't do that, so we show the webcam here and take a still.
+  const [cam, setCam] = useState<MediaStream | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (cam && video.current) video.current.srcObject = cam;
+    return () => cam?.getTracks().forEach((t) => t.stop());
+  }, [cam]);
+
+  async function camera() {
+    setError(null);
+    const phone = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    if (phone || !navigator.mediaDevices?.getUserMedia) return snap.current?.click();
+    try {
+      setCam(await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }));
+    } catch (e) {
+      const name = (e as DOMException)?.name;
+      setError(
+        name === 'NotAllowedError'
+          ? 'Camera access was blocked. Allow the camera for this site in your browser (the icon in the address bar), or choose a photo instead.'
+          : name === 'NotFoundError'
+            ? 'No camera was found on this computer. Please choose a photo instead.'
+            : 'The camera could not be opened. Please choose a photo instead.',
+      );
+    }
+  }
+
+  function takeStill() {
+    const v = video.current;
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const ctx = c.getContext('2d')!;
+    // Mirror it back, so it matches what they saw.
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(v, 0, 0);
+    cam?.getTracks().forEach((t) => t.stop());
+    setCam(null);
+    c.toBlob((b) => b && open(new File([b], 'camera.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.92);
+  }
+
   function open(file: File | undefined) {
     setError(null);
     if (!file) return;
@@ -110,6 +153,18 @@ export function PhotoUpload({
     if (!(await ask({ title: 'Remove your photo?', impact: 'Your initials will show instead. You can upload a new photo at any time.', confirmLabel: 'Remove photo' }))) return;
     await send('/photos/me', { method: 'DELETE' });
     onChange(null);
+  }
+
+  if (cam) {
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <video ref={video} autoPlay playsInline muted className="w-full max-w-md -scale-x-100 rounded-md bg-black" />
+        <div className="flex gap-2">
+          <Button intent="primary" size="sm" onClick={takeStill}><Camera className="h-4 w-4" /> Take photo</Button>
+          <Button intent="secondary" size="sm" onClick={() => { cam.getTracks().forEach((t) => t.stop()); setCam(null); }}>Cancel</Button>
+        </div>
+      </div>
+    );
   }
 
   if (img) {
@@ -170,7 +225,7 @@ export function PhotoUpload({
         )}
         {menuOpen && (
           <div role="menu" className="absolute left-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-lg border border-ink/10 bg-white py-1 shadow-lg">
-            <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-ink hover:bg-ink/5" onClick={() => { setMenuOpen(false); snap.current?.click(); }}>
+            <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-ink hover:bg-ink/5" onClick={() => { setMenuOpen(false); camera(); }}>
               <Camera className="h-5 w-5 text-ink-soft" /> Camera
             </button>
             <button role="menuitem" type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] text-ink hover:bg-ink/5" onClick={() => { setMenuOpen(false); pick.current?.click(); }}>
