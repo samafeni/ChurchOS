@@ -22,7 +22,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  // A non-secret hint for the public site's header ("My portal" instead of
+  // "Sign in"). It mirrors whether the httpOnly session cookie exists; the
+  // real check is still the API's.
+  const res = NextResponse.next();
+  const signedIn = request.cookies.has('refreshToken');
+  if (signedIn && !request.cookies.has('signedIn')) res.cookies.set('signedIn', '1', { path: '/', sameSite: 'lax', secure: request.nextUrl.protocol === 'https:' });
+  if (!signedIn && request.cookies.has('signedIn')) res.cookies.delete('signedIn');
+  return res;
 }
 
 export const config = {

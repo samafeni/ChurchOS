@@ -28,6 +28,10 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
+  // Signed in already? Offer the portal instead of Sign in (hint set by middleware).
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => setSignedIn(/(?:^|;\s*)signedIn=1/.test(document.cookie)), [pathname]);
+  const account = signedIn ? { href: '/portal', label: 'My portal' } : { href: '/login', label: 'Sign in' };
 
   return (
     <header className={cn('z-50 w-full text-ivory', overlay ? 'absolute inset-x-0 top-0' : 'relative bg-midnight')}>
@@ -48,16 +52,16 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
             </Link>
           ))}
           <span aria-hidden className="h-[18px] w-px bg-ivory/35" />
-          <Link href="/login" className="text-ivory/90 hover:text-ivory">
-            Sign in
+          <Link href={account.href} className="text-ivory/90 hover:text-ivory">
+            {account.label}
           </Link>
           {action}
         </nav>
 
         <div className="flex items-center gap-2 lg:hidden">
           {/* On phones Give lives in the bottom bar, so the header keeps Sign in. */}
-          <Link href="/login" className="btn-square whitespace-nowrap bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white">
-            Sign in
+          <Link href={account.href} className="btn-square whitespace-nowrap bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white">
+            {account.label}
           </Link>
           <button
             type="button"

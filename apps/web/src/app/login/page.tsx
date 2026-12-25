@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, Suspense, useState } from 'react';
+import { FormEvent, Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, Sparkles, UserRound } from 'lucide-react';
@@ -26,7 +26,7 @@ function loginErrorMessage(err: unknown): string {
 }
 
 function SignIn() {
-  const { login, verifyTwoFactor } = useAuth();
+  const { login, verifyTwoFactor, person, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const explicitNext = searchParams.get('next');
@@ -42,6 +42,14 @@ function SignIn() {
     if (explicitNext) return router.push(explicitNext);
     router.push(roles.some((r) => STAFF_ROLES.includes(r)) ? '/admin' : '/portal');
   }
+
+  // Still signed in (e.g. coming back from the website)? Go straight on.
+  useEffect(() => {
+    if (isLoading || !person || pendingLoginToken) return;
+    if (person.staffSetupRequired) router.push('/portal/settings?secure=1');
+    else goOn(person.roles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, person]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

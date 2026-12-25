@@ -49,6 +49,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Drop the public header's "signed in" hint (see middleware) once the session is gone.
+function clearSignedInHint() {
+  try {
+    document.cookie = 'signedIn=; Max-Age=0; path=/';
+  } catch {
+    /* not in a browser */
+  }
+}
+
 // Access tokens live in memory only (this state), never localStorage —
 // deliberately, so an XSS bug can't exfiltrate a persistent credential.
 // The cost is a brief loading flash on every hard refresh while this
@@ -90,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // No valid session — portal layout's redirect handles sending
         // the user to /login, this just means "not logged in."
+        clearSignedInHint();
       } finally {
         setIsLoading(false);
       }
@@ -149,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPerson(null);
     setProfile(null);
     setAccessToken(null);
+    clearSignedInHint();
     router.push('/login');
   }, [accessToken, router]);
 
