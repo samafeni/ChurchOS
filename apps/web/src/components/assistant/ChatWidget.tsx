@@ -194,9 +194,6 @@ export function ChatWidget() {
               <Send className="h-5 w-5" aria-hidden />
             </button>
           </form>
-          <p className="bg-white px-3 pb-2 text-center text-[11px] text-ink-soft">
-            AI assistant. Chats are kept 12 months to help us care for you. <a href="/privacy-policy" className="underline">Privacy</a>
-          </p>
         </div>
       )}
 

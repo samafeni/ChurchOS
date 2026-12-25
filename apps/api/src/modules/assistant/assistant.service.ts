@@ -139,12 +139,6 @@ export class AssistantService {
       answer = "Sorry, I'm having trouble answering right now. I've passed your message to the church office and someone will get back to you soon.";
     }
 
-    if (!convo.noticeSentAt) {
-      answer +=
-        `\n\n_I'm the church's AI assistant. Messages are kept for 12 months to help us care for you, and some are read by church staff. ` +
-        `Privacy: ${this.site}/privacy-policy · Reply STOP to stop._`;
-      await this.prisma.waConversation.update({ where: { id: convo.id }, data: { noticeSentAt: new Date() } });
-    }
     await this.reply(convo.id, phone, answer, actions);
   }
 

@@ -75,15 +75,11 @@ function harness(opts: { status?: string; noticeSentAt?: Date | null; claudeRepl
 const msg = (Body: string) => ({ From: 'whatsapp:+447700900123', Body, ProfileName: 'Ada', MessageSid: 'SMin1' });
 
 describe('Pastor\'s Assistant', () => {
-  it('answers with the AI and adds the privacy notice once', async () => {
+  it('answers with the AI, without a privacy footer', async () => {
     const h = harness();
     await h.svc.handleInbound(msg('What time is church?'));
     expect(h.sent[0]).toContain('Services are at 10am');
-    expect(h.sent[0]).toContain('AI assistant');
-    expect(h.sent[0]).toContain('Reply STOP');
-    const h2 = harness({ noticeSentAt: new Date() });
-    await h2.svc.handleInbound(msg('Thanks'));
-    expect(h2.sent[0]).not.toContain('Reply STOP');
+    expect(h.sent[0]).not.toContain('Reply STOP');
   });
 
   it('ignores a repeated webhook', async () => {
