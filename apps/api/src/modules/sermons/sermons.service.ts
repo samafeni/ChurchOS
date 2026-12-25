@@ -80,7 +80,7 @@ export class SermonsService {
     return this.prisma.sermonComment.findMany({
       where: { sermonId },
       orderBy: { createdAt: 'desc' },
-      include: { person: { select: { firstName: true, lastName: true, photoUrl: true } } },
+      include: { person: { select: { firstName: true, lastName: true } } },
     });
   }
 

@@ -168,9 +168,8 @@ export class MinistryTeamsService {
       isHod,
       isOverseer,
       canManage: staff || isOverseer || isHod,
-      // Super Admins appoint the head; a Minister in Charge can put one
-      // forward for a Super Admin to approve.
-      canAppointHead: superAdmin || isOverseer,
+      // Only a Super Admin appoints the head (and the Minister in Charge).
+      canAppointHead: superAdmin,
       // Unit leaders: Super Admins and the Minister in Charge straight away;
       // the head's choice waits for their approval.
       leaderNeedsApproval: !(superAdmin || isOverseer),
@@ -618,9 +617,7 @@ export class MinistryTeamsService {
   async changeHod(teamId: string, newHodPersonId: string, actor?: { id: string; roles: string[] }) {
     if (actor) {
       const a = await this.access(teamId, actor.id, actor.roles);
-      if (!a.canAppointHead) throw new ForbiddenException('Only the Pastor in Charge or the Minister in Charge can appoint the head.');
-      // A Minister in Charge's choice waits for a Super Admin.
-      if (!a.superAdmin) return this.requestAppointment(teamId, TeamAppointmentKind.HOD, newHodPersonId, null, actor.id);
+      if (!a.canAppointHead) throw new ForbiddenException('Only a Super Admin can appoint the head.');
     }
     await this.applyHod(teamId, newHodPersonId, actor?.id);
     return { pending: false };

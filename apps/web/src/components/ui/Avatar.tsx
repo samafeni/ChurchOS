@@ -28,6 +28,7 @@ export function Avatar({ photoUrl, firstName, lastName, size = 'md', className }
         alt={`${firstName} ${lastName}`}
         width={64}
         height={64}
+        unoptimized
         className={cn('rounded-full object-cover', SIZE_CLASSES[size], className)}
       />
     );

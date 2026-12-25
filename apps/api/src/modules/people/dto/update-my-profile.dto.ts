@@ -47,10 +47,6 @@ export class UpdateMyProfileDto {
   occupation?: string;
 
   @IsOptional()
-  @IsString()
-  photoUrl?: string;
-
-  @IsOptional()
   @IsBoolean()
   inChurchDirectory?: boolean;
 

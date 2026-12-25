@@ -3,7 +3,7 @@
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge } from '@/components/ui';
+import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge, Avatar } from '@/components/ui';
 
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
@@ -18,6 +18,7 @@ interface AdminPerson {
   id: string;
   memberNumber: string | null;
   joinedChurchAt: string | null;
+  photoUrl?: string | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -166,12 +167,28 @@ export default function AdminPersonDetailPage() {
 
   return (
     <Container className="flex flex-col gap-6 py-8">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-ink">
-          {person.firstName} {person.lastName}
-        </h1>
-        {person.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {person.memberNumber}</p>}
-        {person.joinedChurchAt && <p className="mt-1 text-sm text-ink-soft">Attending since {joinedLabel(person.joinedChurchAt)}</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar firstName={person.firstName} lastName={person.lastName} photoUrl={person.photoUrl ?? null} size="lg" />
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-ink">
+            {person.firstName} {person.lastName}
+          </h1>
+          {person.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {person.memberNumber}</p>}
+          {person.joinedChurchAt && <p className="mt-1 text-sm text-ink-soft">Attending since {joinedLabel(person.joinedChurchAt)}</p>}
+          {person.photoUrl && (
+            <button
+              type="button"
+              className="mt-1 text-sm font-semibold text-red-700 hover:underline"
+              onClick={async () => {
+                if (!(await ask({ title: `Remove ${person.firstName}'s photo?`, impact: [`Their initials will show instead, everywhere in the church system.`, `They can upload a new photo from their profile.`], confirmLabel: 'Remove photo' }))) return;
+                await portalFetch(`/photos/person/${person.id}`, { method: 'DELETE' });
+                setPerson({ ...person, photoUrl: null });
+              }}
+            >
+              Remove unsuitable photo
+            </button>
+          )}
+        </div>
       </div>
 
       <Card>

@@ -120,15 +120,16 @@ describe('group permissions', () => {
 });
 
 describe('Minister in Charge', () => {
-  it('can manage and appoint the head of a group they oversee; an HOD cannot appoint the head', async () => {
+  it('can manage a group they oversee, but only a Super Admin appoints the head', async () => {
     const { svc, prisma } = make();
     prisma.teamOverseer.findUnique.mockResolvedValue({ teamId: 't1', personId: 'mic' });
     const a = await svc.access('t1', 'mic', ['MEMBER']);
-    expect(a).toMatchObject({ isOverseer: true, canManage: true, canAppointHead: true, leaderNeedsApproval: false });
+    expect(a).toMatchObject({ isOverseer: true, canManage: true, canAppointHead: false, leaderNeedsApproval: false });
+    await expect(svc.changeHod('t1', 'p2', { id: 'mic', roles: ['MEMBER'] })).rejects.toThrow('Only a Super Admin');
 
     prisma.teamOverseer.findUnique.mockResolvedValue(null);
     prisma.teamMembership.findUnique.mockResolvedValue({ isHod: true });
-    await expect(svc.changeHod('t1', 'p2', { id: 'hod', roles: ['MEMBER'] })).rejects.toThrow('Pastor in Charge');
+    await expect(svc.changeHod('t1', 'p2', { id: 'hod', roles: ['MEMBER'] })).rejects.toThrow('Only a Super Admin');
   });
 
   it('becoming Minister in Charge is logged and the person is told', async () => {
@@ -164,14 +165,10 @@ describe('group texts', () => {
 });
 
 describe('approvals', () => {
-  it('a Minister in Charge puts forward an HOD; a Super Admin approves it', async () => {
-    const { svc, prisma, notifications } = make();
+  it('an HOD request made earlier: only a Super Admin can approve it', async () => {
+    const { svc, prisma } = make();
     prisma.ministryTeam.findUniqueOrThrow.mockResolvedValue({ id: 't1', name: 'Choir', kind: 'DEPARTMENT', overseers: [] });
     prisma.teamOverseer.findUnique.mockResolvedValue({ teamId: 't1', personId: 'mic' });
-    const r = await svc.changeHod('t1', 'p2', { id: 'mic', roles: ['MEMBER'] });
-    expect(r).toMatchObject({ pending: true });
-    expect(prisma.teamAppointmentRequest.create.mock.calls[0][0].data).toMatchObject({ kind: 'HOD', personId: 'p2', requestedById: 'mic' });
-    expect(notifications.deliver.mock.calls[0][0].map((p: any) => p.id)).toEqual(['sa']);
 
     // The Minister in Charge can't approve an HOD; a Super Admin can.
     prisma.teamAppointmentRequest.findFirst.mockResolvedValue({ id: 'r1', teamId: 't1', kind: 'HOD', personId: 'p2', unitId: null, requestedById: 'mic', status: 'PENDING' });

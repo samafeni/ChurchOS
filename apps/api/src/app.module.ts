@@ -27,6 +27,7 @@ import { CommunicationsModule } from './modules/communications/communications.mo
 import { ReferralsModule } from './modules/referrals/referrals.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
+import { PhotosModule } from './modules/photos/photos.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -61,6 +62,7 @@ import { HealthModule } from './modules/health/health.module';
     ReferralsModule,
     FeedbackModule,
     AttendanceModule,
+    PhotosModule,
     AppointmentsModule,
     AssistantModule,
     NotificationsModule,

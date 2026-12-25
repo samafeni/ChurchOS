@@ -721,7 +721,6 @@ export class PeopleService {
         alternativePhone: dto.alternativePhone,
         address: dto.address,
         occupation: dto.occupation,
-        photoUrl: dto.photoUrl,
         inChurchDirectory: dto.inChurchDirectory,
         emergencyContact: dto.emergencyContact,
       },
@@ -858,6 +857,7 @@ export class PeopleService {
     const [, , person] = await this.prisma.$transaction([
       this.prisma.personRole.deleteMany({ where: { personId: id } }),
       this.prisma.refreshToken.deleteMany({ where: { personId: id } }),
+      this.prisma.personPhoto.deleteMany({ where: { personId: id } }),
       this.prisma.person.update({
         where: { id },
         data: {

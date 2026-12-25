@@ -6,6 +6,7 @@ import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
+import { PhotoUpload } from '@/components/portal/PhotoUpload';
 import { JoinedMonth } from '@/components/forms/JoinedMonth';
 import { useToast } from '@/components/ui/Toast';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
@@ -24,6 +25,18 @@ interface FullProfile {
   inChurchDirectory: boolean;
   gender?: string;
   maritalStatus?: string | null;
+  photoUrl?: string | null;
+  isMinor?: boolean;
+}
+
+// Profile photos are for adults (18+), in line with the children's-photo rule.
+function isAdult(p: FullProfile): boolean {
+  if (p.isMinor) return false;
+  if (!p.dateOfBirth) return true;
+  const dob = new Date(p.dateOfBirth);
+  const now = new Date();
+  const age = now.getFullYear() - dob.getFullYear() - (now < new Date(now.getFullYear(), dob.getMonth(), dob.getDate()) ? 1 : 0);
+  return age >= 18;
 }
 
 interface Home {
@@ -162,6 +175,23 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl">
         <h1 className="font-display text-2xl font-semibold text-ink">My Profile</h1>
         {profile.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {profile.memberNumber}</p>}
+
+        <Card className="mt-6">
+          <CardBody>
+            <PhotoUpload
+              firstName={profile.firstName}
+              lastName={profile.lastName}
+              photoUrl={profile.photoUrl ?? null}
+              allowed={isAdult(profile)}
+              send={portalFetch}
+              onChange={(photoUrl) => {
+                setProfile((p) => (p ? { ...p, photoUrl } : p));
+                refreshProfile();
+                toast(photoUrl ? 'Your photo has been saved.' : 'Your photo has been removed.');
+              }}
+            />
+          </CardBody>
+        </Card>
 
         <Card className="mt-6">
           <CardBody>

@@ -420,6 +420,7 @@ model Person {
   sermonProgress        SermonProgress[]
   auditLogEntries       AuditLog[]
   refreshTokens         RefreshToken[]
+  photo                 PersonPhoto?
   loginHistory          LoginHistory[]
   referralMilestones    ReferralMilestone[]
   assignedTasks         InternalTask[]      @relation("TaskAssignee")
@@ -1575,4 +1576,16 @@ model CommunityPost {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// A member's profile photo: a small square JPEG cropped and resized in the
+// browser. Stored here (private, in the church database) and served only
+// behind an unguessable link that changes with every new photo; the link is
+// given only to people allowed to see it (fellow group members, admins).
+model PersonPhoto {
+  personId  String   @id
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  data      Bytes
+  updatedAt DateTime @updatedAt
 }
