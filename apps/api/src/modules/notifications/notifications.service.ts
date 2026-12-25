@@ -283,6 +283,54 @@ export class NotificationsService implements OnApplicationBootstrap {
     await this.notifyPortal(admins.map((a) => a.id), type, subject, body.trim());
   }
 
+  /**
+   * Church leaders from Admin upwards: Admins, Ministers in Charge and Super
+   * Admins (Super Admin only counts on a church email account).
+   */
+  async leaders(): Promise<DeliverTo[]> {
+    const rows = await this.prisma.person.findMany({
+      where: {
+        NOT: { email: { endsWith: '@deleted.invalid' } },
+        OR: [
+          { roles: { some: { role: { in: ['ADMIN', 'MINISTER_IN_CHARGE'] } } } },
+          { roles: { some: { role: 'SUPER_ADMIN' } }, email: { endsWith: `@${staffDomain()}`, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, email: true, firstName: true, lastName: true },
+    });
+    return rows;
+  }
+
+  /**
+   * Someone filled in the I'm New form: tell every leader from Admin upwards
+   * (email and portal), so someone follows them up. Contact details are for
+   * church follow-up only.
+   */
+  async alertNewVisitor(v: {
+    id: string; firstName: string; lastName: string; email?: string | null; phone?: string | null;
+    howHeard?: string | null; invitedBy?: { firstName: string; lastName: string } | null; householdSize?: number | null;
+  }) {
+    const people = await this.leaders();
+    if (!people.length) return;
+    const lines = [
+      `${v.firstName} ${v.lastName} has filled in the I'm New form${v.invitedBy ? `, invited by ${v.invitedBy.firstName} ${v.invitedBy.lastName}` : ''}.`,
+      '',
+      `Phone: ${v.phone || 'not given'}`,
+      `Email: ${v.email || 'not given'}`,
+      ...(v.householdSize && v.householdSize > 1 ? [`Coming as a household of ${v.householdSize}`] : []),
+      ...(v.howHeard ? [`How they heard about us: ${v.howHeard}`] : []),
+      '',
+      `Please welcome and follow them up: ${this.frontendUrl}/admin/people/${v.id}`,
+    ];
+    this.deliver(people, {
+      type: NotificationType.FOLLOW_UP,
+      subject: v.invitedBy ? `New visitor invited by ${v.invitedBy.firstName}: ${v.firstName} ${v.lastName}` : `New visitor: ${v.firstName} ${v.lastName}`,
+      body: lines.join('\n'),
+      templateKey: 'visitor.new-leaders',
+      respectPreferences: false,
+    });
+  }
+
   // Urgent prayer requests go to the Super Admins (falls back to
   // PASTORAL_ALERT_EMAIL if none are set up).
   async sendUrgentPrayerAlert(details: { name?: string | null; email?: string | null; phone?: string | null; category?: string | null }) {
