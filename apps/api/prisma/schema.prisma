@@ -1554,6 +1554,7 @@ model AttendanceRecord {
   women        Int      @default(0)
   teens        Int      @default(0)
   children     Int      @default(0)
+  unidentified Int      @default(0)
   total        Int      @default(0)
   sundaySchool Int?
   newComers    Int?

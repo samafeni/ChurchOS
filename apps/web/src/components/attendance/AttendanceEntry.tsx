@@ -2,7 +2,7 @@
 
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Pencil, Trash2, Users } from 'lucide-react';
+import { CheckCircle2, Pencil, Trash2, Users, Video } from 'lucide-react';
 import { Container, Card, CardBody, Input, Select, Button, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
@@ -18,6 +18,7 @@ interface AttendanceRecord {
   women: number;
   teens: number;
   children: number;
+  unidentified: number;
   total: number;
   sundaySchool: number | null;
   newComers: number | null;
@@ -26,6 +27,8 @@ interface AttendanceRecord {
 }
 
 const SERVICES = church.attendanceServices;
+const TEAMS = church.teamsAttendance;
+const DAY: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 // Church 1 counts its 2nd (main) service most; otherwise the first listed.
 const DEFAULT_SERVICE = SERVICES.includes('2nd service') ? '2nd service' : SERVICES[0];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -37,12 +40,13 @@ type Form = {
   women: string;
   teens: string;
   children: string;
+  unidentified: string;
   sundaySchool: string;
   newComers: string;
   newConverts: string;
   notes: string;
 };
-const blank = (): Form => ({ date: today(), service: DEFAULT_SERVICE, men: '', women: '', teens: '', children: '', sundaySchool: '', newComers: '', newConverts: '', notes: '' });
+const blank = (): Form => ({ date: today(), service: DEFAULT_SERVICE, men: '', women: '', teens: '', children: '', unidentified: '', sundaySchool: '', newComers: '', newConverts: '', notes: '' });
 const num = (v: string) => (v.trim() === '' ? 0 : Math.max(0, parseInt(v, 10) || 0));
 const opt = (v: string) => (v.trim() === '' ? undefined : Math.max(0, parseInt(v, 10) || 0));
 
@@ -57,13 +61,35 @@ export function AttendanceEntry() {
   const [records, setRecords] = useState<AttendanceRecord[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [teams, setTeams] = useState<{ configured: boolean } | null>(null);
+  const [teamsBusy, setTeamsBusy] = useState(false);
+  const [teamsMsg, setTeamsMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(() => portalFetch<AttendanceRecord[]>('/attendance?limit=30').then(setRecords).catch(() => setRecords([])), [portalFetch]);
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    if (canDelete) portalFetch<{ configured: boolean }>('/attendance/teams').then(setTeams).catch(() => setTeams(null));
+  }, [canDelete, portalFetch]);
 
-  const total = num(f.men) + num(f.women) + num(f.teens) + num(f.children);
+  // Final online midweek attendance from the Teams attendance report (also read automatically after the meeting).
+  async function fromTeams() {
+    setTeamsMsg(null);
+    setTeamsBusy(true);
+    try {
+      const r = await portalFetch<{ count: { total: number; men: number; women: number; teens: number; children: number; unidentified: number; matched: number } }>('/attendance/teams', { method: 'POST', body: JSON.stringify({ date: f.date }) });
+      const c = r.count;
+      setTeamsMsg({ ok: true, text: `Saved from Teams for ${formatDmy(f.date)}: ${c.total} joined (${c.men} men, ${c.women} women, ${c.teens} teens, ${c.children} children, ${c.unidentified} not identified).` });
+      await load();
+    } catch (err) {
+      setTeamsMsg({ ok: false, text: err instanceof ApiError && err.detail ? err.detail : 'Could not read the Teams attendance report.' });
+    } finally {
+      setTeamsBusy(false);
+    }
+  }
+
+  const total = num(f.men) + num(f.women) + num(f.teens) + num(f.children) + num(f.unidentified);
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((c) => ({ ...c, [k]: e.target.value }));
   const existing = records?.find((r) => r.date.slice(0, 10) === f.date && r.service === f.service);
 
@@ -83,6 +109,7 @@ export function AttendanceEntry() {
           women: num(f.women),
           teens: num(f.teens),
           children: num(f.children),
+          unidentified: num(f.unidentified),
           sundaySchool: opt(f.sundaySchool),
           newComers: opt(f.newComers),
           newConverts: opt(f.newConverts),
@@ -101,7 +128,7 @@ export function AttendanceEntry() {
 
   function edit(r: AttendanceRecord) {
     const s = (n: number | null) => (n === null || n === undefined ? '' : String(n));
-    setF({ date: r.date.slice(0, 10), service: r.service, men: s(r.men), women: s(r.women), teens: s(r.teens), children: s(r.children), sundaySchool: s(r.sundaySchool), newComers: s(r.newComers), newConverts: s(r.newConverts), notes: r.notes ?? '' });
+    setF({ date: r.date.slice(0, 10), service: r.service, men: s(r.men), women: s(r.women), teens: s(r.teens), children: s(r.children), unidentified: s(r.unidentified), sundaySchool: s(r.sundaySchool), newComers: s(r.newComers), newConverts: s(r.newConverts), notes: r.notes ?? '' });
     setMsg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -141,6 +168,7 @@ export function AttendanceEntry() {
                 <Input label="Children" type="number" inputMode="numeric" min={0} value={f.children} onChange={set('children')} />
                 <Input label="Teens" type="number" inputMode="numeric" min={0} value={f.teens} onChange={set('teens')} />
               </div>
+              <Input label="Not identified" type="number" inputMode="numeric" min={0} value={f.unidentified} onChange={set('unidentified')} hint="Counted, but couldn't tell if man, woman or child (e.g. online guests)" />
               <p className="flex items-center gap-2 rounded-md bg-navy/5 px-3 py-2 font-display text-[20px] text-midnight">
                 <Users className="h-5 w-5" aria-hidden /> Total: {total}
               </p>
@@ -162,6 +190,21 @@ export function AttendanceEntry() {
           </CardBody>
         </Card>
 
+        {teams?.configured && (
+          <Card>
+            <CardBody className="flex flex-col gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink"><Video className="h-5 w-5" aria-hidden /> {TEAMS.service}</h2>
+                <p className="text-[14px] text-ink-soft">The final attendance is read from the Teams report automatically every {DAY[TEAMS.weekday]} evening and checked against our records. Anyone we can&apos;t recognise is counted as not identified. Use this to read it now for the date above.</p>
+              </div>
+              <div>
+                <Button type="button" intent="secondary" onClick={fromTeams} disabled={teamsBusy}>{teamsBusy ? 'Reading the report…' : 'Get attendance from Teams'}</Button>
+              </div>
+              {teamsMsg && <p className={`text-[15px] ${teamsMsg.ok ? 'text-forest' : 'text-red-700'}`} role="status">{teamsMsg.text}</p>}
+            </CardBody>
+          </Card>
+        )}
+
         <Card>
           <CardBody>
             <h2 className="font-display text-lg font-semibold text-ink">Recent meetings</h2>
@@ -180,6 +223,7 @@ export function AttendanceEntry() {
                       <th className="hidden pr-2 text-right sm:table-cell">Women</th>
                       <th className="hidden pr-2 text-right sm:table-cell">Children</th>
                       <th className="hidden pr-2 text-right sm:table-cell">Teens</th>
+                      <th className="hidden pr-2 text-right sm:table-cell" title="Not identified">N/I</th>
                       <th className="pr-2 text-right">Total</th>
                       <th />
                     </tr>
@@ -193,6 +237,7 @@ export function AttendanceEntry() {
                         <td className="hidden pr-2 text-right sm:table-cell">{r.women}</td>
                         <td className="hidden pr-2 text-right sm:table-cell">{r.children}</td>
                         <td className="hidden pr-2 text-right sm:table-cell">{r.teens}</td>
+                        <td className="hidden pr-2 text-right sm:table-cell">{r.unidentified ?? 0}</td>
                         <td className="pr-2 text-right font-semibold">{r.total}</td>
                         <td className="whitespace-nowrap text-right">
                           <button type="button" onClick={() => edit(r)} className="inline-flex items-center gap-1 px-1 font-semibold text-navy" aria-label={`Edit ${r.service} on ${formatDmy(r.date)}`}>

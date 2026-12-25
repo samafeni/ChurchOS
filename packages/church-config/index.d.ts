@@ -64,6 +64,8 @@ export interface ChurchConfig {
   midweekLine: string;
   /** Meetings the ushers can record a head-count for (Attendance page). */
   attendanceServices: string[];
+  /** The online midweek meeting whose Teams attendance report is read automatically. */
+  teamsAttendance: { service: string; weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'; fromHour: number };
   /** For the assistant: one line per regular meeting. */
   assistantServices: string[];
 

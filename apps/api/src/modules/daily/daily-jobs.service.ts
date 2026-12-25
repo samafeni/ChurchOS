@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { backfillMemberNumbers } from '../../common/member-number';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType, Prisma } from '@prisma/client';
@@ -15,18 +15,25 @@ import { XeroService } from '../giving/xero.service';
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notifications/notifications.service';
 import { alertBus } from '../../common/alerts/alert-bus';
 import { church } from '@churchos/church-config';
+import { TeamsAttendanceService } from '../attendance/teams-attendance.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 // UK calendar date and hour for a moment in time.
-export function londonParts(at: Date): { date: string; month: number; day: number; hour: number } {
+export function londonParts(at: Date): { date: string; month: number; day: number; hour: number; weekday: string } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour) };
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour), weekday: parts.weekday };
+}
+
+// The online midweek service's Teams report is read from when the meeting
+// ends (church-config teamsAttendance: Limelight Thursday from 8pm) until midnight.
+export function midweekAttendanceDue(today: { weekday: string; hour: number }, when = church.teamsAttendance): boolean {
+  return today.weekday === when.weekday && today.hour >= when.fromHour;
 }
 
 // Does a stored date (birthday, wedding day) fall on this UK month/day?
@@ -89,6 +96,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly assistant: AssistantService,
     private readonly teams: MinistryTeamsService,
     private readonly whatsapp: WhatsAppService,
+    @Optional() private readonly teamsAttendance?: TeamsAttendanceService,
   ) {}
 
   onApplicationBootstrap() {
@@ -136,6 +144,18 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (await this.claim('xero-sync', today.date)) await this.xero.sync();
       // WhatsApp assistant messages are kept 12 months (privacy notice).
       if (await this.claim('assistant-purge', today.date)) await this.assistant.purgeOld(now);
+      // Online midweek attendance: the final Teams report, read once the meeting
+      // is over and retried every 10 minutes until a report for the day is found.
+      if (midweekAttendanceDue(today) && this.teamsAttendance?.isConfigured && !(await this.ran('teams-attendance', today.date))) {
+        try {
+          const r = await this.teamsAttendance.capture(today.date);
+          if (r && (await this.claim('teams-attendance', today.date))) {
+            await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: 'teams-attendance', runDate: today.date } }, data: { summary: `${r.count.total} joined, ${r.count.unidentified} not identified` } });
+          }
+        } catch (err) {
+          this.logger.warn(`Teams attendance failed: ${(err as Error).message}`);
+        }
+      }
       // From 9am, so follow-up messages don't land too early on a Saturday.
       if (today.hour >= 9 && (await this.claim('follow-up', today.date))) {
         const summary = await this.followUp.run(now);
@@ -149,6 +169,10 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
   }
 
   // True only for the first caller of the day (database-enforced).
+  private async ran(job: string, runDate: string): Promise<boolean> {
+    return Boolean(await this.prisma.dailyJobRun.findUnique({ where: { job_runDate: { job, runDate } } }));
+  }
+
   private async claim(job: string, runDate: string): Promise<boolean> {
     try {
       await this.prisma.dailyJobRun.create({ data: { job, runDate } });

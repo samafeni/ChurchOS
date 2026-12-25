@@ -40,7 +40,9 @@ module.exports = {
     { label: 'Daily Night Prayers', time: '10:00pm – 11:00pm' },
   ],
   sundayServices: ['Sunday Worship 9:45am'],
-  attendanceServices: ['Sunday Worship', 'Midweek Empowerment Service', 'Special service'],
+  attendanceServices: ['Sunday Worship', 'Midweek Empowerment Service', 'Midweek Empowerment Service (online)', 'Special service'],
+  // Thursday 6:30pm service; its Teams attendance report is read from 8pm.
+  teamsAttendance: { service: 'Midweek Empowerment Service (online)', weekday: 'Thu', fromHour: 20 },
   midweekLine: 'Our Thursday Midweek Empowerment Service (6:30pm)',
   assistantServices: [
     'Sunday 9:45am: Sunday Worship (prayers, worship and the Word)',

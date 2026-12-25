@@ -81,15 +81,16 @@ export class ReportsService {
   // recent averages, monthly averages and the make-up of the congregation.
   async attendance() {
     const records = await this.prisma.attendanceRecord.findMany({ orderBy: [{ date: 'asc' }, { service: 'asc' }] });
-    const byDay = new Map<string, { date: string; total: number; men: number; women: number; teens: number; children: number; newComers: number; newConverts: number; services: { service: string; total: number }[] }>();
+    const byDay = new Map<string, { date: string; total: number; men: number; women: number; teens: number; children: number; unidentified: number; newComers: number; newConverts: number; services: { service: string; total: number }[] }>();
     for (const r of records) {
       const key = r.date.toISOString().slice(0, 10);
-      const d = byDay.get(key) ?? { date: key, total: 0, men: 0, women: 0, teens: 0, children: 0, newComers: 0, newConverts: 0, services: [] };
+      const d = byDay.get(key) ?? { date: key, total: 0, men: 0, women: 0, teens: 0, children: 0, unidentified: 0, newComers: 0, newConverts: 0, services: [] };
       d.total += r.total;
       d.men += r.men;
       d.women += r.women;
       d.teens += r.teens;
       d.children += r.children;
+      d.unidentified += r.unidentified;
       d.newComers += r.newComers ?? 0;
       d.newConverts += r.newConverts ?? 0;
       d.services.push({ service: r.service, total: r.total });
@@ -113,6 +114,7 @@ export class ReportsService {
         women: avg(recent.map((d) => d.women)),
         teens: avg(recent.map((d) => d.teens)),
         children: avg(recent.map((d) => d.children)),
+        unidentified: avg(recent.map((d) => d.unidentified)),
       },
       newComers12: recent.reduce((a, d) => a + d.newComers, 0),
       newConverts12: recent.reduce((a, d) => a + d.newConverts, 0),

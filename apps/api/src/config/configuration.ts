@@ -30,6 +30,9 @@ export default () => ({
 
   // The church's Teams meeting link for group meetings (a built-in default is used if unset).
   churchTeamsLink: process.env.CHURCH_TEAMS_LINK,
+  // Mailbox that organises the midweek Teams meeting (its attendance report
+  // is read after each meeting). Defaults to the mail sender.
+  teamsOrganizer: process.env.TEAMS_MEETING_ORGANIZER,
 
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID,

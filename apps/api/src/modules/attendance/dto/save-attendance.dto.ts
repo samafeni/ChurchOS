@@ -13,6 +13,7 @@ export class SaveAttendanceDto {
   @IsInt() @Min(0) @Max(5000) women!: number;
   @IsInt() @Min(0) @Max(5000) teens!: number;
   @IsInt() @Min(0) @Max(5000) children!: number;
+  @IsOptional() @IsInt() @Min(0) @Max(5000) unidentified?: number;
 
   @IsOptional() @IsInt() @Min(0) @Max(5000) sundaySchool?: number;
   @IsOptional() @IsInt() @Min(0) @Max(5000) newComers?: number;

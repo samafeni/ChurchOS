@@ -55,12 +55,18 @@ export class ReferralsService {
         id: true,
         firstName: true,
         lastName: true,
-        referredPeople: { where: since ? { createdAt: { gte: since } } : undefined, select: { id: true } },
+        referredPeople: {
+          where: { NOT: { email: { endsWith: '@deleted.invalid' } }, ...(since ? { createdAt: { gte: since } } : {}) },
+          select: { id: true, firstName: true, lastName: true, status: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        },
       },
     });
 
+    // Who each person invited, so admins can open the list and follow them up.
     return referrers
-      .map((r) => ({ person: { id: r.id, firstName: r.firstName, lastName: r.lastName }, count: r.referredPeople.length }))
+      .map((r) => ({ person: { id: r.id, firstName: r.firstName, lastName: r.lastName }, count: r.referredPeople.length, referred: r.referredPeople }))
+      .filter((r) => r.count > 0)
       .sort((a, b) => b.count - a.count)
       .slice(0, 20);
   }
