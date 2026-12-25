@@ -20,7 +20,8 @@ export interface HeaderProps {
 
 // On the homepage the header floats over the full-bleed hero photo; on every
 // other page it sits on solid navy. Below `md` the links fold into a menu
-// panel (BottomNav still carries the four primary destinations).
+// panel (BottomNav still carries the four primary destinations); Sign in
+// and Give stay visible beside the menu button.
 export function Header({ homeHref = '/', links, action }: HeaderProps) {
   const pathname = usePathname();
   const overlay = pathname === homeHref;
@@ -53,7 +54,11 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
           {action}
         </nav>
 
-        <div className="flex items-center gap-2.5 lg:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
+          {/* Sign in stays visible on phones, beside Give. */}
+          <Link href="/login" className="whitespace-nowrap rounded-full border border-ivory/40 px-3.5 py-2 text-[15px] font-medium text-ivory hover:bg-ivory/10">
+            Sign in
+          </Link>
           {action}
           <button
             type="button"
@@ -71,7 +76,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
 
       {open && (
         <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-midnight-ink/95 p-2 shadow-2xl backdrop-blur lg:hidden">
-          {[...links, { href: '/login', label: 'Sign in' }].map((link) => (
+          {links.map((link) => (
             <Link key={link.href} href={link.href} className="block rounded-xl px-4 py-3.5 text-[18px] text-ivory hover:bg-ivory/10">
               {link.label}
             </Link>

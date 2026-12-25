@@ -3,7 +3,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ChevronDown, Globe, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ADMIN_NAV, allowed, NavGroup } from '@/lib/admin-nav';
@@ -128,6 +128,11 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
                   </span>
                 )
               )}
+              {/* Back to the public website without signing out. */}
+              <Link href="/" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy" aria-label="Website">
+                <Globe className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Website</span>
+              </Link>
               {area === 'admin' ? (
                 <Link href="/portal" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
                   <UserRound className="h-4 w-4" aria-hidden />
