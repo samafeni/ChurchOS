@@ -47,10 +47,6 @@ export class UpdateMyProfileDto {
   occupation?: string;
 
   @IsOptional()
-  @IsString()
-  photoUrl?: string;
-
-  @IsOptional()
   @IsBoolean()
   inChurchDirectory?: boolean;
 
@@ -62,4 +58,11 @@ export class UpdateMyProfileDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}$/)
   joinedChurchOn?: string;
+}
+
+export class PhotoUploadDto {
+  @IsString()
+  // Kept under the API's 100 KB request limit; the browser shrinks photos to fit.
+  @MaxLength(100_000)
+  dataUrl!: string;
 }

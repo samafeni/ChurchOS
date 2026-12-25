@@ -22,13 +22,13 @@ describe('Super Admin only on church email accounts; other admin roles on any em
 
   it('refuses to make a personal email a Super Admin', async () => {
     const prisma = { person: { findUniqueOrThrow: jest.fn(async () => ({ id: 'p2', email: 'x@gmail.com', parishId: 'par' })) } };
-    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any);
+    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any, {} as any);
     await expect(svc.setRoles('p2', ['SUPER_ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('stops a Super Admin removing their own Super Admin role', async () => {
     const prisma = { person: { findUniqueOrThrow: jest.fn(async () => ({ id: 'p1', email: 'pastor@rccgcarlisle.org', parishId: 'par' })) } };
-    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any);
+    const svc = new PeopleService(prisma as any, {} as any, {} as any, {} as any, {} as any);
     await expect(svc.setRoles('p1', ['ADMIN' as any], 'p1')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

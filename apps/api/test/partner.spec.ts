@@ -19,7 +19,7 @@ function setup(existing: any) {
   };
   const notifications: any = { sendPartnerAdded: jest.fn(), sendPartnerInvite: jest.fn() };
   const familyRegistration: any = { issueGiftIfComplete: jest.fn(async () => ({ giftCode: null, newlyIssued: false, remaining: 1 })) };
-  const svc = new PeopleService(prisma, {} as any, notifications, familyRegistration);
+  const svc = new PeopleService(prisma, {} as any, notifications, familyRegistration, {} as any);
   jest.spyOn(svc, 'getMyHousehold').mockResolvedValue({} as any);
   return { svc, prisma, notifications };
 }
@@ -130,7 +130,7 @@ describe('changing the household size', () => {
       family: { findUniqueOrThrow: jest.fn(async () => ({ expectedSize, giftCode })), update: jest.fn(async () => ({})) },
     };
     const familyRegistration: any = { issueGiftIfComplete: jest.fn(async () => ({ giftCode: null, newlyIssued: false, remaining: 0 })) };
-    const svc = new PeopleService(prisma, {} as any, {} as any, familyRegistration);
+    const svc = new PeopleService(prisma, {} as any, {} as any, familyRegistration, {} as any);
     jest.spyOn(svc, 'getMyHousehold').mockResolvedValue({} as any);
     return { svc, prisma };
   };

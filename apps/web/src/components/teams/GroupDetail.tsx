@@ -99,15 +99,7 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
           {g.handoverUntil && <Badge tone="gold">Handover: view-only until {ukDate(g.handoverUntil)}</Badge>}
         </div>
         {g.description && <p className="mt-1 text-[15px] text-ink-soft">{g.description}</p>}
-        <p className="mt-2 text-[15px] text-ink">
-          <span className="text-ink-soft">Minister in Charge:</span>{' '}
-          {g.ministersInCharge.length ? g.ministersInCharge.map((p) => `${p.firstName} ${p.lastName}`).join(', ') : <span className="text-gold-700">not assigned yet</span>}
-        </p>
-        <p className="text-[15px] text-ink">
-          <span className="text-ink-soft">{g.headLabel}:</span>{' '}
-          {g.hod ? `${g.hod.firstName} ${g.hod.lastName}` : <span className="text-gold-700">not appointed yet</span>}
-          <span className="text-ink-soft"> · {g.members.length} member{g.members.length === 1 ? '' : 's'}</span>
-        </p>
+        <p className="mt-2 text-[15px] text-ink-soft">{g.members.length} member{g.members.length === 1 ? '' : 's'}</p>
         {g.autoRule && (
           <p className="mt-1 text-sm text-ink-soft">
             People are placed here automatically by this fellowship's rule (male/female, marital status, age), if they have their own account. You can still add or remove people; anyone removed stays out.
@@ -115,11 +107,12 @@ export function GroupDetail({ id, send }: { id: string; send: Fetch }) {
         )}
       </div>
 
+      <LeadershipCard g={g} send={send} reload={load} />
+
       {g.canEditGroup && <GroupSettingsCard g={g} send={send} reload={load} />}
 
       {!!g.requests?.length && <RequestsCard g={g} send={send} reload={load} />}
 
-      {g.canAssignMinister && <MinisterCard g={g} send={send} reload={load} />}
 
       {(g.canEditGroup || !!g.positions?.length) && <PositionsCard g={g} send={send} reload={load} />}
 
@@ -387,11 +380,19 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
     setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as unit leader. It takes effect once the Minister in Charge or the Pastor in Charge approves.` : null);
     await reload();
   }
+  async function makeMinister(m: Member) {
+    if (!(await ask({ title: `Make ${m.firstName} ${m.lastName} Minister in Charge of ${g.name}?`, impact: 'They will oversee the group, approve its appointments and see its activity. Any current Minister in Charge stays too.', confirmLabel: 'Make Minister in Charge' }))) return;
+    await send(`/ministry-teams/${g.id}/overseers`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
+    setNote(`${m.firstName} ${m.lastName} is now Minister in Charge of ${g.name}.`);
+    await reload();
+  }
   async function makeHead(m: Member) {
     const approval = !g.isSuperAdmin;
-    if (!confirm(approval
-      ? `Put forward ${m.firstName} ${m.lastName} as ${g.headLabel}? A Super Admin will need to approve it.`
-      : `Make ${m.firstName} ${m.lastName} the ${g.headLabel}? The current one keeps view-only access for 7 days.`)) return;
+    if (!(await ask({
+      title: approval ? `Put forward ${m.firstName} ${m.lastName} as ${g.headLabel}?` : `Make ${m.firstName} ${m.lastName} the ${g.headLabel}?`,
+      impact: approval ? 'A Super Admin will need to approve it.' : 'The current one keeps view-only access for 7 days.',
+      confirmLabel: approval ? 'Put forward' : `Make ${g.headLabel}`,
+    }))) return;
     const r = await send<{ pending?: boolean }>(`/ministry-teams/${g.id}/hod`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
     setNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as ${g.headLabel}, waiting for a Super Admin to approve.` : null);
     await reload();
@@ -448,14 +449,15 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
                         {g.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                       </select>
                     )}
-                    {m.unitId && (
-                      <label className="flex items-center gap-1 text-sm text-ink">
-                        <input type="checkbox" className="h-4 w-4" checked={m.isUnitLeader} onChange={(e) => place(m, { isUnitLeader: e.target.checked })} />
-                        Unit leader{g.leaderNeedsApproval ? ' (needs approval)' : ''}
-                      </label>
-                    )}
+                    <MakeMenu
+                      m={m}
+                      g={g}
+                      unitName={unit?.name ?? null}
+                      onHead={() => makeHead(m)}
+                      onMinister={() => makeMinister(m)}
+                      onLeader={(lead) => place(m, { isUnitLeader: lead })}
+                    />
                     {!m.isMinor && <Button size="sm" intent="secondary" onClick={() => setWriteTo(m)}>Message</Button>}
-                    {g.canAppointHead && !m.isHod && <Button size="sm" intent="secondary" onClick={() => makeHead(m)}>Make {g.headTitle || (g.kind === 'FELLOWSHIP' ? 'Head' : 'HOD')}</Button>}
                     <Button size="sm" intent="secondary" onClick={() => remove(m)}>Remove</Button>
                   </div>
                 )}
@@ -486,8 +488,28 @@ function MembersCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: (
   );
 }
 
-function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
+// Who leads the group, together at the top: the Minister in Charge (chosen
+// by a Super Admin) and the Head/HOD (appointed by a Super Admin or the
+// Minister in Charge; a Super Admin approves when the MIC appoints).
+function LeadershipCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: () => Promise<void> }) {
   const ask = useConfirm();
+  const [headPick, setHeadPick] = useState('');
+  const [headNote, setHeadNote] = useState<string | null>(null);
+  const headOptions = g.members.filter((m) => !m.isHod && !m.isMinor);
+  async function appointHead() {
+    const m = g.members.find((x) => x.id === headPick);
+    if (!m) return;
+    const approval = !g.isSuperAdmin;
+    if (!(await ask({
+      title: approval ? `Put forward ${m.firstName} ${m.lastName} as ${g.headLabel}?` : `Make ${m.firstName} ${m.lastName} the ${g.headLabel}?`,
+      impact: approval ? 'A Super Admin will need to approve it.' : g.hod ? `${g.hod.firstName} ${g.hod.lastName} keeps view-only access for 7 days.` : 'They can manage this group straight away.',
+      confirmLabel: approval ? 'Put forward' : `Make ${g.headLabel}`,
+    }))) return;
+    const r = await send<{ pending?: boolean }>(`/ministry-teams/${g.id}/hod`, { method: 'POST', body: JSON.stringify({ personId: m.id }) });
+    setHeadNote(r?.pending ? `${m.firstName} ${m.lastName} has been put forward as ${g.headLabel}, waiting for a Super Admin to approve.` : null);
+    setHeadPick('');
+    await reload();
+  }
   const [q, setQ] = useState('');
   const [found, setFound] = useState<(PersonRef & { memberNumber: string | null })[] | null>(null);
   async function search() {
@@ -508,24 +530,28 @@ function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
     await reload();
   }
   return (
-    <Card>
+    <Card id="leadership">
       <CardHeader>
-        <h2 className="font-display text-lg font-semibold text-ink">Minister in Charge</h2>
-        <p className="text-sm text-ink-soft">
-          Oversees the {g.headLabel.toLowerCase()} and the whole {g.kind === 'FELLOWSHIP' ? 'fellowship' : 'department'}, and reports to the pastoral team. One person can be Minister in Charge of several groups.
-        </p>
+        <h2 className="font-display text-lg font-semibold text-ink">Leadership</h2>
       </CardHeader>
-      <CardBody className="flex flex-col gap-3">
-        {g.ministersInCharge.length === 0 && <p className="text-[15px] text-ink-soft">Not assigned yet.</p>}
-        {g.ministersInCharge.map((p) => (
-          <div key={p.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3">
-            <div className="flex items-center gap-3">
-              <Avatar firstName={p.firstName} lastName={p.lastName} photoUrl={p.photoUrl} size="sm" />
-              <span className="font-medium text-ink">{p.firstName} {p.lastName}</span>
-            </div>
-            <Button size="sm" intent="secondary" onClick={() => remove(p)}>Remove</Button>
+      <CardBody className="grid gap-6 md:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <div>
+            <h3 className="font-semibold text-ink">Minister in Charge</h3>
+            <p className="text-sm text-ink-soft">Oversees the whole {g.kind === 'FELLOWSHIP' ? 'fellowship' : 'department'} and reports to the pastoral team. One person can oversee several groups.</p>
           </div>
-        ))}
+          {g.ministersInCharge.length === 0 && <p className="text-[15px] text-gold-700">Not assigned yet.</p>}
+          {g.ministersInCharge.map((p) => (
+            <div key={p.id} className="flex items-center justify-between rounded-md border border-ink/10 p-3">
+              <div className="flex items-center gap-3">
+                <Avatar firstName={p.firstName} lastName={p.lastName} photoUrl={p.photoUrl} size="sm" />
+                <span className="font-medium text-ink">{p.firstName} {p.lastName}</span>
+              </div>
+              {g.canAssignMinister && <Button size="sm" intent="secondary" onClick={() => remove(p)}>Remove</Button>}
+            </div>
+          ))}
+          {g.canAssignMinister && (
+          <>
         <div className="flex items-end gap-2 border-t border-ink/10 pt-3">
           <div className="flex-1"><Input label="Assign a Minister in Charge" placeholder="Name or member number" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} /></div>
           <Button intent="secondary" onClick={search}>Search</Button>
@@ -537,6 +563,38 @@ function MinisterCard({ g, send, reload }: { g: GroupView; send: Fetch; reload: 
             <Button size="sm" onClick={() => add(p.id)}>Assign</Button>
           </div>
         ))}
+          </>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div>
+            <h3 className="font-semibold text-ink">{g.headLabel}</h3>
+            <p className="text-sm text-ink-soft">Runs the group day to day: members, units, messages and meetings.</p>
+          </div>
+          {g.hod ? (
+            <div className="flex items-center gap-3 rounded-md border border-ink/10 p-3">
+              <Avatar firstName={g.hod.firstName} lastName={g.hod.lastName} photoUrl={g.hod.photoUrl} size="sm" />
+              <span className="font-medium text-ink">{g.hod.firstName} {g.hod.lastName}</span>
+            </div>
+          ) : (
+            <p className="text-[15px] text-gold-700">Not appointed yet.</p>
+          )}
+          {headNote && <p className="rounded-md bg-gold-50 px-3 py-2 text-[15px] text-ink" role="status">{headNote}</p>}
+          {g.canAppointHead && (
+            <div className="flex items-end gap-2 border-t border-ink/10 pt-3">
+              <label className="flex flex-1 flex-col gap-1 text-[15px] font-medium text-ink">
+                {g.hod ? `Change ${g.headLabel}` : `Appoint ${g.headLabel}`}
+                <select value={headPick} onChange={(e) => setHeadPick(e.target.value)} className="h-11 rounded-md border border-ink/15 bg-white px-3 text-[15px] font-normal">
+                  <option value="">Choose a member of this group</option>
+                  {headOptions.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName}</option>)}
+                </select>
+              </label>
+              <Button intent="secondary" onClick={appointHead} disabled={!headPick}>{g.isSuperAdmin ? 'Appoint' : 'Put forward'}</Button>
+            </div>
+          )}
+          {g.canAppointHead && headOptions.length === 0 && <p className="text-sm text-ink-soft">Add members first; the {g.headLabel} is chosen from them.</p>}
+        </div>
       </CardBody>
     </Card>
   );
@@ -893,5 +951,43 @@ function MessageOne({ g, member, send, onClose }: { g: GroupView; member: Member
       {msg && <p className="text-[15px] text-ink-soft" role="status">{msg}</p>}
       <div><Button onClick={submit}><Send className="h-4 w-4" /> Send</Button></div>
     </div>
+  );
+}
+
+// One "Make…" menu per member, offering only what the viewer may do:
+// Head/HOD (Super Admin or Minister in Charge), Minister in Charge (Super
+// Admin) and unit leader (anyone who manages the group; needs approval
+// unless a Super Admin or the MIC does it).
+function MakeMenu({ m, g, unitName, onHead, onMinister, onLeader }: {
+  m: Member;
+  g: GroupView;
+  unitName: string | null;
+  onHead: () => void;
+  onMinister: () => void;
+  onLeader: (lead: boolean) => void;
+}) {
+  const isMic = g.ministersInCharge.some((p) => p.id === m.id);
+  const options: { value: string; label: string }[] = [];
+  if (g.canAppointHead && !m.isHod && !m.isMinor) options.push({ value: 'head', label: `${g.headTitle || (g.kind === 'FELLOWSHIP' ? 'Head' : 'HOD')}${g.isSuperAdmin ? '' : ' (needs approval)'}` });
+  if (g.canAssignMinister && !isMic && !m.isMinor) options.push({ value: 'mic', label: 'Minister in Charge' });
+  if (g.canManage && m.unitId && !m.isUnitLeader) options.push({ value: 'lead', label: `Leader of ${unitName ?? 'their unit'}${g.leaderNeedsApproval ? ' (needs approval)' : ''}` });
+  if (g.canManage && m.unitId && m.isUnitLeader) options.push({ value: 'unlead', label: `No longer leader of ${unitName ?? 'their unit'}` });
+  if (!options.length) return null;
+  return (
+    <select
+      aria-label={`Make ${m.firstName} ${m.lastName}…`}
+      value=""
+      onChange={(e) => {
+        const v = e.target.value;
+        if (v === 'head') onHead();
+        else if (v === 'mic') onMinister();
+        else if (v === 'lead') onLeader(true);
+        else if (v === 'unlead') onLeader(false);
+      }}
+      className="h-9 rounded-md border border-ink/15 bg-white px-2 text-sm"
+    >
+      <option value="">Make…</option>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
   );
 }

@@ -131,7 +131,7 @@ describe('Public registration never leaks a stored record', () => {
       },
     };
     const reg = { addChildren: jest.fn(), ensureGiftCode: jest.fn() };
-    const svc = new PeopleService(prisma as any, {} as any, {} as any, reg as any);
+    const svc = new PeopleService(prisma as any, {} as any, {} as any, reg as any, {} as any);
     const result = await svc.createVisitor({ firstName: 'Someone', lastName: 'Else', email: 'grace@example.com', addressLine1: '1 Other St', postcode: 'CA1 1AA' } as any);
     expect(result).toEqual({ firstName: 'Someone', status: 'ALREADY_REGISTERED' });
     expect(JSON.stringify(result)).not.toContain('secret-hash');
@@ -140,7 +140,7 @@ describe('Public registration never leaks a stored record', () => {
   });
 
   it('asks for parent or guardian confirmation when children are added', async () => {
-    const svc = new PeopleService({} as any, {} as any, {} as any, {} as any);
+    const svc = new PeopleService({} as any, {} as any, {} as any, {} as any, {} as any);
     await expect(
       svc.createVisitor({ firstName: 'A', lastName: 'B', email: 'a@b.c', children: [{ firstName: 'C', lastName: 'B', dateOfBirth: '2019-01-01' }] } as any),
     ).rejects.toBeInstanceOf(BadRequestException);

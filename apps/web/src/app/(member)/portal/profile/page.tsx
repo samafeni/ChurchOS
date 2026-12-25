@@ -6,6 +6,7 @@ import { PostcodeLookup } from '@/components/forms/PostcodeLookup';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { MyHousehold } from '@/components/portal/MyHousehold';
+import { ProfilePhoto } from '@/components/portal/ProfilePhoto';
 import { JoinedMonth } from '@/components/forms/JoinedMonth';
 import { useToast } from '@/components/ui/Toast';
 import { isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/lib/phone';
@@ -25,6 +26,8 @@ interface FullProfile {
   inChurchDirectory: boolean;
   gender?: string;
   maritalStatus?: string | null;
+  photoUrl?: string | null;
+  photoUploads?: boolean;
 }
 
 interface Home {
@@ -163,6 +166,13 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl">
         <h1 className="font-display text-2xl font-semibold text-ink">My Profile</h1>
         {profile.memberNumber && <p className="mt-1 text-sm text-ink-soft">Member No. {profile.memberNumber}</p>}
+        <ProfilePhoto
+          firstName={profile.firstName}
+          lastName={profile.lastName}
+          photoUrl={profile.photoUrl}
+          canUpload={!!profile.photoUploads}
+          onChange={(photoUrl) => setProfile((p) => (p ? { ...p, photoUrl } : p))}
+        />
 
         <Card className="mt-6">
           <CardBody>

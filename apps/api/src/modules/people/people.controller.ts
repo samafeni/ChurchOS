@@ -4,7 +4,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { PeopleService } from './people.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
-import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+import { PhotoUploadDto, UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { CreatePersonAdminDto, UpdatePersonAdminDto, AddPastoralNoteDto } from './dto/admin-people.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -42,6 +42,25 @@ export class PeopleController {
   @Patch('me')
   async updateMe(@Body() dto: UpdateMyProfileDto, @CurrentPerson() person: JwtPayload) {
     return this.peopleService.updateMe(person.sub, dto);
+  }
+
+  // Profile photo: the browser sends a small, already-cropped image.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('me/photo')
+  async setMyPhoto(@Body() dto: PhotoUploadDto, @CurrentPerson() person: JwtPayload) {
+    return this.peopleService.setMyPhoto(person.sub, dto.dataUrl);
+  }
+
+  @Delete('me/photo')
+  async removeMyPhoto(@CurrentPerson() person: JwtPayload) {
+    return this.peopleService.removePhoto(person.sub);
+  }
+
+  // Admins can take down an unsuitable photo.
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Delete(':id/photo')
+  async removePhoto(@Param('id') id: string) {
+    return this.peopleService.removePhoto(id);
   }
 
   @Throttle({ default: { limit: 3, ttl: 60_000 } })

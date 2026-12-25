@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PeopleController } from './people.controller';
 import { PeopleService } from './people.service';
+import { PhotoStorageService } from './photo-storage.service';
 import { ParishesModule } from '../parishes/parishes.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FamiliesModule } from '../families/families.module';
@@ -8,7 +9,7 @@ import { FamiliesModule } from '../families/families.module';
 @Module({
   imports: [ParishesModule, NotificationsModule, FamiliesModule],
   controllers: [PeopleController],
-  providers: [PeopleService],
+  providers: [PeopleService, PhotoStorageService],
   exports: [PeopleService],
 })
 export class PeopleModule {}

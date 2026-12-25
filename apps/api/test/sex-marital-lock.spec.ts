@@ -11,7 +11,7 @@ describe('gender and marital status: Super Admin only', () => {
       },
       personRole: { findFirst: jest.fn().mockResolvedValue(isSuper ? { personId: 'a1' } : null) },
     };
-    return { prisma, svc: new PeopleService(prisma, {} as any, {} as any, {} as any) };
+    return { prisma, svc: new PeopleService(prisma, {} as any, {} as any, {} as any, {} as any) };
   }
 
   it('blocks an ordinary admin from changing them', async () => {

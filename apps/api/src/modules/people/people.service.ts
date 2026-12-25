@@ -4,6 +4,7 @@ import { assignMemberNumber } from '../../common/member-number';
 import { randomBytes } from 'crypto';
 import { Gender, PersonStatus, LifecycleStage, Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { PhotoStorageService } from './photo-storage.service';
 import { ParishesService } from '../parishes/parishes.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImNewDto } from './dto/im-new.dto';
@@ -31,6 +32,16 @@ export interface PublicRegistrationResult {
   adultsInvited?: string[];
 }
 
+/** Under 18 today (no date of birth: not treated as a child). */
+function isUnder18(dob: Date | null | undefined): boolean {
+  if (!dob) return false;
+  const now = new Date();
+  const t = new Date(dob);
+  let age = now.getUTCFullYear() - t.getUTCFullYear();
+  if (now.getUTCMonth() < t.getUTCMonth() || (now.getUTCMonth() === t.getUTCMonth() && now.getUTCDate() < t.getUTCDate())) age--;
+  return age < 18;
+}
+
 @Injectable()
 export class PeopleService {
   constructor(
@@ -38,6 +49,7 @@ export class PeopleService {
     private readonly parishes: ParishesService,
     private readonly notifications: NotificationsService,
     private readonly familyRegistration: FamilyRegistrationService,
+    private readonly photos: PhotoStorageService,
   ) {}
 
   private async generateReferralCode(): Promise<string> {
@@ -330,7 +342,25 @@ export class PeopleService {
 
   async findMe(personId: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId } });
-    return this.omitSensitive(person);
+    return { ...this.omitSensitive(person), photoUploads: this.photos.enabled && !isUnder18(person.dateOfBirth) };
+  }
+
+  /** Member uploads (or replaces) their own profile photo. Not for under-18s. */
+  async setMyPhoto(personId: string, dataUrl: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { id: true, dateOfBirth: true, photoUrl: true } });
+    if (isUnder18(person.dateOfBirth)) throw new ForbiddenException("Photos aren't available for under-18s.");
+    const value = await this.photos.save(person.id, dataUrl);
+    await this.prisma.person.update({ where: { id: person.id }, data: { photoUrl: value } });
+    await this.photos.remove(person.photoUrl);
+    return { id: person.id, photoUrl: value };
+  }
+
+  /** Removes a profile photo: the member's own, or any (admins, e.g. an unsuitable one). */
+  async removePhoto(personId: string) {
+    const person = await this.prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { id: true, photoUrl: true } });
+    await this.prisma.person.update({ where: { id: person.id }, data: { photoUrl: null } });
+    await this.photos.remove(person.photoUrl);
+    return { id: person.id, photoUrl: null };
   }
 
   // "My household" on the member profile. Shows the household the member
@@ -722,7 +752,6 @@ export class PeopleService {
         alternativePhone: dto.alternativePhone,
         address: dto.address,
         occupation: dto.occupation,
-        photoUrl: dto.photoUrl,
         inChurchDirectory: dto.inChurchDirectory,
         emergencyContact: dto.emergencyContact,
       },

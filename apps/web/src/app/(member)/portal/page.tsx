@@ -31,6 +31,7 @@ interface TeamSummary {
   kind?: 'DEPARTMENT' | 'FELLOWSHIP';
   headLabel?: string;
   isUnitLeader?: boolean;
+  isOverseer?: boolean;
   myUnit?: string | null;
 }
 
@@ -224,27 +225,33 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {/* Ministry teams */}
-      {teams.length > 0 && (
-        <section>
-          <h2 className="mb-3 font-display text-lg font-semibold text-ink">My fellowship &amp; departments</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {teams.map((team) => (
-              <Card key={team.id}>
-                <CardBody className="flex flex-col gap-2">
-                  <p className="font-medium text-ink">{team.name}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {team.isHod && <Badge tone="gold">{team.headLabel ?? 'HOD'}</Badge>}
-                    {team.isUnitLeader && team.myUnit && <Badge tone="green">{team.myUnit} leader</Badge>}
-                  </div>
-                  <Link href={`/portal/teams/${team.id}`} className="text-sm font-medium text-navy hover:underline">
-                    Open
-                  </Link>
-                </CardBody>
-              </Card>
-            ))}
-          </div>
-        </section>
+      {/* Fellowships and departments, shown separately */}
+      {([
+        ['My fellowships', teams.filter((t) => t.kind === 'FELLOWSHIP')],
+        ['My departments', teams.filter((t) => t.kind !== 'FELLOWSHIP')],
+      ] as const).map(([title, list]) =>
+        list.length > 0 ? (
+          <section key={title}>
+            <h2 className="mb-3 font-display text-lg font-semibold text-ink">{title}</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {list.map((team) => (
+                <Card key={team.id}>
+                  <CardBody className="flex flex-col gap-2">
+                    <p className="font-medium text-ink">{team.name}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {team.isOverseer && <Badge tone="gold">Minister in Charge</Badge>}
+                      {team.isHod && <Badge tone="gold">{team.headLabel ?? 'HOD'}</Badge>}
+                      {team.isUnitLeader && team.myUnit && <Badge tone="green">{team.myUnit} leader</Badge>}
+                    </div>
+                    <Link href={`/portal/teams/${team.id}`} className="text-sm font-medium text-navy hover:underline">
+                      Open
+                    </Link>
+                  </CardBody>
+                </Card>
+              ))}
+            </div>
+          </section>
+        ) : null,
       )}
 
       {/* WhatsApp + referral share */}

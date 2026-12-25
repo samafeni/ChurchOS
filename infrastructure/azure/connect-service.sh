@@ -84,7 +84,7 @@ case "$SERVICE" in
     echo "  https://$SITE_DOMAIN/api/assistant/whatsapp   (HTTP POST)"
     ;;
   storage)
-    # Private storage for testimony videos recorded on the website. Videos
+    # Private storage for testimony videos and members' profile photos. Videos
     # upload straight from the phone with a short-lived link and only admins
     # can play them. No public access; UK South; nothing for you to type.
     LOCATION="$(az group show -n "$RG" --query location -o tsv)"
@@ -97,6 +97,8 @@ case "$SERVICE" in
     fi
     KEY="$(az storage account keys list -g "$RG" -n "$SA" --query "[0].value" -o tsv)"
     az storage container create --account-name "$SA" --account-key "$KEY" -n testimony-videos --public-access off -o none
+    # Members' profile photos (private too; shown through short-lived links).
+    az storage container create --account-name "$SA" --account-key "$KEY" -n profile-photos --public-access off -o none
     # Let the website (and only the website) upload from people's browsers.
     az storage cors clear --services b --account-name "$SA" --account-key "$KEY" -o none
     az storage cors add --services b --methods GET HEAD PUT OPTIONS \

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { PhotoAccessInterceptor } from './common/interceptors/photo-access.interceptor';
+import { PhotoStorageService } from './modules/people/photo-storage.service';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { WriteThrottlerGuard } from './common/guards/write-throttler.guard';
 import { DatabaseModule } from './database/database.module';
@@ -74,6 +76,9 @@ import { HealthModule } from './modules/health/health.module';
     // before RolesGuard evaluates @Roles() against it.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Profile photos: shown only to those allowed, never public.
+    PhotoStorageService,
+    { provide: APP_INTERCEPTOR, useClass: PhotoAccessInterceptor },
   ],
 })
 export class AppModule {}
