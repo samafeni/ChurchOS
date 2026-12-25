@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
+import { useSignedIn } from '@/lib/use-signed-in';
 
 
 export interface NavLink {
@@ -25,6 +26,9 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
   const pathname = usePathname();
   const overlay = pathname === homeHref;
   const [open, setOpen] = useState(false);
+  // Signed in: "My portal" takes them straight back, no sign-in again.
+  const signedIn = useSignedIn();
+  const account = signedIn ? { href: '/portal', label: 'My portal' } : { href: '/login', label: 'Sign in' };
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -47,16 +51,16 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
             </Link>
           ))}
           <span aria-hidden className="h-[18px] w-px bg-ivory/35" />
-          <Link href="/login" className="text-ivory/90 hover:text-ivory">
-            Sign in
+          <Link href={account.href} className="text-ivory/90 hover:text-ivory">
+            {account.label}
           </Link>
           {action}
         </nav>
 
         {/* On phones Give lives in the bottom bar, so the header button is Sign in. */}
         <div className="flex items-center gap-2.5 lg:hidden">
-          <Link href="/login" className="btn-square bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white sm:px-5 sm:py-2.5">
-            Sign in
+          <Link href={account.href} className="btn-square bg-ivory px-4 py-2 text-[15px] text-midnight hover:bg-white sm:px-5 sm:py-2.5">
+            {account.label}
           </Link>
           <button
             type="button"
@@ -74,7 +78,7 @@ export function Header({ homeHref = '/', links, action }: HeaderProps) {
 
       {open && (
         <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-midnight-ink/95 p-2 shadow-2xl backdrop-blur lg:hidden">
-          {[...links, { href: '/login', label: 'Sign in' }].map((link) => (
+          {[...links, account].map((link) => (
             <Link key={link.href} href={link.href} className="block rounded-xl px-4 py-3.5 text-[18px] text-ivory hover:bg-ivory/10">
               {link.label}
             </Link>

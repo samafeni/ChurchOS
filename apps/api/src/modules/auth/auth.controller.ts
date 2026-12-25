@@ -29,6 +29,7 @@ import { CurrentPerson } from '../../common/decorators/current-person.decorator'
 import { ParishesService } from '../parishes/parishes.service';
 
 const REFRESH_COOKIE = 'refreshToken';
+const SIGNED_IN_COOKIE = 'signedIn';
 const REFRESH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 @ApiTags('Auth')
@@ -48,6 +49,19 @@ export class AuthController {
       sameSite: 'lax',
       maxAge: REFRESH_COOKIE_MAX_AGE_MS,
     });
+    // A harmless flag the public website can read, so it shows "My portal"
+    // instead of "Sign in" without touching the (httpOnly) refresh token.
+    res.cookie(SIGNED_IN_COOKIE, '1', {
+      httpOnly: false,
+      secure: this.config.get<string>('nodeEnv') === 'production',
+      sameSite: 'lax',
+      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    });
+  }
+
+  private clearSessionCookies(res: Response) {
+    res.clearCookie(REFRESH_COOKIE);
+    res.clearCookie(SIGNED_IN_COOKIE);
   }
 
   @Public()
@@ -132,9 +146,18 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = req.cookies?.[REFRESH_COOKIE];
-    if (!token) throw new UnauthorizedException('No refresh token presented');
+    if (!token) {
+      res.clearCookie(SIGNED_IN_COOKIE);
+      throw new UnauthorizedException('No refresh token presented');
+    }
 
-    const tokens = await this.authService.refresh(token);
+    let tokens: Awaited<ReturnType<AuthService['refresh']>>;
+    try {
+      tokens = await this.authService.refresh(token);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) this.clearSessionCookies(res);
+      throw err;
+    }
     this.setRefreshCookie(res, tokens.refreshToken);
     return { accessToken: tokens.accessToken };
   }
@@ -144,7 +167,7 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = req.cookies?.[REFRESH_COOKIE];
     if (token) await this.authService.logout(token);
-    res.clearCookie(REFRESH_COOKIE);
+    this.clearSessionCookies(res);
   }
 
   @Public()

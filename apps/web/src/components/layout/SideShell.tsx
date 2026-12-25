@@ -3,7 +3,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ChevronDown, Globe, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ADMIN_NAV, allowed, NavGroup } from '@/lib/admin-nav';
@@ -114,6 +114,11 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
               className="min-w-0 sm:w-80"
             />
             <div className="ml-auto flex items-center gap-3">
+              {/* The public website, still signed in (Sign in there shows as My portal). */}
+              <Link href="/" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
+                <Globe className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Website</span>
+              </Link>
               {area === 'admin' ? (
                 <span className="hidden text-right leading-tight md:block">
                   <span className="block text-[15px] font-medium text-midnight">{person?.email}</span>
