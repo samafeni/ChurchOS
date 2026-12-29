@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
@@ -38,6 +39,7 @@ const when = (m: number, end = false) => { const a = end ? 'the end' : 'the star
 // when each opens and is due, and an optional repeat during the service.
 export function QaChecklists() {
   const { portalFetch } = usePortalApi();
+  const ask = useConfirm();
   const [data, setData] = useState<Data | null>(null);
   const [edit, setEdit] = useState<Checklist | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -68,6 +70,22 @@ export function QaChecklists() {
     }
   }
 
+  async function remove() {
+    if (!edit?.id) return;
+    if (!(await ask({ title: `Remove "${edit.name}"?`, impact: ['If it has been used, it is kept for past reports but taken out of use.', 'If it has never been used, it is deleted.'], confirmLabel: 'Remove checklist' }))) return;
+    setBusy(true);
+    try {
+      const r = await portalFetch<{ deleted: boolean }>(`/qa/checklists/${edit.id}`, { method: 'DELETE' });
+      setMsg({ ok: true, text: r.deleted ? `Deleted "${edit.name}".` : `"${edit.name}" taken out of use (kept for past reports).` });
+      setEdit(null);
+      load();
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof ApiError && err.detail ? err.detail : 'Could not remove it.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (denied) return <Container className="py-8"><p className="text-red-700">{denied}</p></Container>;
   if (!data) return <Container className="py-8"><Spinner /></Container>;
   const dept = (id: string | null) => (id ? data.departments.find((d) => d.id === id)?.name ?? 'Department' : 'QA unit');
@@ -79,9 +97,7 @@ export function QaChecklists() {
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Checklists</h1>
           <p className="mt-1 text-[15px] text-ink-soft">
-            {data.officer === false
-              ? `Your department's checklists. Add, change or reorder items as you learn what works; the QA unit sees every change.`
-              : `QA officers: ${data.officers.map((o) => `${o.firstName} ${o.lastName}`).join(', ') || 'none yet'}. Start simple and improve the lists as you learn.`}
+            {`QA officers: ${data.officers.map((o) => `${o.firstName} ${o.lastName}`).join(', ') || 'none yet'}. Only Super Admins and QA officers can change checklists; heads of department fill them in.`}
           </p>
         </div>
         {!edit && <Button type="button" onClick={() => setEdit({ ...blank, teamId: data.officer === false ? data.departments[0]?.id ?? null : null, items: [{ id: '', label: '', kind: 'CHECK' }] })}><Plus className="h-4 w-4" aria-hidden /> New checklist</Button>}
@@ -166,6 +182,7 @@ export function QaChecklists() {
             <div className="flex gap-3">
               <Button type="button" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save checklist'}</Button>
               <Button type="button" intent="ghost" onClick={() => setEdit(null)}>Cancel</Button>
+              {edit.id && <Button type="button" intent="danger" className="ml-auto" onClick={remove} disabled={busy}><Trash2 className="h-4 w-4" aria-hidden /> Remove checklist</Button>}
             </div>
           </CardBody>
         </Card>

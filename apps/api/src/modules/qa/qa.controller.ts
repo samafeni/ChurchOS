@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
@@ -59,6 +59,11 @@ export class QaController {
   @Put('checklists/:id')
   update(@CurrentPerson() p: JwtPayload, @Param('id') id: string, @Body() body: ChecklistInput) {
     return this.qa.saveChecklist(p, id, body);
+  }
+
+  @Delete('checklists/:id')
+  remove(@CurrentPerson() p: JwtPayload, @Param('id') id: string) {
+    return this.qa.deleteChecklist(p, id);
   }
 
   @Put('officers/:personId')

@@ -65,6 +65,15 @@ export class QaService {
     return Boolean(await this.prisma.qaOfficer.findUnique({ where: { personId: actor.sub } }));
   }
 
+  /**
+   * Only Super Admins and QA officers set the standard: add, edit, move or remove
+   * checklists and their items. Heads of department fill them in but can't change them.
+   */
+  async canManageChecklists(actor: Actor): Promise<boolean> {
+    if (actor.roles.includes('SUPER_ADMIN')) return true;
+    return Boolean(await this.prisma.qaOfficer.findUnique({ where: { personId: actor.sub } }));
+  }
+
   /** Departments this person leads: HOD or holding a position (deputy, secretary...). */
   async ledTeamIds(personId: string): Promise<string[]> {
     const [hod, positions] = await Promise.all([
@@ -131,7 +140,7 @@ export class QaService {
     const officer = await this.isOfficer(actor);
     const led = officer ? [] : await this.ledTeamIds(actor.sub);
     const services = await this.upcoming(now);
-    const canManage = officer || led.length > 0;
+    const canManage = await this.canManageChecklists(actor);
     const out = [];
     for (const s of services.slice(0, 4)) {
       const lists = (await this.checklistsFor(s.kind)).filter((c) => officer || (c.teamId && led.includes(c.teamId)));
@@ -349,20 +358,14 @@ export class QaService {
 
   // ── checklist set-up (QA officers) ──────────────────────────────────────
 
-  /** QA officers manage every checklist; heads of department manage their own department's. */
+  /** The checklists, for Super Admins and QA officers to manage. */
   async checklists(actor: Actor) {
-    const officer = await this.isOfficer(actor);
-    const led = officer ? [] : await this.ledTeamIds(actor.sub);
-    if (!officer && !led.length) throw new ForbiddenException('Only QA officers and heads of department can manage checklists.');
-    const rows = await this.prisma.qaChecklist.findMany({
-      where: officer ? {} : { teamId: { in: led } },
-      orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
-      include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } },
-    });
-    const teams = await this.prisma.ministryTeam.findMany({ where: { kind: 'DEPARTMENT', ...(officer ? {} : { id: { in: led } }) }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+    if (!(await this.canManageChecklists(actor))) throw new ForbiddenException('Only Super Admins and QA officers can change checklists.');
+    const rows = await this.prisma.qaChecklist.findMany({ orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }], include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } } });
+    const teams = await this.prisma.ministryTeam.findMany({ where: { kind: 'DEPARTMENT' }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
     const officers = await this.prisma.qaOfficer.findMany();
     const people = await this.prisma.person.findMany({ where: { id: { in: officers.map((o) => o.personId) } }, select: { id: true, firstName: true, lastName: true } });
-    return { officer, checklists: rows, departments: teams.map((t) => ({ id: t.id, name: t.name.trim() })), officers: people };
+    return { officer: true, checklists: rows, departments: teams.map((t) => ({ id: t.id, name: t.name.trim() })), officers: people };
   }
 
   private validate(input: ChecklistInput) {
@@ -382,14 +385,8 @@ export class QaService {
   }
 
   async saveChecklist(actor: Actor, id: string | null, input: ChecklistInput) {
+    if (!(await this.canManageChecklists(actor))) throw new ForbiddenException('Only Super Admins and QA officers can change checklists.');
     this.validate(input);
-    if (!(await this.isOfficer(actor))) {
-      // Heads of department: only their own department's checklists, and they stay with that department.
-      const led = await this.ledTeamIds(actor.sub);
-      const current = id ? await this.prisma.qaChecklist.findUnique({ where: { id }, select: { teamId: true } }) : null;
-      if (id && (!current?.teamId || !led.includes(current.teamId))) throw new ForbiddenException('You can only change your own department\'s checklists.');
-      if (!input.teamId || !led.includes(input.teamId)) throw new ForbiddenException('Choose your own department.');
-    }
     const data = {
       name: input.name.trim(),
       teamId: input.teamId || null,
@@ -426,6 +423,21 @@ export class QaService {
     if (retire.length) await this.prisma.qaChecklistItem.updateMany({ where: { id: { in: retire } }, data: { active: false } });
     await this.prisma.auditLog.create({ data: { parishId, actorPersonId: actor.sub, action: id ? 'qa.checklist.update' : 'qa.checklist.create', entityType: 'QaChecklist', entityId: checklist.id, afterJson: { ...data, items: input.items.length } } });
     return checklist;
+  }
+
+  /**
+   * Removes a checklist. One that has been used is kept for the records and
+   * reports, but taken out of use; one never used is deleted.
+   */
+  async deleteChecklist(actor: Actor, id: string) {
+    if (!(await this.canManageChecklists(actor))) throw new ForbiddenException('Only Super Admins and QA officers can change checklists.');
+    const c = await this.prisma.qaChecklist.findUnique({ where: { id }, include: { _count: { select: { runs: true } } } });
+    if (!c) throw new NotFoundException('Checklist not found.');
+    const used = c._count.runs > 0;
+    if (used) await this.prisma.qaChecklist.update({ where: { id }, data: { active: false } });
+    else await this.prisma.qaChecklist.delete({ where: { id } });
+    await this.prisma.auditLog.create({ data: { parishId: c.parishId, actorPersonId: actor.sub, action: used ? 'qa.checklist.retire' : 'qa.checklist.delete', entityType: 'QaChecklist', entityId: id, afterJson: { name: c.name } } });
+    return { ok: true, deleted: !used, retired: used };
   }
 
   async setOfficer(actor: Actor, personId: string, on: boolean) {

@@ -53,14 +53,13 @@ export function QaHome() {
         <div className="grid gap-3 sm:grid-cols-4">
           {data.services[0] && <QuickLink href={`/portal/qa/board/${data.services[0].service.id}`} icon={LayoutGrid} label="Live board" sub={data.services[0].service.name} />}
           <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="From failed checks" />
-          <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="Checklists" sub="Items, times, repeats" />
+          {data.canManage && <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="Checklists" sub="Items, times, repeats" />}
           <QuickLink href="/portal/qa/poster" icon={QrCode} label="Check-in poster" sub="QR for the door" />
         </div>
       )}
 
-      {data && !data.officer && data.canManage && (
+      {data && !data.officer && data.services.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="My department's checklists" sub="Add or change items" />
           <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="For your department" />
         </div>
       )}

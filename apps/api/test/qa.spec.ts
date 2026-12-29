@@ -228,17 +228,22 @@ describe('QA reports and department set-up', () => {
     expect(sent[1].body).toContain('Ushers: 4 on time, 1 late, 1 of 6 not checked in');
   });
 
-  it('lets a head of department change only their own checklists', async () => {
+  it('only Super Admins and QA officers can change checklists', async () => {
     const prisma: any = {
-      qaOfficer: { findUnique: jest.fn(async () => null) },
+      qaOfficer: { findUnique: jest.fn(async ({ where }: any) => (where.personId === 'qa' ? { personId: 'qa' } : null)) },
       teamMembership: { findMany: jest.fn(async () => [{ teamId: 't1' }]) },
       teamPositionHolder: { findMany: jest.fn(async () => []) },
-      qaChecklist: { findUnique: jest.fn(async ({ where }: any) => ({ teamId: where.id === 'mine' ? 't1' : 't2' })) },
+      qaChecklist: { findUnique: jest.fn(async () => ({ id: 'c', parishId: 'p', name: 'Ushers', _count: { runs: 2 } })), update: jest.fn(), delete: jest.fn() },
+      auditLog: { create: jest.fn() },
     };
     const svc = new QaService(prisma, { get: () => 's' } as any, {} as any);
     const input: any = { name: 'X', teamId: 't1', appliesTo: ['SUNDAY'], opensMinutesBefore: 60, dueMinutesBefore: 20, callMinutesBefore: 30, items: [{ label: 'a' }] };
-    const hod = { sub: 'h', roles: ['MEMBER'] as any };
-    await expect(svc.saveChecklist(hod, 'theirs', input)).rejects.toThrow(/own department/);
-    await expect(svc.saveChecklist(hod, 'mine', { ...input, teamId: 't2' })).rejects.toThrow(/own department/);
+    const hod = { sub: 'h', roles: ['WORKER'] as any };
+    const admin = { sub: 'a', roles: ['ADMIN'] as any };
+    await expect(svc.saveChecklist(hod, 'c', input)).rejects.toThrow(/Only Super Admins and QA officers/);
+    await expect(svc.saveChecklist(admin, 'c', input)).rejects.toThrow(/Only Super Admins and QA officers/);
+    await expect(svc.deleteChecklist(hod, 'c')).rejects.toThrow(/Only Super Admins and QA officers/);
+    await expect(svc.deleteChecklist({ sub: 'qa', roles: ['MEMBER'] as any }, 'c')).resolves.toMatchObject({ retired: true });
+    expect(prisma.qaChecklist.update).toHaveBeenCalledWith({ where: { id: 'c' }, data: { active: false } });
   });
 });
