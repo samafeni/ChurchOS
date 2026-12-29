@@ -93,7 +93,9 @@ export class AuthService {
     context: { ipAddress?: string; userAgent?: string },
   ): Promise<{ requires2FA: true; loginToken: string } | ({ requires2FA: false } & IssuedTokens & { person: Person })> {
     // Emails are matched regardless of capitals (Esther.Onuoha@ = esther.onuoha@).
-    const person = await this.prisma.person.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
+    const person =
+      (await this.prisma.person.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } })) ??
+      (await this.prisma.person.findFirst({ where: { alternativeEmails: { has: email.trim().toLowerCase() } } }));
     if (!person || !person.passwordHash) {
       throw new UnauthorizedException('Invalid email or password');
     }
