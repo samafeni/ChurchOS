@@ -20,6 +20,7 @@ interface MyCheck {
 }
 interface MyChecks {
   officer: boolean;
+  canManage?: boolean;
   services: { service: QaServiceRow; checks: MyCheck[] }[];
 }
 
@@ -44,7 +45,7 @@ export function QaHome() {
       <div>
         <h1 className="font-display text-2xl font-semibold text-ink">Service checks</h1>
         <p className="mt-1 text-[15px] text-ink-soft">
-          Readiness checklists for each service. Heads of department fill in their own list before it&apos;s due; the Quality Assurance unit checks and follows up.
+          Checklists for each service. Heads of department fill in their own list before it&apos;s due; the Quality Assurance unit checks and follows up. After each service, the QA unit and pastors get the full report and each head of department gets their own.
         </p>
       </div>
 
@@ -57,6 +58,12 @@ export function QaHome() {
         </div>
       )}
 
+      {data && !data.officer && data.canManage && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="My department's checklists" sub="Add or change items" />
+          <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="For your department" />
+        </div>
+      )}
       {error && <p className="text-red-700">Could not load your checks. Please refresh.</p>}
       {!data && !error && <Spinner />}
       {data && !data.services.length && (

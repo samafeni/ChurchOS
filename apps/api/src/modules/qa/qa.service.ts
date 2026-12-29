@@ -39,6 +39,7 @@ export interface ChecklistInput {
   items: { id?: string; label: string; kind?: 'CHECK' | 'YESNO'; flagOn?: boolean; urgent?: boolean }[];
 }
 
+const dayDate = (d: Date) => `${d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long' })} ${d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
 const hhmm = (d: Date) => d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
 
 /**
@@ -130,6 +131,7 @@ export class QaService {
     const officer = await this.isOfficer(actor);
     const led = officer ? [] : await this.ledTeamIds(actor.sub);
     const services = await this.upcoming(now);
+    const canManage = officer || led.length > 0;
     const out = [];
     for (const s of services.slice(0, 4)) {
       const lists = (await this.checklistsFor(s.kind)).filter((c) => officer || (c.teamId && led.includes(c.teamId)));
@@ -146,7 +148,7 @@ export class QaService {
         ),
       });
     }
-    return { officer, services: out };
+    return { officer, canManage, services: out };
   }
 
   // ── filling in a checklist ──────────────────────────────────────────────
@@ -247,6 +249,10 @@ export class QaService {
 
   async board(actor: Actor, serviceId: string, now = new Date()) {
     if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can see the board.');
+    return this.boardData(serviceId, now);
+  }
+
+  private async boardData(serviceId: string, now = new Date()) {
     const service = await this.prisma.qaService.findUnique({ where: { id: serviceId } });
     if (!service) throw new NotFoundException('Service not found.');
     const lists = await this.checklistsFor(service.kind);
@@ -261,7 +267,7 @@ export class QaService {
         const passed = run ? run.results.filter((x) => x.status !== 'FAIL' && !x.qaFailed).length : 0;
         const rated = run ? run.results.filter((x) => x.rating) : [];
         return {
-          checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt,
+          checklistId: c.id, name: c.name, teamId: c.teamId, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt,
           state: roundState(r, run, now) as RoundState,
           runId: run?.id ?? null, submittedAt: run?.submittedAt ?? null, submittedBy: run ? who.get(run.submittedById) ?? null : null,
           items: c.items.length, passed, failed: run ? run.results.length - passed : 0,
@@ -343,13 +349,20 @@ export class QaService {
 
   // ── checklist set-up (QA officers) ──────────────────────────────────────
 
+  /** QA officers manage every checklist; heads of department manage their own department's. */
   async checklists(actor: Actor) {
-    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can manage checklists.');
-    const rows = await this.prisma.qaChecklist.findMany({ orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }], include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } } });
-    const teams = await this.prisma.ministryTeam.findMany({ where: { kind: 'DEPARTMENT' }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+    const officer = await this.isOfficer(actor);
+    const led = officer ? [] : await this.ledTeamIds(actor.sub);
+    if (!officer && !led.length) throw new ForbiddenException('Only QA officers and heads of department can manage checklists.');
+    const rows = await this.prisma.qaChecklist.findMany({
+      where: officer ? {} : { teamId: { in: led } },
+      orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
+      include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } },
+    });
+    const teams = await this.prisma.ministryTeam.findMany({ where: { kind: 'DEPARTMENT', ...(officer ? {} : { id: { in: led } }) }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
     const officers = await this.prisma.qaOfficer.findMany();
     const people = await this.prisma.person.findMany({ where: { id: { in: officers.map((o) => o.personId) } }, select: { id: true, firstName: true, lastName: true } });
-    return { checklists: rows, departments: teams.map((t) => ({ id: t.id, name: t.name.trim() })), officers: people };
+    return { officer, checklists: rows, departments: teams.map((t) => ({ id: t.id, name: t.name.trim() })), officers: people };
   }
 
   private validate(input: ChecklistInput) {
@@ -369,8 +382,14 @@ export class QaService {
   }
 
   async saveChecklist(actor: Actor, id: string | null, input: ChecklistInput) {
-    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can manage checklists.');
     this.validate(input);
+    if (!(await this.isOfficer(actor))) {
+      // Heads of department: only their own department's checklists, and they stay with that department.
+      const led = await this.ledTeamIds(actor.sub);
+      const current = id ? await this.prisma.qaChecklist.findUnique({ where: { id }, select: { teamId: true } }) : null;
+      if (id && (!current?.teamId || !led.includes(current.teamId))) throw new ForbiddenException('You can only change your own department\'s checklists.');
+      if (!input.teamId || !led.includes(input.teamId)) throw new ForbiddenException('Choose your own department.');
+    }
     const data = {
       name: input.name.trim(),
       teamId: input.teamId || null,
@@ -492,6 +511,102 @@ export class QaService {
             sent++;
           }
         }
+      }
+    }
+    return sent;
+  }
+
+  // ── reports after each service ──────────────────────────────────────────
+
+  /** When a service's report goes out: 15 minutes after its last check is due (or after it ends). */
+  private async reportDueAt(service: { kind: QaServiceKind; startsAt: Date; endsAt: Date }) {
+    const lists = await this.checklistsFor(service.kind);
+    let last = service.endsAt.getTime();
+    for (const c of lists) for (const r of checklistRounds(c, service)) last = Math.max(last, r.dueAt.getTime());
+    return new Date(last + 15 * MIN);
+  }
+
+  /** The plain-text report for a service: everything (QA and pastors), or one department's part. */
+  async buildReport(serviceId: string, teamId: string | null = null, now = new Date()) {
+    const b = await this.boardData(serviceId, now);
+    const mine = (c: { teamId: string | null }) => teamId === null || c.teamId === teamId;
+    const checks = b.checks.filter(mine);
+    const fmt = (c: (typeof checks)[number]) => `${c.name}${c.round > 0 ? ` (check ${c.round + 1})` : ''}`;
+    const lines: string[] = [];
+    const section = (title: string, rows: typeof checks) => {
+      if (!rows.length) return;
+      const done = rows.filter((c) => ['done', 'verified', 'late'].includes(c.state));
+      const onTime = rows.filter((c) => ['done', 'verified'].includes(c.state));
+      lines.push(`${title}: ${done.length} of ${rows.length} done${onTime.length !== done.length ? ` (${onTime.length} on time)` : ''}.`);
+      const late = rows.filter((c) => c.state === 'late');
+      const missed = rows.filter((c) => c.state === 'overdue' || c.state === 'open' || c.state === 'upcoming');
+      if (late.length) lines.push(`  Late: ${late.map((c) => `${fmt(c)} (${c.submittedAt ? hhmm(c.submittedAt) : ''})`).join(', ')}`);
+      if (missed.length) lines.push(`  Not done: ${missed.map(fmt).join(', ')}`);
+      const short = rows.filter((c) => c.failed > 0);
+      if (short.length) lines.push(`  To follow up: ${short.map((c) => `${fmt(c)} ${c.failed}`).join(', ')}`);
+    };
+    const phase = (c: (typeof checks)[number]) => (c.anchor === 'END' ? 'after' : c.round > 0 || c.opensAt >= b.service.startsAt ? 'during' : 'before');
+    section('Before the service', checks.filter((c) => phase(c) === 'before'));
+    section('During the service', checks.filter((c) => phase(c) === 'during'));
+    section('After the service', checks.filter((c) => phase(c) === 'after'));
+
+    const depts = b.arrivals.departments.filter((d) => teamId === null || d.teamId === teamId);
+    if (depts.length && b.service.kind !== 'MIDWEEK') {
+      lines.push('', 'Punctuality (door check-in against call time):');
+      for (const d of depts) lines.push(`  ${d.team}: ${d.onTime} on time, ${d.late} late, ${d.notArrived} of ${d.members} not checked in`);
+    }
+
+    const issues = await this.prisma.qaIssue.findMany({ where: { serviceId, ...(teamId === null ? {} : { teamId }) }, orderBy: { createdAt: 'asc' } });
+    if (issues.length) {
+      lines.push('', `Needs attention (${issues.length}):`);
+      for (const i of issues) lines.push(`  - ${i.title}${i.note ? `: ${i.note}` : ''}${i.status === 'RESOLVED' ? ' (fixed)' : ''}`);
+    }
+    if (!lines.length) lines.push('No checklists for this service.');
+    const readiness = teamId === null && b.summary.readinessPercent !== null ? ` · ${b.summary.readinessPercent}% ready on time` : '';
+    return {
+      subject: `Service report: ${b.service.name}, ${dayDate(b.service.startsAt)}${readiness}`,
+      body: lines.join('\n'),
+      issues: issues.length,
+    };
+  }
+
+  /**
+   * After each service: the full report to QA officers and Super Admins, and
+   * each department's own report to its head (and position holders).
+   */
+  async sendReports(claim: (key: string) => Promise<boolean>, now = new Date()) {
+    const parishId = await this.ensureServices(now);
+    const recent = await this.prisma.qaService.findMany({ where: { parishId, endsAt: { gte: new Date(now.getTime() - 12 * 60 * MIN), lte: now } } });
+    let sent = 0;
+    for (const s of recent) {
+      const due = await this.reportDueAt(s);
+      if (now < due || now.getTime() > due.getTime() + 6 * 60 * MIN) continue;
+      if (!(await claim(`qa-report:${s.id}`))) continue;
+      const lists = await this.checklistsFor(s.kind);
+      if (!lists.length) continue;
+
+      const full = await this.buildReport(s.id, null, now);
+      const officers = await this.officerRecipients();
+      const pastors = await this.notifications.superAdmins();
+      const top = [...new Map([...officers, ...pastors].map((p) => [p.id, p])).values()];
+      await this.notifications.deliverNow(top as never, {
+        type: NotificationType.ANNOUNCEMENT, templateKey: 'qa.report', respectPreferences: false,
+        subject: full.subject,
+        body: `${full.body}\n\nLive board: ${this.site}/portal/qa/board/${s.id}`,
+      });
+      sent++;
+
+      for (const teamId of [...new Set(lists.map((c) => c.teamId).filter((t): t is string => Boolean(t)))]) {
+        const leaders = (await this.teamLeaders(teamId)).filter((l) => !top.some((t) => t.id === l.id));
+        if (!leaders.length) continue;
+        const name = (await this.teamNames([teamId])).get(teamId) ?? 'Your department';
+        const r = await this.buildReport(s.id, teamId, now);
+        await this.notifications.deliverNow(leaders, {
+          type: NotificationType.ANNOUNCEMENT, templateKey: 'qa.report.team', respectPreferences: false,
+          subject: `${name} report: ${s.name}, ${dayDate(s.startsAt)}`,
+          body: `${r.body}\n\nThank you for serving. Your checklists: ${this.site}/portal/qa`,
+        });
+        sent++;
       }
     }
     return sent;

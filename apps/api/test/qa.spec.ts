@@ -173,3 +173,72 @@ describe('QA reminders and check-in', () => {
     expect(late.onTime).toBe(false);
   });
 });
+
+describe('QA reports and department set-up', () => {
+  const svc0 = { id: 's1', parishId: 'p', kind: 'SUNDAY', name: 'Sunday service', startsAt: at('2027-01-03T10:00:00Z'), endsAt: at('2027-01-03T13:00:00Z') };
+  const row = (o: any) => ({ round: 0, anchor: 'START', opensAt: at('2027-01-03T09:00:00Z'), dueAt: at('2027-01-03T09:40:00Z'), submittedAt: null, failed: 0, ...o });
+  function make() {
+    const sent: any[] = [];
+    const prisma: any = {
+      parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
+      event: { findMany: jest.fn(async () => []) },
+      qaService: { upsert: jest.fn(), findMany: jest.fn(async () => [svc0]) },
+      qaChecklist: { findMany: jest.fn(async () => [
+        { id: 'c1', teamId: 't1', anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, items: [] },
+        { id: 'c2', teamId: null, anchor: 'END', opensMinutesBefore: 15, dueMinutesBefore: -45, repeatEveryMinutes: null, items: [] },
+      ]) },
+      qaIssue: { findMany: jest.fn(async (a: any) => [{ title: 'Ushers: Any lost or found items to report?', note: 'Blue umbrella', status: 'OPEN', teamId: 't1' }].filter((i) => !a.where.teamId || i.teamId === a.where.teamId)) },
+      qaOfficer: { findMany: jest.fn(async () => [{ personId: 'qa1' }]) },
+      teamMembership: { findMany: jest.fn(async () => [{ personId: 'hod1' }]) },
+      teamPositionHolder: { findMany: jest.fn(async () => []) },
+      ministryTeam: { findMany: jest.fn(async () => [{ id: 't1', name: 'Ushers' }]) },
+      person: { findMany: jest.fn(async (a: any) => a.where.id.in.map((id: string) => ({ id, email: `${id}@x`, firstName: id }))) },
+    };
+    const notifications: any = { superAdmins: jest.fn(async () => [{ id: 'pastor', email: 'pastor@x', firstName: 'Sam' }]), deliverNow: jest.fn(async (to: any[], m: any) => sent.push({ to: to.map((x) => x.id), subject: m.subject, body: m.body })) };
+    const svc = new QaService(prisma, { get: (k: string) => (k === 'frontendUrl' ? 'https://rccgcarlisle.org' : 's') } as any, notifications);
+    (svc as any).boardData = jest.fn(async () => ({
+      service: svc0,
+      summary: { readinessPercent: 50 },
+      checks: [
+        row({ name: 'Ushers', teamId: 't1', state: 'late', submittedAt: at('2027-01-03T09:48:00Z'), failed: 1 }),
+        row({ name: 'Praise Team', teamId: 't2', state: 'overdue' }),
+        row({ name: 'Media: after service', teamId: null, anchor: 'END', state: 'done', opensAt: at('2027-01-03T12:45:00Z') }),
+      ],
+      arrivals: { departments: [{ teamId: 't1', team: 'Ushers', onTime: 4, late: 1, notArrived: 1, members: 6 }] },
+    }));
+    return { svc, sent };
+  }
+
+  it('sends the full report to QA and the pastors, and each department its own, once', async () => {
+    const { svc, sent } = make();
+    const claimed = new Set<string>();
+    const claim = async (k: string) => (claimed.has(k) ? false : (claimed.add(k), true));
+    await svc.sendReports(claim, at('2027-01-03T13:50:00Z'));
+    expect(sent).toHaveLength(0); // last check due 13:45, report at 14:00
+    await svc.sendReports(claim, at('2027-01-03T14:01:00Z'));
+    await svc.sendReports(claim, at('2027-01-03T14:11:00Z'));
+    expect(sent.map((x) => x.to)).toEqual([['qa1', 'pastor'], ['hod1']]);
+    expect(sent[0].subject).toBe('Service report: Sunday service, Sunday 03/01/2027 · 50% ready on time');
+    expect(sent[0].body).toContain('Before the service: 1 of 2 done (0 on time).');
+    expect(sent[0].body).toContain('Not done: Praise Team');
+    expect(sent[0].body).toContain('After the service: 1 of 1 done.');
+    expect(sent[0].body).toContain('Blue umbrella');
+    expect(sent[1].subject).toBe('Ushers report: Sunday service, Sunday 03/01/2027');
+    expect(sent[1].body).not.toContain('Praise Team');
+    expect(sent[1].body).toContain('Ushers: 4 on time, 1 late, 1 of 6 not checked in');
+  });
+
+  it('lets a head of department change only their own checklists', async () => {
+    const prisma: any = {
+      qaOfficer: { findUnique: jest.fn(async () => null) },
+      teamMembership: { findMany: jest.fn(async () => [{ teamId: 't1' }]) },
+      teamPositionHolder: { findMany: jest.fn(async () => []) },
+      qaChecklist: { findUnique: jest.fn(async ({ where }: any) => ({ teamId: where.id === 'mine' ? 't1' : 't2' })) },
+    };
+    const svc = new QaService(prisma, { get: () => 's' } as any, {} as any);
+    const input: any = { name: 'X', teamId: 't1', appliesTo: ['SUNDAY'], opensMinutesBefore: 60, dueMinutesBefore: 20, callMinutesBefore: 30, items: [{ label: 'a' }] };
+    const hod = { sub: 'h', roles: ['MEMBER'] as any };
+    await expect(svc.saveChecklist(hod, 'theirs', input)).rejects.toThrow(/own department/);
+    await expect(svc.saveChecklist(hod, 'mine', { ...input, teamId: 't2' })).rejects.toThrow(/own department/);
+  });
+});

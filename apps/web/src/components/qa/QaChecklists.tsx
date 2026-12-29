@@ -23,7 +23,7 @@ interface Checklist {
   items: Item[];
 }
 interface Item { id: string; label: string; kind?: 'CHECK' | 'YESNO'; flagOn?: boolean; urgent?: boolean }
-interface Data { checklists: Checklist[]; departments: { id: string; name: string }[]; officers: { id: string; firstName: string; lastName: string }[] }
+interface Data { officer?: boolean; checklists: Checklist[]; departments: { id: string; name: string }[]; officers: { id: string; firstName: string; lastName: string }[] }
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'SUNDAY', label: 'Sunday service' },
@@ -78,9 +78,13 @@ export function QaChecklists() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink">Checklists</h1>
-          <p className="mt-1 text-[15px] text-ink-soft">QA officers: {data.officers.map((o) => `${o.firstName} ${o.lastName}`).join(', ') || 'none yet'}. Start simple and improve the lists as you learn.</p>
+          <p className="mt-1 text-[15px] text-ink-soft">
+            {data.officer === false
+              ? `Your department's checklists. Add, change or reorder items as you learn what works; the QA unit sees every change.`
+              : `QA officers: ${data.officers.map((o) => `${o.firstName} ${o.lastName}`).join(', ') || 'none yet'}. Start simple and improve the lists as you learn.`}
+          </p>
         </div>
-        {!edit && <Button type="button" onClick={() => setEdit({ ...blank, items: [{ id: '', label: '', kind: 'CHECK' }] })}><Plus className="h-4 w-4" aria-hidden /> New checklist</Button>}
+        {!edit && <Button type="button" onClick={() => setEdit({ ...blank, teamId: data.officer === false ? data.departments[0]?.id ?? null : null, items: [{ id: '', label: '', kind: 'CHECK' }] })}><Plus className="h-4 w-4" aria-hidden /> New checklist</Button>}
       </div>
       {msg && <p className={`text-[15px] ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status">{msg.text}</p>}
 
@@ -92,7 +96,7 @@ export function QaChecklists() {
             <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
               Who fills it in
               <select value={edit.teamId ?? ''} onChange={(e) => setEdit({ ...edit, teamId: e.target.value || null })} className="h-11 rounded-lg border border-ink/15 bg-white px-3 font-normal">
-                <option value="">QA unit (officers)</option>
+                {data.officer !== false && <option value="">QA unit (officers)</option>}
                 {data.departments.map((d) => <option key={d.id} value={d.id}>{d.name} (head of department)</option>)}
               </select>
             </label>

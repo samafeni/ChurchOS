@@ -167,6 +167,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (this.qa) {
         try {
           await this.qa.remind(async (key) => this.claim(key, today.date));
+          await this.qa.sendReports(async (key) => this.claim(key, today.date));
         } catch (err) {
           this.logger.warn(`QA reminders failed: ${(err as Error).message}`);
         }
