@@ -55,7 +55,14 @@ export class SmsService {
     const to = normalisePhone(sms.to);
     if (!to || !this.isConfigured) return false;
     const body = SmsService.fit(sms.body);
-    const log = await this.prisma.smsLog.create({ data: { personId: sms.personId ?? null, templateKey: sms.templateKey, body, status: MessageStatus.QUEUED } });
+    // One phone, one copy: if this exact text already went to this number in
+    // the last 6 hours (several people on the portal sharing a number), skip it.
+    const already = await this.prisma.smsLog.findFirst({
+      where: { to, body, status: { in: [MessageStatus.QUEUED, MessageStatus.SENT] }, createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) } },
+      select: { id: true },
+    });
+    if (already) return true;
+    const log = await this.prisma.smsLog.create({ data: { personId: sms.personId ?? null, templateKey: sms.templateKey, body, to, status: MessageStatus.QUEUED } });
     const t = this.config.get('twilio');
     try {
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${t.accountSid}/Messages.json`, {
