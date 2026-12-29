@@ -7,6 +7,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { londonLabel } from '../../common/time/london';
 import { arrivalOnTime, checklistRounds, roundState, serviceSlots, RoundState } from './qa-schedule';
+import { FEEDBACK_AREAS, FEEDBACK_LABELS, mean, runningOrderTiming } from './qa-score';
 
 const STAFF: RoleName[] = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN'];
 const MIN = 60_000;
@@ -449,7 +450,7 @@ export class QaService {
 
   // ── arrival check-in (door QR) ──────────────────────────────────────────
 
-  private get site(): string {
+  get site(): string {
     return (this.config.get<string>('frontendUrl') || 'https://rccgcarlisle.org').replace(/\/$/, '');
   }
 
@@ -461,7 +462,13 @@ export class QaService {
     if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can print the check-in poster.');
     const parishId = await this.parishId();
     const url = `${this.site}/checkin?k=${this.checkinKey(parishId)}`;
-    return { url, svg: await qrcode.toString(url, { type: 'svg', margin: 1, width: 600 }) };
+    const feedbackUrl = `${this.site}/how-was-it`;
+    return {
+      url,
+      svg: await qrcode.toString(url, { type: 'svg', margin: 1, width: 600 }),
+      feedbackUrl,
+      feedbackSvg: await qrcode.toString(feedbackUrl, { type: 'svg', margin: 1, width: 600 }),
+    };
   }
 
   /** A worker scanned the door QR: record their (first) arrival at the current in-person service. */
@@ -562,6 +569,24 @@ export class QaService {
     section('During the service', checks.filter((c) => phase(c) === 'during'));
     section('After the service', checks.filter((c) => phase(c) === 'after'));
 
+    // Whole-service timing and the congregation's ratings (full report only).
+    if (teamId === null) {
+      const segs = await this.prisma.qaSegment.findMany({ where: { serviceId }, orderBy: { sortOrder: 'asc' } });
+      const svcRow = await this.prisma.qaService.findUnique({ where: { id: serviceId }, select: { endedAt: true } });
+      if (segs.some((x) => x.startedAt)) {
+        const t = runningOrderTiming(b.service.startsAt, segs, svcRow?.endedAt ?? null);
+        const late = (m: number | null) => (m === null ? 'not recorded' : m <= 0 ? 'on time' : `${m} min late`);
+        lines.push('', `Timing: started ${late(t.startDelay)}; ${t.endOverrun === null ? 'end not recorded' : t.endOverrun <= 0 ? 'finished on time' : `finished ${t.endOverrun} min over`}.`);
+        const over = t.segments.filter((x) => (x.overMinutes ?? 0) >= 5);
+        if (over.length) lines.push(`  Ran over: ${over.map((x) => `${x.label} (+${x.overMinutes} min)`).join(', ')}`);
+      }
+      const fb = await this.prisma.qaFeedback.findMany({ where: { serviceId } });
+      if (fb.length) {
+        lines.push('', `Congregation feedback (${fb.length}): ${FEEDBACK_AREAS.map((a) => { const m = mean(fb.map((r) => r[a])); return m === null ? null : `${FEEDBACK_LABELS[a]} ${m}/5`; }).filter(Boolean).join(', ')}`);
+        for (const c of fb.filter((r) => r.comment).slice(0, 5)) lines.push(`  "${c.comment}"`);
+      }
+    }
+
     const depts = b.arrivals.departments.filter((d) => teamId === null || d.teamId === teamId);
     if (depts.length && b.service.kind !== 'MIDWEEK') {
       lines.push('', 'Punctuality (door check-in against call time):');
@@ -624,7 +649,7 @@ export class QaService {
     return sent;
   }
 
-  private async teamLeaders(teamId: string) {
+  async teamLeaders(teamId: string) {
     const [hod, positions] = await Promise.all([
       this.prisma.teamMembership.findMany({ where: { teamId, isHod: true }, select: { personId: true } }),
       this.prisma.teamPositionHolder.findMany({ where: { position: { teamId } }, select: { personId: true } }),
@@ -633,7 +658,7 @@ export class QaService {
     return this.prisma.person.findMany({ where: { id: { in: ids }, NOT: { email: { endsWith: '@deleted.invalid' } } }, select: { id: true, email: true, firstName: true, lastName: true } });
   }
 
-  private async officerRecipients() {
+  async officerRecipients() {
     const ids = (await this.prisma.qaOfficer.findMany()).map((o) => o.personId);
     return this.prisma.person.findMany({ where: { id: { in: ids }, NOT: { email: { endsWith: '@deleted.invalid' } } }, select: { id: true, email: true, firstName: true, lastName: true } });
   }

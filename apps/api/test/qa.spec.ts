@@ -182,7 +182,9 @@ describe('QA reports and department set-up', () => {
     const prisma: any = {
       parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
       event: { findMany: jest.fn(async () => []) },
-      qaService: { upsert: jest.fn(), findMany: jest.fn(async () => [svc0]) },
+      qaService: { upsert: jest.fn(), findMany: jest.fn(async () => [svc0]), findUnique: jest.fn(async () => ({ endedAt: null })) },
+      qaSegment: { findMany: jest.fn(async () => []) },
+      qaFeedback: { findMany: jest.fn(async () => [{ welcome: 5, worship: 4, sound: 3, cleanliness: null, timing: 4, comment: 'Lovely service' }]) },
       qaChecklist: { findMany: jest.fn(async () => [
         { id: 'c1', teamId: 't1', anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, items: [] },
         { id: 'c2', teamId: null, anchor: 'END', opensMinutesBefore: 15, dueMinutesBefore: -45, repeatEveryMinutes: null, items: [] },
@@ -223,6 +225,8 @@ describe('QA reports and department set-up', () => {
     expect(sent[0].body).toContain('Not done: Praise Team');
     expect(sent[0].body).toContain('After the service: 1 of 1 done.');
     expect(sent[0].body).toContain('Blue umbrella');
+    expect(sent[0].body).toContain('Congregation feedback (1): Welcome and seating 5/5, Worship 4/5, Sound and screens 3/5, Starting and finishing on time 4/5');
+    expect(sent[1].body).not.toContain('Congregation feedback');
     expect(sent[1].subject).toBe('Ushers report: Sunday service, Sunday 03/01/2027');
     expect(sent[1].body).not.toContain('Praise Team');
     expect(sent[1].body).toContain('Ushers: 4 on time, 1 late, 1 of 6 not checked in');

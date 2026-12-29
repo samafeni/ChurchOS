@@ -10,6 +10,7 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { churchProfile } from '@/lib/church-profile';
 import { QaHomeBanner } from '@/components/qa/QaHomeBanner';
 import { AppCard } from '@/components/app/AppCard';
+import { ServiceFeedback } from '@/components/qa/ServiceFeedback';
 import type { EventSummary } from '@churchos/shared-types';
 
 interface EnrollmentSummary {
@@ -44,7 +45,7 @@ interface ReferralSummary {
 
 export default function DashboardPage() {
   const names = useMinistryNames();
-  const { profile } = useAuth();
+  const { profile, accessToken } = useAuth();
   const { portalFetch } = usePortalApi();
 
   const [enrollments, setEnrollments] = useState<EnrollmentSummary[] | null>(null);
@@ -101,6 +102,7 @@ export default function DashboardPage() {
     <Container className="flex flex-col gap-8 py-8">
       <QaHomeBanner />
       <AppCard compact />
+      <ServiceFeedback token={accessToken} compact />
       {needsDetails && (
         <div className="rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-[15px] text-ink" role="status">
           Please add whether you are male or female and your marital status, so we can welcome you into the right fellowship.{' '}

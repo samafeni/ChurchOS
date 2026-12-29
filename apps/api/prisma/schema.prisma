@@ -1695,9 +1695,13 @@ model QaService {
   endsAt     DateTime
   eventId    String?
   createdAt  DateTime      @default(now())
+  // When the last item of the running order finished ("End service").
+  endedAt    DateTime?
   runs       QaCheckRun[]
   arrivals   QaArrival[]
   issues     QaIssue[]
+  segments   QaSegment[]
+  feedback   QaFeedback[]
 
   @@unique([parishId, kind, startsAt])
   @@index([startsAt])
@@ -1791,4 +1795,66 @@ model PushKeys {
   publicKey  String
   privateKey String
   createdAt  DateTime @default(now())
+}
+
+// The usual order of service for each kind of service (planned minutes).
+model QaProgrammeItem {
+  id        String        @id @default(uuid())
+  parishId  String
+  kind      QaServiceKind
+  label     String
+  minutes   Int
+  sortOrder Int           @default(0)
+  active    Boolean       @default(true)
+
+  @@index([parishId, kind])
+}
+
+// The running order of one service: planned length and when it actually started.
+model QaSegment {
+  id             String    @id @default(uuid())
+  serviceId      String
+  service        QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  label          String
+  plannedMinutes Int
+  sortOrder      Int       @default(0)
+  startedAt      DateTime?
+  startedById    String?
+
+  @@index([serviceId])
+}
+
+// "How was today's service?" 1-5 ratings from the congregation.
+model QaFeedback {
+  id          String    @id @default(uuid())
+  serviceId   String
+  service     QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  personId    String?
+  welcome     Int?
+  worship     Int?
+  sound       Int?
+  cleanliness Int?
+  timing      Int?
+  comment     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([serviceId])
+}
+
+// Monthly departmental scorecard: five measures scored 1-5 (worked out from the
+// checks, check-ins and feedback; QA officers can adjust any score).
+model QaScorecard {
+  id            String    @id @default(uuid())
+  parishId      String
+  teamId        String
+  month         String
+  // QA officer's scores by measure key, e.g. {"teamwork": 4}, overriding the worked-out ones.
+  overrides     Json?
+  comment       String?
+  hodResponse   String?
+  publishedAt   DateTime?
+  publishedById String?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([teamId, month])
 }

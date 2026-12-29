@@ -39,7 +39,7 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
       <Link href="/portal/qa" className="flex items-center gap-1.5 text-[15px] text-ink-soft hover:text-navy"><ArrowLeft className="h-4 w-4" aria-hidden /> Service checks</Link>
       <div>
         <h1 className="font-display text-2xl font-semibold text-ink">Live board: {b.service.name}</h1>
-        <p className="mt-1 text-[15px] text-ink-soft">{dayLabel(b.service.startsAt)} · updates every 30 seconds</p>
+        <p className="mt-1 text-[15px] text-ink-soft">{dayLabel(b.service.startsAt)} · updates every 30 seconds · <Link href={`/portal/qa/running/${b.service.id}`} className="font-medium text-navy hover:underline">Running order</Link></p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">

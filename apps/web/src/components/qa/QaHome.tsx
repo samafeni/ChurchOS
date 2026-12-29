@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardCheck, LayoutGrid, ListChecks, QrCode, Wrench } from 'lucide-react';
+import { Award, ClipboardCheck, LayoutGrid, ListChecks, ListOrdered, QrCode, Timer, Wrench } from 'lucide-react';
 import { Card, CardBody, Container, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { Anchor, dayLabel, hhmm, PHASES, phaseOf, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
@@ -50,17 +50,21 @@ export function QaHome() {
       </div>
 
       {data?.officer && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {data.services[0] && <QuickLink href={`/portal/qa/board/${data.services[0].service.id}`} icon={LayoutGrid} label="Live board" sub={data.services[0].service.name} />}
+          {data.services[0] && <QuickLink href={`/portal/qa/running/${data.services[0].service.id}`} icon={Timer} label="Running order" sub="Tap as each part starts" />}
           <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="From failed checks" />
+          <QuickLink href="/portal/qa/scorecards" icon={Award} label="Excellence scorecards" sub="Monthly, by department" />
           {data.canManage && <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="Checklists" sub="Items, times, repeats" />}
-          <QuickLink href="/portal/qa/poster" icon={QrCode} label="Check-in poster" sub="QR for the door" />
+          <QuickLink href="/portal/qa/programme" icon={ListOrdered} label="Order of service" sub="Planned timings" />
+          <QuickLink href="/portal/qa/poster" icon={QrCode} label="QR posters" sub="Check-in and feedback" />
         </div>
       )}
 
       {data && !data.officer && data.services.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
           <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="For your department" />
+          <QuickLink href="/portal/qa/scorecards" icon={Award} label="My department's scorecard" sub="Monthly excellence rating" />
         </div>
       )}
       {error && <p className="text-red-700">Could not load your checks. Please refresh.</p>}

@@ -17,6 +17,7 @@ import { alertBus } from '../../common/alerts/alert-bus';
 import { CommunityRemindersService } from './community-reminders.service';
 import { TeamsAttendanceService } from '../attendance/teams-attendance.service';
 import { QaService } from '../qa/qa.service';
+import { QaExcellenceService } from '../qa/qa-excellence.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -108,6 +109,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly reminders: CommunityRemindersService,
     @Optional() private readonly teamsAttendance?: TeamsAttendanceService,
     @Optional() private readonly qa?: QaService,
+    @Optional() private readonly qaExcellence?: QaExcellenceService,
   ) {}
 
   onApplicationBootstrap() {
@@ -168,6 +170,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
         try {
           await this.qa.remind(async (key) => this.claim(key, today.date));
           await this.qa.sendReports(async (key) => this.claim(key, today.date));
+          if (today.hour >= 9) await this.qaExcellence?.monthlyReminder(async (key) => this.claim(key, today.date));
         } catch (err) {
           this.logger.warn(`QA reminders failed: ${(err as Error).message}`);
         }

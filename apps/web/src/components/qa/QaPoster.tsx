@@ -10,10 +10,10 @@ import { ApiError } from '@/services/api-client';
 // poster works every week (it checks them in to whichever service is on).
 export function QaPoster() {
   const { portalFetch } = usePortalApi();
-  const [p, setP] = useState<{ url: string; svg: string } | null>(null);
+  const [p, setP] = useState<{ url: string; svg: string; feedbackUrl?: string; feedbackSvg?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    portalFetch<{ url: string; svg: string }>('/qa/checkin-poster').then(setP).catch((e) => setError(e instanceof ApiError && e.detail ? e.detail : 'Could not make the poster.'));
+    portalFetch<{ url: string; svg: string; feedbackUrl?: string; feedbackSvg?: string }>('/qa/checkin-poster').then(setP).catch((e) => setError(e instanceof ApiError && e.detail ? e.detail : 'Could not make the poster.'));
   }, [portalFetch]);
 
   if (error) return <Container className="py-8"><p className="text-red-700">{error}</p></Container>;
@@ -28,6 +28,15 @@ export function QaPoster() {
         <div className="w-72" dangerouslySetInnerHTML={{ __html: p.svg }} />
         <p className="text-[15px] text-ink-soft">Thank you for serving. &ldquo;Let all things be done decently and in order.&rdquo; 1 Corinthians 14:40</p>
       </div>
+      {p.feedbackSvg && (
+        <div className="flex w-full max-w-xl flex-col items-center gap-5 rounded-3xl border-4 border-brass bg-white p-10 text-center print:break-before-page print:border-0">
+          <p className="font-display text-[15px] font-semibold uppercase tracking-[0.2em] text-brass-dark">RCCG Carlisle Prayer Chapel</p>
+          <h2 className="font-display text-4xl font-semibold text-midnight">How was today&apos;s service?</h2>
+          <p className="text-lg text-ink-soft">Scan to give us a quick score. It takes 30 seconds and helps every department serve better.</p>
+          <div className="w-72" dangerouslySetInnerHTML={{ __html: p.feedbackSvg }} />
+          <p className="text-[15px] text-ink-soft">Also on the screen at the end of the service, and in the church app. {p.feedbackUrl}</p>
+        </div>
+      )}
     </Container>
   );
 }
