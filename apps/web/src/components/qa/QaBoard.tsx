@@ -6,12 +6,12 @@ import { ArrowLeft } from 'lucide-react';
 import { Card, CardBody, Container, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
-import { dayLabel, hhmm, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
+import { Anchor, dayLabel, hhmm, PHASES, phaseOf, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
 
 interface Board {
   service: QaServiceRow;
-  summary: { checks: number; readyOnTime: number; late: number; overdue: number; readinessPercent: number | null };
-  checks: { checklistId: string; name: string; team: string | null; round: number; opensAt: string; dueAt: string; state: RoundState; submittedAt: string | null; submittedBy: string | null; items: number; passed: number; failed: number; score: number | null }[];
+  summary: { checks: number; readyOnTime: number; late: number; overdue: number; readinessPercent: number | null; afterService?: number; afterServiceDone?: number };
+  checks: { checklistId: string; name: string; team: string | null; anchor?: Anchor; round: number; opensAt: string; dueAt: string; state: RoundState; submittedAt: string | null; submittedBy: string | null; items: number; passed: number; failed: number; score: number | null }[];
   arrivals: { total: number; departments: { teamId: string; team: string; members: number; onTime: number; late: number; notArrived: number; callAt: string }[] };
   issues: { id: string; title: string; note: string | null }[];
 }
@@ -48,6 +48,7 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
         <Tile label="Overdue" value={String(s.overdue)} tone={s.overdue ? 'red' : 'navy'} />
         <Tile label="Workers checked in" value={String(b.arrivals.total)} />
       </div>
+      {Boolean(s.afterService) && <p className="-mt-3 text-[15px] text-ink-soft">After the service: {s.afterServiceDone} of {s.afterService} closing-down checks done.</p>}
 
       <Card>
         <CardBody>
@@ -57,8 +58,13 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
               <thead className="text-sm text-ink-soft">
                 <tr><th className="py-2 pr-3">Checklist</th><th className="pr-3">Due</th><th className="pr-3">Status</th><th className="pr-3">Result</th><th>By</th></tr>
               </thead>
-              <tbody className="divide-y divide-ink/5">
-                {b.checks.map((c) => (
+              {PHASES.map((phase) => {
+                const rows = b.checks.filter((c) => phaseOf(c, b.service) === phase);
+                if (!rows.length) return null;
+                return (
+              <tbody key={phase} className="divide-y divide-ink/5">
+                <tr><td colSpan={5} className="pb-1 pt-4 text-[13px] font-semibold uppercase tracking-[0.12em] text-brass-dark">{phase}</td></tr>
+                {rows.map((c) => (
                   <tr key={`${c.checklistId}-${c.round}`}>
                     <td className="py-2.5 pr-3">
                       <Link href={`/portal/qa/check/${b.service.id}/${c.checklistId}?round=${c.round}`} className="font-medium text-navy hover:underline">{c.name}</Link>
@@ -71,6 +77,8 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
                   </tr>
                 ))}
               </tbody>
+                );
+              })}
             </table>
           </div>
         </CardBody>

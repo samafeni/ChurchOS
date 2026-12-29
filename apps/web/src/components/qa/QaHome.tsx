@@ -5,12 +5,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ClipboardCheck, LayoutGrid, ListChecks, QrCode, Wrench } from 'lucide-react';
 import { Card, CardBody, Container, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
-import { dayLabel, hhmm, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
+import { Anchor, dayLabel, hhmm, PHASES, phaseOf, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
 
 interface MyCheck {
   checklistId: string;
   name: string;
   team: string | null;
+  anchor?: Anchor;
   round: number;
   opensAt: string;
   dueAt: string;
@@ -73,25 +74,34 @@ export function QaHome() {
               <h2 className="font-display text-lg font-semibold text-ink">{service.name}</h2>
               <span className="text-[15px] text-ink-soft">{dayLabel(service.startsAt)}</span>
             </div>
-            <ul className="divide-y divide-ink/5">
-              {checks.map((c) => (
-                <li key={`${c.checklistId}-${c.round}`}>
-                  <Link href={`/portal/qa/check/${service.id}/${c.checklistId}?round=${c.round}`} className="flex flex-wrap items-center gap-3 py-3 hover:bg-ink/[.02]">
-                    <ClipboardCheck className="h-5 w-5 shrink-0 text-navy" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-ink">
-                        {c.name}
-                        {c.round > 0 && <span className="text-ink-soft"> · {roundLabel(c.round)}</span>}
-                      </span>
-                      <span className="block text-sm text-ink-soft">
-                        {c.team ? `${c.team} · ` : ''}opens {hhmm(c.opensAt)}, due {hhmm(c.dueAt)} · {c.items} items
-                      </span>
-                    </span>
-                    <StateBadge state={c.state} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {PHASES.map((phase) => {
+              const list = checks.filter((c) => phaseOf(c, service) === phase);
+              if (!list.length) return null;
+              return (
+                <div key={phase}>
+                  <h3 className="mt-2 text-[13px] font-semibold uppercase tracking-[0.12em] text-brass-dark">{phase}</h3>
+                  <ul className="divide-y divide-ink/5">
+                    {list.map((c) => (
+                      <li key={`${c.checklistId}-${c.round}`}>
+                        <Link href={`/portal/qa/check/${service.id}/${c.checklistId}?round=${c.round}`} className="flex flex-wrap items-center gap-3 py-3 hover:bg-ink/[.02]">
+                          <ClipboardCheck className="h-5 w-5 shrink-0 text-navy" aria-hidden />
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium text-ink">
+                              {c.name}
+                              {c.round > 0 && <span className="text-ink-soft"> · {roundLabel(c.round)}</span>}
+                            </span>
+                            <span className="block text-sm text-ink-soft">
+                              {c.team ? `${c.team} · ` : ''}opens {hhmm(c.opensAt)}, due {hhmm(c.dueAt)} · {c.items} items
+                            </span>
+                          </span>
+                          <StateBadge state={c.state} />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </CardBody>
         </Card>
       ))}

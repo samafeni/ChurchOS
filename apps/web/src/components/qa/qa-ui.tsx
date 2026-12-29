@@ -30,3 +30,11 @@ export function StateBadge({ state }: { state: RoundState }) {
 }
 
 export const roundLabel = (round: number) => (round === 0 ? 'Readiness' : `Check ${round + 1}`);
+
+export type Anchor = 'START' | 'END';
+/** Before, during or after the service, for grouping checks. */
+export function phaseOf(c: { anchor?: Anchor; round: number; opensAt: string }, service: { startsAt: string }): 'Before the service' | 'During the service' | 'After the service' {
+  if (c.anchor === 'END') return 'After the service';
+  return c.round > 0 || new Date(c.opensAt) >= new Date(service.startsAt) ? 'During the service' : 'Before the service';
+}
+export const PHASES = ['Before the service', 'During the service', 'After the service'] as const;

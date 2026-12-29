@@ -14,6 +14,7 @@ interface Checklist {
   teamId: string | null;
   appliesTo: Kind[];
   rated: boolean;
+  anchor: 'START' | 'END';
   opensMinutesBefore: number;
   dueMinutesBefore: number;
   repeatEveryMinutes: number | null;
@@ -28,9 +29,9 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'MIDWEEK', label: 'Midweek (Teams)' },
   { value: 'EVENT', label: 'Special events' },
 ];
-const blank: Checklist = { id: '', name: '', teamId: null, appliesTo: ['SUNDAY'], rated: false, opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, callMinutesBefore: 30, active: true, items: [{ id: '', label: '' }] };
+const blank: Checklist = { id: '', name: '', teamId: null, appliesTo: ['SUNDAY'], rated: false, anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, callMinutesBefore: 30, active: true, items: [{ id: '', label: '' }] };
 
-const when = (m: number) => (m === 0 ? 'at the start' : m > 0 ? `${m} min before` : `${-m} min after the start`);
+const when = (m: number, end = false) => { const a = end ? 'the end' : 'the start'; return m === 0 ? `at ${a}` : m > 0 ? `${m} min before ${a}` : `${-m} min after ${a}`; };
 
 // QA officers set up the checklists: items, department, which services,
 // when each opens and is due, and an optional repeat during the service.
@@ -103,10 +104,19 @@ export function QaChecklists() {
                 </label>
               ))}
             </fieldset>
+            <fieldset className="flex flex-wrap gap-4">
+              <legend className="mb-1.5 text-[15px] font-medium text-ink">When</legend>
+              {([['START', 'Before or during the service'], ['END', 'After the service (closing down)']] as const).map(([v, l]) => (
+                <label key={v} className="flex items-center gap-2 text-[15px]">
+                  <input type="radio" name="anchor" className="h-5 w-5" checked={edit.anchor === v} onChange={() => setEdit({ ...edit, anchor: v, ...(v === 'END' ? { opensMinutesBefore: 15, dueMinutesBefore: -45, repeatEveryMinutes: null } : { opensMinutesBefore: 60, dueMinutesBefore: 20 }) })} />
+                  {l}
+                </label>
+              ))}
+            </fieldset>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Timing label="Opens" value={edit.opensMinutesBefore} onChange={(v) => setEdit({ ...edit, opensMinutesBefore: v })} />
-              <Timing label="Due by" value={edit.dueMinutesBefore} onChange={(v) => setEdit({ ...edit, dueMinutesBefore: v })} />
-              <Input label="Repeat during the service every (minutes, blank = once)" type="number" min={10} value={edit.repeatEveryMinutes ?? ''} onChange={(e) => setEdit({ ...edit, repeatEveryMinutes: e.target.value ? Number(e.target.value) : null })} />
+              <Timing label="Opens" end={edit.anchor === 'END'} value={edit.opensMinutesBefore} onChange={(v) => setEdit({ ...edit, opensMinutesBefore: v })} />
+              <Timing label="Due by" end={edit.anchor === 'END'} value={edit.dueMinutesBefore} onChange={(v) => setEdit({ ...edit, dueMinutesBefore: v })} />
+              {edit.anchor === 'START' && <Input label="Repeat during the service every (minutes, blank = once)" type="number" min={10} value={edit.repeatEveryMinutes ?? ''} onChange={(e) => setEdit({ ...edit, repeatEveryMinutes: e.target.value ? Number(e.target.value) : null })} />}
               <Input label="Workers' call time (minutes before start)" type="number" min={0} value={edit.callMinutesBefore} onChange={(e) => setEdit({ ...edit, callMinutesBefore: Number(e.target.value || 0) })} />
             </div>
             <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" className="h-5 w-5" checked={edit.rated} onChange={(e) => setEdit({ ...edit, rated: e.target.checked })} /> Score each item 1–5 (e.g. cleanliness)</label>
@@ -145,7 +155,7 @@ export function QaChecklists() {
                 <Button type="button" intent="secondary" size="sm" onClick={() => { setEdit({ ...c, items: c.items.map((i) => ({ id: i.id, label: i.label })) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</Button>
               </div>
               <p className="text-sm text-ink-soft">
-                Opens {when(c.opensMinutesBefore)}, due {when(c.dueMinutesBefore)}{c.repeatEveryMinutes ? `, then every ${c.repeatEveryMinutes} min` : ''}{c.teamId ? ` · call time ${c.callMinutesBefore} min before` : ''}{c.rated ? ' · scored 1–5' : ''}
+                {c.anchor === 'END' ? 'After the service: opens' : 'Opens'} {when(c.opensMinutesBefore, c.anchor === 'END')}, due {when(c.dueMinutesBefore, c.anchor === 'END')}{c.repeatEveryMinutes ? `, then every ${c.repeatEveryMinutes} min` : ''}{c.teamId ? ` · call time ${c.callMinutesBefore} min before` : ''}{c.rated ? ' · scored 1–5' : ''}
               </p>
               <ol className="list-decimal pl-5 text-[15px] text-ink">
                 {c.items.map((i) => <li key={i.id}>{i.label}</li>)}
@@ -168,16 +178,17 @@ function IconBtn({ label, onClick, disabled, children }: { label: string; onClic
   return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="rounded-lg p-2 text-ink-soft hover:bg-ink/5 disabled:opacity-30">{children}</button>;
 }
 
-function Timing({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function Timing({ label, value, onChange, end = false }: { label: string; value: number; onChange: (v: number) => void; end?: boolean }) {
   const after = value < 0;
+  const of = end ? 'the end' : 'the start';
   return (
     <div className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
       {label}
       <div className="flex gap-2">
         <input type="number" min={0} value={Math.abs(value)} onChange={(e) => onChange((after ? -1 : 1) * Number(e.target.value || 0))} className="h-11 w-24 rounded-lg border border-ink/15 px-3 font-normal" aria-label={`${label} minutes`} />
         <select value={after ? 'after' : 'before'} onChange={(e) => onChange((e.target.value === 'after' ? -1 : 1) * Math.abs(value))} className="h-11 flex-1 rounded-lg border border-ink/15 bg-white px-3 font-normal" aria-label={`${label} before or after`}>
-          <option value="before">minutes before the start</option>
-          <option value="after">minutes after the start</option>
+          <option value="before">minutes before {of}</option>
+          <option value="after">minutes after {of}</option>
         </select>
       </div>
     </div>

@@ -1613,6 +1613,13 @@ enum QaServiceKind {
   EVENT
 }
 
+// What a checklist's times count from: the start of the service (readiness)
+// or its end (closing down after the service).
+enum QaAnchor {
+  START
+  END
+}
+
 enum QaItemStatus {
   PASS
   FAIL
@@ -1639,6 +1646,8 @@ model QaChecklist {
   appliesTo           QaServiceKind[] @default([SUNDAY])
   // Rate each item 1-5 (e.g. cleanliness of each area) as well as pass/fail.
   rated               Boolean         @default(false)
+  // Minutes before the anchor (negative = after it).
+  anchor              QaAnchor        @default(START)
   opensMinutesBefore  Int             @default(60)
   dueMinutesBefore    Int             @default(20)
   // Repeat during the service, e.g. toilets every 45 minutes. Empty = once.

@@ -31,6 +31,13 @@ describe('QA schedule', () => {
     expect(toilets[1].dueAt.toISOString().slice(11, 16)).toBe('11:00');
   });
 
+  it('times after-service lists from the end, without repeats', () => {
+    const service = { startsAt: at('2027-01-03T10:00:00Z'), endsAt: at('2027-01-03T13:00:00Z') };
+    const rounds = checklistRounds({ anchor: 'END', opensMinutesBefore: 15, dueMinutesBefore: -45, repeatEveryMinutes: 45 }, service);
+    expect(rounds).toHaveLength(1);
+    expect([rounds[0].opensAt.toISOString().slice(11, 16), rounds[0].dueAt.toISOString().slice(11, 16)]).toEqual(['12:45', '13:45']);
+  });
+
   it('works out the state of a check', () => {
     const r = { round: 0, opensAt: at('2027-01-03T09:00:00Z'), dueAt: at('2027-01-03T09:40:00Z') };
     expect(roundState(r, null, at('2027-01-03T08:59:00Z'))).toBe('upcoming');

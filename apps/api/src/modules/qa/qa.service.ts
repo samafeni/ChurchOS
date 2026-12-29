@@ -25,6 +25,7 @@ export interface ResultInput {
 
 export interface ChecklistInput {
   name: string;
+  anchor?: 'START' | 'END';
   teamId?: string | null;
   appliesTo: QaServiceKind[];
   rated?: boolean;
@@ -138,7 +139,7 @@ export class QaService {
         checks: lists.flatMap((c) =>
           checklistRounds(c, s).map((r) => {
             const run = runs.find((x) => x.checklistId === c.id && x.round === r.round);
-            return { checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt, state: roundState(r, run, now), items: c.items.length };
+            return { checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt, state: roundState(r, run, now), items: c.items.length };
           }),
         ),
       });
@@ -229,7 +230,7 @@ export class QaService {
         const passed = run ? run.results.filter((x) => x.status !== 'FAIL' && !x.qaFailed).length : 0;
         const rated = run ? run.results.filter((x) => x.rating) : [];
         return {
-          checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt,
+          checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt,
           state: roundState(r, run, now) as RoundState,
           runId: run?.id ?? null, submittedAt: run?.submittedAt ?? null, submittedBy: run ? who.get(run.submittedById) ?? null : null,
           items: c.items.length, passed, failed: run ? run.results.length - passed : 0,
@@ -237,8 +238,9 @@ export class QaService {
         };
       }),
     );
-    const readiness = checks.filter((c) => c.round === 0);
+    const readiness = checks.filter((c) => c.round === 0 && c.anchor === 'START');
     const ready = readiness.filter((c) => c.state === 'done' || c.state === 'verified').length;
+    const closing = checks.filter((c) => c.anchor === 'END');
 
     return {
       service,
@@ -248,6 +250,8 @@ export class QaService {
         late: readiness.filter((c) => c.state === 'late').length,
         overdue: checks.filter((c) => c.state === 'overdue').length,
         readinessPercent: readiness.length ? Math.round((ready / readiness.length) * 100) : null,
+        afterService: closing.length,
+        afterServiceDone: closing.filter((c) => c.state === 'done' || c.state === 'late' || c.state === 'verified').length,
       },
       checks,
       arrivals: await this.arrivalSummary(service, lists),
@@ -329,7 +333,8 @@ export class QaService {
     n(input.dueMinutesBefore, -600, 1440, 'when the check is due');
     if (input.dueMinutesBefore > input.opensMinutesBefore) throw new BadRequestException('The check must be due after it opens.');
     n(input.callMinutesBefore, 0, 600, 'the call time');
-    if (input.repeatEveryMinutes != null) n(input.repeatEveryMinutes, 10, 600, 'the repeat interval (10 minutes or more)');
+    if (input.anchor !== undefined && !['START', 'END'].includes(input.anchor)) throw new BadRequestException('Choose whether the times count from the start or the end of the service.');
+    if (input.repeatEveryMinutes != null && input.anchor !== 'END') n(input.repeatEveryMinutes, 10, 600, 'the repeat interval (10 minutes or more)');
   }
 
   async saveChecklist(actor: Actor, id: string | null, input: ChecklistInput) {
@@ -340,9 +345,10 @@ export class QaService {
       teamId: input.teamId || null,
       appliesTo: [...new Set(input.appliesTo)],
       rated: Boolean(input.rated),
+      anchor: input.anchor === 'END' ? ('END' as const) : ('START' as const),
       opensMinutesBefore: Math.round(input.opensMinutesBefore),
       dueMinutesBefore: Math.round(input.dueMinutesBefore),
-      repeatEveryMinutes: input.repeatEveryMinutes ? Math.round(input.repeatEveryMinutes) : null,
+      repeatEveryMinutes: input.repeatEveryMinutes && input.anchor !== 'END' ? Math.round(input.repeatEveryMinutes) : null,
       callMinutesBefore: Math.round(input.callMinutesBefore),
       active: input.active ?? true,
     };
@@ -440,7 +446,7 @@ export class QaService {
             const to = owners.length ? owners : officers;
             await this.notifications.deliverNow(to, {
               type: NotificationType.ANNOUNCEMENT, templateKey: 'qa.reminder', respectPreferences: false,
-              subject: `Readiness check due ${hhmm(r.dueAt)}: ${label}`,
+              subject: `${c.anchor === 'END' ? 'After-service' : 'Readiness'} check due ${hhmm(r.dueAt)}: ${label}`,
               body: `The ${label} checklist for ${s.name} (${londonLabel(s.startsAt)}) is due by ${hhmm(r.dueAt)}.\n\nFill it in here: ${link}`,
             });
             sent++;

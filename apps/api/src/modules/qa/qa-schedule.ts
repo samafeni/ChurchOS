@@ -58,6 +58,7 @@ export function serviceSlots(now: Date, events: SlotEvent[], fromDays = -1, toDa
 }
 
 export interface ChecklistTiming {
+  anchor?: 'START' | 'END';
   opensMinutesBefore: number;
   dueMinutesBefore: number;
   repeatEveryMinutes: number | null;
@@ -71,14 +72,15 @@ export interface Round {
 
 /**
  * When a checklist is done for a service. Round 0 opens `opensMinutesBefore`
- * the start and is due `dueMinutesBefore` it (negative = after the start).
- * With a repeat interval, round n is the same window moved n intervals on,
- * for as long as the service is still running.
+ * the anchor (the start, or for after-service lists the end) and is due
+ * `dueMinutesBefore` it (negative = after it). With a repeat interval, round
+ * n is the same window moved n intervals on, for as long as the service is
+ * still running (start-anchored lists only).
  */
 export function checklistRounds(c: ChecklistTiming, service: { startsAt: Date; endsAt: Date }): Round[] {
-  const start = service.startsAt.getTime();
-  const rounds: Round[] = [{ round: 0, opensAt: new Date(start - c.opensMinutesBefore * MIN), dueAt: new Date(start - c.dueMinutesBefore * MIN) }];
-  const every = c.repeatEveryMinutes ?? 0;
+  const anchor = (c.anchor === 'END' ? service.endsAt : service.startsAt).getTime();
+  const rounds: Round[] = [{ round: 0, opensAt: new Date(anchor - c.opensMinutesBefore * MIN), dueAt: new Date(anchor - c.dueMinutesBefore * MIN) }];
+  const every = c.anchor === 'END' ? 0 : c.repeatEveryMinutes ?? 0;
   if (every >= 10) {
     for (let n = 1; n < 50; n++) {
       const opensAt = new Date(rounds[0].opensAt.getTime() + n * every * MIN);
