@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { churchProfile } from '@/lib/church-profile';
 import { QaHomeBanner } from '@/components/qa/QaHomeBanner';
+import { AppCard } from '@/components/app/AppCard';
 import type { EventSummary } from '@churchos/shared-types';
 
 interface EnrollmentSummary {
@@ -99,6 +100,7 @@ export default function DashboardPage() {
   return (
     <Container className="flex flex-col gap-8 py-8">
       <QaHomeBanner />
+      <AppCard compact />
       {needsDetails && (
         <div className="rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-[15px] text-ink" role="status">
           Please add whether you are male or female and your marital status, so we can welcome you into the right fellowship.{' '}

@@ -7,6 +7,7 @@ import { Container, Card, CardBody, Button, Input, Spinner } from '@/components/
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { AppCard } from '@/components/app/AppCard';
 
 const NOTIFICATION_TYPES = ['FOLLOW_UP', 'TRAINING', 'PRAYER', 'GIVING', 'EVENT', 'ANNOUNCEMENT', 'BIRTHDAY_ANNIVERSARY'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PORTAL'] as const;
@@ -161,6 +162,10 @@ export default function SettingsPage() {
         </Card>
       </section>
 
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Church app</h2>
+        <AppCard />
+      </section>
       <section>
         <h2 className="mb-3 font-display text-lg font-semibold text-ink">Notification Preferences</h2>
         <Card>

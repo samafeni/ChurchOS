@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
+import { AppServiceWorker } from '@/components/app/AppServiceWorker';
 
 // Type system (2026 redesign), taken from the church's own printed flyers:
 // a bold condensed sans for headings, a sturdy sans for reading, and an
@@ -50,6 +51,14 @@ const brandFont = localFont({
 export const metadata: Metadata = {
   title: 'RCCG Carlisle Prayer Chapel',
   description: 'A Spirit-filled church for all people in Carlisle, Cumbria. Sundays at Botcherby Community Centre: Solemn Service 10am, Celebration Service 11am.',
+  applicationName: 'RCCG Carlisle',
+  // Installed on an iPhone home screen: opens full screen like an app.
+  appleWebApp: { capable: true, title: 'RCCG Carlisle', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0E1E45',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -58,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-paper font-sans text-ink">
         <ToastProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
+          <AppServiceWorker />
         </ToastProvider>
       </body>
     </html>
