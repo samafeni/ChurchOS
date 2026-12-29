@@ -1,4 +1,5 @@
 import { AttendanceModule } from '../attendance/attendance.module';
+import { QaModule } from '../qa/qa.module';
 import { Module } from '@nestjs/common';
 import { EventsModule } from '../events/events.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -14,7 +15,7 @@ import { MinistryTeamsModule } from '../ministry-teams/ministry-teams.module';
 import { WhatsAppModule } from '../assistant/whatsapp.module';
 
 @Module({
-  imports: [AttendanceModule, EventsModule, NotificationsModule, AppointmentsModule, SermonsModule, FollowUpModule, GivingModule, AssistantModule, MinistryTeamsModule, WhatsAppModule],
+  imports: [AttendanceModule, QaModule, EventsModule, NotificationsModule, AppointmentsModule, SermonsModule, FollowUpModule, GivingModule, AssistantModule, MinistryTeamsModule, WhatsAppModule],
   controllers: [CommunityPostsController],
   providers: [DailyJobsService, CommunityRemindersService],
 })

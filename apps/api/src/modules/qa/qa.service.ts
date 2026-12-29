@@ -1,0 +1,475 @@
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac, timingSafeEqual } from 'crypto';
+import * as qrcode from 'qrcode';
+import { NotificationType, QaItemStatus, QaServiceKind, RoleName } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { londonLabel } from '../../common/time/london';
+import { arrivalOnTime, checklistRounds, roundState, serviceSlots, RoundState } from './qa-schedule';
+
+const STAFF: RoleName[] = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN'];
+const MIN = 60_000;
+
+export interface Actor {
+  sub: string;
+  roles: RoleName[];
+}
+
+export interface ResultInput {
+  itemId: string;
+  status: QaItemStatus;
+  rating?: number | null;
+  note?: string | null;
+}
+
+export interface ChecklistInput {
+  name: string;
+  teamId?: string | null;
+  appliesTo: QaServiceKind[];
+  rated?: boolean;
+  opensMinutesBefore: number;
+  dueMinutesBefore: number;
+  repeatEveryMinutes?: number | null;
+  callMinutesBefore: number;
+  active?: boolean;
+  items: { id?: string; label: string }[];
+}
+
+const hhmm = (d: Date) => d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Quality Assurance (QAESD): department readiness checklists before each
+ * service, facilities checks (some repeated during the service), workers'
+ * arrival check-in and issues to fix. Heads of department fill in their own
+ * department's checklist; QA officers see everything, verify and follow up.
+ */
+@Injectable()
+export class QaService {
+  private readonly logger = new Logger(QaService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  // ── who can do what ─────────────────────────────────────────────────────
+
+  async isOfficer(actor: Actor): Promise<boolean> {
+    if (actor.roles.some((r) => STAFF.includes(r))) return true;
+    return Boolean(await this.prisma.qaOfficer.findUnique({ where: { personId: actor.sub } }));
+  }
+
+  /** Departments this person leads: HOD or holding a position (deputy, secretary...). */
+  async ledTeamIds(personId: string): Promise<string[]> {
+    const [hod, positions] = await Promise.all([
+      this.prisma.teamMembership.findMany({ where: { personId, isHod: true }, select: { teamId: true } }),
+      this.prisma.teamPositionHolder.findMany({ where: { personId }, select: { position: { select: { teamId: true } } } }),
+    ]);
+    return [...new Set([...hod.map((h) => h.teamId), ...positions.map((p) => p.position.teamId)])];
+  }
+
+  private async canFill(actor: Actor, checklist: { teamId: string | null }): Promise<boolean> {
+    if (await this.isOfficer(actor)) return true;
+    return Boolean(checklist.teamId && (await this.ledTeamIds(actor.sub)).includes(checklist.teamId));
+  }
+
+  private async parishId(): Promise<string> {
+    const s = await this.prisma.parishSettings.findFirstOrThrow({ select: { parishId: true } });
+    return s.parishId;
+  }
+
+  // ── services ────────────────────────────────────────────────────────────
+
+  /** Makes sure this week's services exist (Sunday, midweek, published events). */
+  async ensureServices(now = new Date()) {
+    const parishId = await this.parishId();
+    const events = await this.prisma.event.findMany({
+      where: { parishId, cancelledAt: null, publishState: { not: 'DRAFT' }, startsAt: { gte: new Date(now.getTime() - 2 * 86400_000), lte: new Date(now.getTime() + 10 * 86400_000) } },
+      select: { id: true, title: true, startsAt: true, endsAt: true },
+    });
+    for (const s of serviceSlots(now, events)) {
+      await this.prisma.qaService.upsert({
+        where: { parishId_kind_startsAt: { parishId, kind: s.kind, startsAt: s.startsAt } },
+        create: { parishId, kind: s.kind, name: s.name, startsAt: s.startsAt, endsAt: s.endsAt, eventId: s.eventId ?? null },
+        update: { name: s.name, endsAt: s.endsAt },
+      });
+    }
+    return parishId;
+  }
+
+  /** Services from the start of today to the next 8 days. */
+  async upcoming(now = new Date()) {
+    const parishId = await this.ensureServices(now);
+    const from = new Date(now.getTime() - 12 * 60 * MIN);
+    return this.prisma.qaService.findMany({
+      where: { parishId, endsAt: { gte: from }, startsAt: { lte: new Date(now.getTime() + 8 * 86400_000) } },
+      orderBy: { startsAt: 'asc' },
+    });
+  }
+
+  private async checklistsFor(kind: QaServiceKind) {
+    return this.prisma.qaChecklist.findMany({
+      where: { active: true, appliesTo: { has: kind } },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } },
+    });
+  }
+
+  private async teamNames(ids: (string | null)[]) {
+    const teams = await this.prisma.ministryTeam.findMany({ where: { id: { in: ids.filter((x): x is string => Boolean(x)) } }, select: { id: true, name: true } });
+    return new Map(teams.map((t) => [t.id, t.name.trim()]));
+  }
+
+  /** The checks this person can fill in for each upcoming service, with their state. */
+  async myChecks(actor: Actor, now = new Date()) {
+    const officer = await this.isOfficer(actor);
+    const led = officer ? [] : await this.ledTeamIds(actor.sub);
+    const services = await this.upcoming(now);
+    const out = [];
+    for (const s of services.slice(0, 4)) {
+      const lists = (await this.checklistsFor(s.kind)).filter((c) => officer || (c.teamId && led.includes(c.teamId)));
+      if (!lists.length) continue;
+      const runs = await this.prisma.qaCheckRun.findMany({ where: { serviceId: s.id }, select: { checklistId: true, round: true, submittedAt: true, verifiedAt: true } });
+      const names = await this.teamNames(lists.map((c) => c.teamId));
+      out.push({
+        service: s,
+        checks: lists.flatMap((c) =>
+          checklistRounds(c, s).map((r) => {
+            const run = runs.find((x) => x.checklistId === c.id && x.round === r.round);
+            return { checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt, state: roundState(r, run, now), items: c.items.length };
+          }),
+        ),
+      });
+    }
+    return { officer, services: out };
+  }
+
+  // ── filling in a checklist ──────────────────────────────────────────────
+
+  async form(actor: Actor, serviceId: string, checklistId: string, round: number, now = new Date()) {
+    const [service, checklist] = await Promise.all([
+      this.prisma.qaService.findUnique({ where: { id: serviceId } }),
+      this.prisma.qaChecklist.findUnique({ where: { id: checklistId }, include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } } }),
+    ]);
+    if (!service || !checklist) throw new NotFoundException('Check not found.');
+    if (!(await this.canFill(actor, checklist))) throw new ForbiddenException('Only the head of this department or a QA officer can fill this in.');
+    const r = checklistRounds(checklist, service).find((x) => x.round === round);
+    if (!r) throw new NotFoundException('Check not found.');
+    const run = await this.prisma.qaCheckRun.findUnique({ where: { serviceId_checklistId_round: { serviceId, checklistId, round } }, include: { results: true } });
+    const team = checklist.teamId ? (await this.teamNames([checklist.teamId])).get(checklist.teamId) ?? null : null;
+    return { service, checklist: { ...checklist, team }, round: r, state: roundState(r, run, now), run, officer: await this.isOfficer(actor) };
+  }
+
+  async submit(actor: Actor, serviceId: string, checklistId: string, round: number, results: ResultInput[], notes: string | null, now = new Date()) {
+    const f = await this.form(actor, serviceId, checklistId, round, now);
+    if (now < f.round.opensAt) throw new BadRequestException(`This check opens at ${hhmm(f.round.opensAt)}.`);
+    if (now.getTime() > f.service.endsAt.getTime() + 6 * 60 * MIN) throw new BadRequestException('This service is over; the check can no longer be changed.');
+    if (f.run?.verifiedAt) throw new BadRequestException('A QA officer has already verified this check.');
+    const items = new Map(f.checklist.items.map((i) => [i.id, i]));
+    if (!Array.isArray(results)) throw new BadRequestException('Please answer the checklist.');
+    const clean = results.filter((r) => r && items.has(r.itemId) && ['PASS', 'FAIL', 'NA'].includes(r.status)).map((r) => ({
+      itemId: r.itemId,
+      status: r.status,
+      rating: f.checklist.rated && r.status !== 'NA' && r.rating ? Math.max(1, Math.min(5, Math.round(r.rating))) : null,
+      note: typeof r.note === 'string' ? r.note.trim().slice(0, 500) || null : null,
+    }));
+    if (clean.length !== items.size) throw new BadRequestException('Please answer every item (use N/A where it does not apply).');
+    if (f.checklist.rated && clean.some((r) => r.status !== 'NA' && !r.rating)) throw new BadRequestException('Please give each area a score from 1 to 5.');
+
+    const run = await this.prisma.qaCheckRun.upsert({
+      where: { serviceId_checklistId_round: { serviceId, checklistId, round } },
+      create: { serviceId, checklistId, round, dueAt: f.round.dueAt, submittedById: actor.sub, submittedAt: now, notes: notes?.trim() || null },
+      update: { submittedById: actor.sub, notes: notes?.trim() || null },
+    });
+    await this.prisma.qaCheckResult.deleteMany({ where: { runId: run.id } });
+    await this.prisma.qaCheckResult.createMany({ data: clean.map((r) => ({ runId: run.id, ...r })) });
+
+    // Anything failed or scored 3 or less becomes an issue to fix (once).
+    const problems = clean.filter((r) => r.status === 'FAIL' || (r.rating !== null && r.rating <= 3));
+    for (const p of problems) await this.raiseIssue(f.service, f.checklist, items.get(p.itemId)!.label, p.note ?? (p.rating ? `Scored ${p.rating}/5` : null), actor.sub);
+    return { ok: true, onTime: (f.run?.submittedAt ?? now) <= f.round.dueAt, issues: problems.length };
+  }
+
+  private async raiseIssue(service: { id: string; parishId: string; name: string }, checklist: { id: string; name: string; teamId: string | null }, label: string, note: string | null, by: string) {
+    const title = `${checklist.name}: ${label}`;
+    const exists = await this.prisma.qaIssue.findFirst({ where: { serviceId: service.id, checklistId: checklist.id, title, status: 'OPEN' } });
+    if (exists) return exists;
+    return this.prisma.qaIssue.create({ data: { parishId: service.parishId, serviceId: service.id, checklistId: checklist.id, teamId: checklist.teamId, title, note, raisedById: by } });
+  }
+
+  /** A QA officer confirms a check, marking anything they found not actually done. */
+  async verify(actor: Actor, runId: string, failedItemIds: string[], note: string | null) {
+    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can verify checks.');
+    const run = await this.prisma.qaCheckRun.findUnique({ where: { id: runId }, include: { service: true, checklist: true, results: { include: { item: true } } } });
+    if (!run) throw new NotFoundException('Check not found.');
+    for (const r of run.results.filter((x) => failedItemIds.includes(x.itemId))) {
+      await this.prisma.qaCheckResult.update({ where: { id: r.id }, data: { qaFailed: true } });
+      await this.raiseIssue(run.service, run.checklist, r.item.label, note?.trim() || 'Found not done on QA check', actor.sub);
+    }
+    return this.prisma.qaCheckRun.update({ where: { id: runId }, data: { verifiedById: actor.sub, verifiedAt: new Date(), notes: [run.notes, note?.trim() ? `QA: ${note.trim()}` : null].filter(Boolean).join('\n') || null } });
+  }
+
+  // ── live board for QA officers ──────────────────────────────────────────
+
+  async board(actor: Actor, serviceId: string, now = new Date()) {
+    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can see the board.');
+    const service = await this.prisma.qaService.findUnique({ where: { id: serviceId } });
+    if (!service) throw new NotFoundException('Service not found.');
+    const lists = await this.checklistsFor(service.kind);
+    const runs = await this.prisma.qaCheckRun.findMany({ where: { serviceId }, include: { results: true } });
+    const names = await this.teamNames(lists.map((c) => c.teamId));
+    const people = await this.prisma.person.findMany({ where: { id: { in: runs.map((r) => r.submittedById) } }, select: { id: true, firstName: true, lastName: true } });
+    const who = new Map(people.map((p) => [p.id, `${p.firstName} ${p.lastName}`.trim()]));
+
+    const checks = lists.flatMap((c) =>
+      checklistRounds(c, service).map((r) => {
+        const run = runs.find((x) => x.checklistId === c.id && x.round === r.round);
+        const passed = run ? run.results.filter((x) => x.status !== 'FAIL' && !x.qaFailed).length : 0;
+        const rated = run ? run.results.filter((x) => x.rating) : [];
+        return {
+          checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt,
+          state: roundState(r, run, now) as RoundState,
+          runId: run?.id ?? null, submittedAt: run?.submittedAt ?? null, submittedBy: run ? who.get(run.submittedById) ?? null : null,
+          items: c.items.length, passed, failed: run ? run.results.length - passed : 0,
+          score: rated.length ? Math.round((rated.reduce((s, x) => s + (x.rating ?? 0), 0) / rated.length) * 10) / 10 : null,
+        };
+      }),
+    );
+    const readiness = checks.filter((c) => c.round === 0);
+    const ready = readiness.filter((c) => c.state === 'done' || c.state === 'verified').length;
+
+    return {
+      service,
+      summary: {
+        checks: readiness.length,
+        readyOnTime: ready,
+        late: readiness.filter((c) => c.state === 'late').length,
+        overdue: checks.filter((c) => c.state === 'overdue').length,
+        readinessPercent: readiness.length ? Math.round((ready / readiness.length) * 100) : null,
+      },
+      checks,
+      arrivals: await this.arrivalSummary(service, lists),
+      issues: await this.prisma.qaIssue.findMany({ where: { serviceId, status: 'OPEN' }, orderBy: { createdAt: 'asc' } }),
+    };
+  }
+
+  /** Workers' arrival against their department's call time. */
+  private async arrivalSummary(service: { id: string; startsAt: Date; kind: QaServiceKind }, lists: { teamId: string | null; callMinutesBefore: number }[]) {
+    const callByTeam = new Map<string, number>();
+    for (const c of lists) if (c.teamId) callByTeam.set(c.teamId, Math.max(callByTeam.get(c.teamId) ?? 0, c.callMinutesBefore));
+    const teamIds = [...callByTeam.keys()];
+    const [members, arrivals, names] = await Promise.all([
+      this.prisma.teamMembership.findMany({ where: { teamId: { in: teamIds } }, select: { teamId: true, personId: true } }),
+      this.prisma.qaArrival.findMany({ where: { serviceId: service.id } }),
+      this.teamNames(teamIds),
+    ]);
+    const teamsOf = new Map<string, string[]>();
+    for (const m of members) teamsOf.set(m.personId, [...(teamsOf.get(m.personId) ?? []), m.teamId]);
+    const byPerson = new Map(arrivals.map((a) => [a.personId, a]));
+    const departments = teamIds.map((teamId) => {
+      const ids = members.filter((m) => m.teamId === teamId).map((m) => m.personId);
+      let onTime = 0;
+      let late = 0;
+      for (const id of ids) {
+        const a = byPerson.get(id);
+        if (!a) continue;
+        const calls = (teamsOf.get(id) ?? []).map((t) => callByTeam.get(t) ?? 0);
+        if (arrivalOnTime(a.arrivedAt, service.startsAt, calls).onTime) onTime++;
+        else late++;
+      }
+      return { teamId, team: names.get(teamId) ?? 'Department', members: ids.length, onTime, late, notArrived: ids.length - onTime - late, callAt: new Date(service.startsAt.getTime() - (callByTeam.get(teamId) ?? 0) * MIN) };
+    });
+    return { total: arrivals.length, departments };
+  }
+
+  // ── issues ──────────────────────────────────────────────────────────────
+
+  async issues(actor: Actor, status: 'OPEN' | 'RESOLVED' = 'OPEN') {
+    const officer = await this.isOfficer(actor);
+    const led = officer ? [] : await this.ledTeamIds(actor.sub);
+    const rows = await this.prisma.qaIssue.findMany({
+      where: { status, ...(officer ? {} : { teamId: { in: led } }) },
+      orderBy: { createdAt: status === 'OPEN' ? 'asc' : 'desc' },
+      take: 200,
+      include: { service: { select: { name: true, startsAt: true } } },
+    });
+    const names = await this.teamNames(rows.map((r) => r.teamId));
+    return rows.map((r) => ({ ...r, team: r.teamId ? names.get(r.teamId) ?? null : null }));
+  }
+
+  async resolveIssue(actor: Actor, id: string, resolution: string) {
+    const issue = await this.prisma.qaIssue.findUnique({ where: { id } });
+    if (!issue) throw new NotFoundException('Issue not found.');
+    if (!(await this.isOfficer(actor)) && !(issue.teamId && (await this.ledTeamIds(actor.sub)).includes(issue.teamId))) throw new ForbiddenException('Only the department head or a QA officer can close this.');
+    return this.prisma.qaIssue.update({ where: { id }, data: { status: 'RESOLVED', resolvedById: actor.sub, resolvedAt: new Date(), resolution: resolution.trim().slice(0, 500) || 'Fixed' } });
+  }
+
+  // ── checklist set-up (QA officers) ──────────────────────────────────────
+
+  async checklists(actor: Actor) {
+    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can manage checklists.');
+    const rows = await this.prisma.qaChecklist.findMany({ orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }], include: { items: { where: { active: true }, orderBy: { sortOrder: 'asc' } } } });
+    const teams = await this.prisma.ministryTeam.findMany({ where: { kind: 'DEPARTMENT' }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+    const officers = await this.prisma.qaOfficer.findMany();
+    const people = await this.prisma.person.findMany({ where: { id: { in: officers.map((o) => o.personId) } }, select: { id: true, firstName: true, lastName: true } });
+    return { checklists: rows, departments: teams.map((t) => ({ id: t.id, name: t.name.trim() })), officers: people };
+  }
+
+  private validate(input: ChecklistInput) {
+    if (!input.name?.trim()) throw new BadRequestException('Give the checklist a name.');
+    if (!input.appliesTo?.length) throw new BadRequestException('Choose at least one kind of service.');
+    if (!Array.isArray(input.appliesTo) || input.appliesTo.some((k) => !['SUNDAY', 'MIDWEEK', 'EVENT'].includes(k))) throw new BadRequestException('Choose the services this applies to.');
+    if (!Array.isArray(input.items) || !input.items.some((i) => typeof i?.label === 'string' && i.label.trim())) throw new BadRequestException('Add at least one item.');
+    const n = (v: unknown, lo: number, hi: number, label: string) => {
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new BadRequestException(`Please check ${label}.`);
+    };
+    n(input.opensMinutesBefore, -600, 1440, 'when the check opens');
+    n(input.dueMinutesBefore, -600, 1440, 'when the check is due');
+    if (input.dueMinutesBefore > input.opensMinutesBefore) throw new BadRequestException('The check must be due after it opens.');
+    n(input.callMinutesBefore, 0, 600, 'the call time');
+    if (input.repeatEveryMinutes != null) n(input.repeatEveryMinutes, 10, 600, 'the repeat interval (10 minutes or more)');
+  }
+
+  async saveChecklist(actor: Actor, id: string | null, input: ChecklistInput) {
+    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can manage checklists.');
+    this.validate(input);
+    const data = {
+      name: input.name.trim(),
+      teamId: input.teamId || null,
+      appliesTo: [...new Set(input.appliesTo)],
+      rated: Boolean(input.rated),
+      opensMinutesBefore: Math.round(input.opensMinutesBefore),
+      dueMinutesBefore: Math.round(input.dueMinutesBefore),
+      repeatEveryMinutes: input.repeatEveryMinutes ? Math.round(input.repeatEveryMinutes) : null,
+      callMinutesBefore: Math.round(input.callMinutesBefore),
+      active: input.active ?? true,
+    };
+    const parishId = await this.parishId();
+    const checklist = id
+      ? await this.prisma.qaChecklist.update({ where: { id }, data })
+      : await this.prisma.qaChecklist.create({ data: { ...data, parishId, sortOrder: await this.prisma.qaChecklist.count() } });
+    // Items: keep the ones still listed (so past results stay linked), retire the rest.
+    const existing = await this.prisma.qaChecklistItem.findMany({ where: { checklistId: checklist.id } });
+    const keep = new Set<string>();
+    let order = 0;
+    for (const i of input.items) {
+      const label = i.label?.trim().slice(0, 200);
+      if (!label) continue;
+      const match = i.id ? existing.find((e) => e.id === i.id) : undefined;
+      if (match) {
+        keep.add(match.id);
+        await this.prisma.qaChecklistItem.update({ where: { id: match.id }, data: { label, sortOrder: order++, active: true } });
+      } else {
+        await this.prisma.qaChecklistItem.create({ data: { checklistId: checklist.id, label, sortOrder: order++ } });
+      }
+    }
+    const retire = existing.filter((e) => !keep.has(e.id) && e.active).map((e) => e.id);
+    if (retire.length) await this.prisma.qaChecklistItem.updateMany({ where: { id: { in: retire } }, data: { active: false } });
+    await this.prisma.auditLog.create({ data: { parishId, actorPersonId: actor.sub, action: id ? 'qa.checklist.update' : 'qa.checklist.create', entityType: 'QaChecklist', entityId: checklist.id, afterJson: { ...data, items: input.items.length } } });
+    return checklist;
+  }
+
+  async setOfficer(actor: Actor, personId: string, on: boolean) {
+    if (!actor.roles.includes('SUPER_ADMIN')) throw new ForbiddenException('Only a Super Admin can change QA officers.');
+    if (on) await this.prisma.qaOfficer.upsert({ where: { personId }, create: { personId }, update: {} });
+    else await this.prisma.qaOfficer.deleteMany({ where: { personId } });
+    return { ok: true };
+  }
+
+  // ── arrival check-in (door QR) ──────────────────────────────────────────
+
+  private get site(): string {
+    return (this.config.get<string>('frontendUrl') || 'https://rccgcarlisle.org').replace(/\/$/, '');
+  }
+
+  private checkinKey(parishId: string): string {
+    return createHmac('sha256', `qa-checkin:${this.config.get<string>('jwt.accessSecret') ?? ''}`).update(parishId).digest('base64url').slice(0, 16);
+  }
+
+  async checkinPoster(actor: Actor) {
+    if (!(await this.isOfficer(actor))) throw new ForbiddenException('Only QA officers can print the check-in poster.');
+    const parishId = await this.parishId();
+    const url = `${this.site}/checkin?k=${this.checkinKey(parishId)}`;
+    return { url, svg: await qrcode.toString(url, { type: 'svg', margin: 1, width: 600 }) };
+  }
+
+  /** A worker scanned the door QR: record their (first) arrival at the current in-person service. */
+  async checkin(actor: Actor, key: string, now = new Date()) {
+    const parishId = await this.ensureServices(now);
+    const expected = Buffer.from(this.checkinKey(parishId));
+    const given = Buffer.from(String(key ?? ''));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new BadRequestException('This check-in code is not valid. Please scan the poster at the door.');
+    const service = await this.prisma.qaService.findFirst({
+      where: { parishId, kind: { not: 'MIDWEEK' }, startsAt: { lte: new Date(now.getTime() + 3 * 60 * MIN) }, endsAt: { gte: now } },
+      orderBy: { startsAt: 'asc' },
+    });
+    if (!service) throw new BadRequestException('There is no service to check in to right now. Check-in opens 3 hours before a service.');
+    const arrival = await this.prisma.qaArrival.upsert({ where: { serviceId_personId: { serviceId: service.id, personId: actor.sub } }, create: { serviceId: service.id, personId: actor.sub, arrivedAt: now }, update: {} });
+    const lists = await this.checklistsFor(service.kind);
+    const teams = (await this.prisma.teamMembership.findMany({ where: { personId: actor.sub }, select: { teamId: true } })).map((t) => t.teamId);
+    const calls = lists.filter((c) => c.teamId && teams.includes(c.teamId)).map((c) => c.callMinutesBefore);
+    const { onTime, callAt } = arrivalOnTime(arrival.arrivedAt, service.startsAt, calls);
+    return { service: service.name, startsAt: service.startsAt, arrivedAt: arrival.arrivedAt, callAt, onTime, worker: calls.length > 0, already: arrival.arrivedAt < now };
+  }
+
+  // ── reminders (every 10 minutes from the daily job) ────────────────────
+
+  /**
+   * 20 minutes before a check is due (or as soon as a repeat check opens),
+   * remind the department head; when it's overdue, tell the QA officers.
+   * `claim` returns true only the first time for a key.
+   */
+  async remind(claim: (key: string) => Promise<boolean>, now = new Date()) {
+    const services = (await this.upcoming(now)).filter((s) => s.startsAt.getTime() - now.getTime() < 24 * 60 * MIN && s.endsAt.getTime() > now.getTime() - 60 * MIN);
+    if (!services.length) return 0;
+    const officers = await this.officerRecipients();
+    let sent = 0;
+    for (const s of services) {
+      const lists = await this.checklistsFor(s.kind);
+      const runs = await this.prisma.qaCheckRun.findMany({ where: { serviceId: s.id }, select: { checklistId: true, round: true } });
+      for (const c of lists) {
+        for (const r of checklistRounds(c, s)) {
+          if (runs.some((x) => x.checklistId === c.id && x.round === r.round)) continue;
+          const remindAt = r.round === 0 ? new Date(r.dueAt.getTime() - 20 * MIN) : r.opensAt;
+          const label = `${c.name}${r.round ? ` (check ${r.round + 1})` : ''}`;
+          const link = `${this.site}/portal/qa/check/${s.id}/${c.id}?round=${r.round}`;
+          if (now >= remindAt && now < r.dueAt && (await claim(`qa-remind:${s.id}:${c.id}:${r.round}`))) {
+            const owners = c.teamId ? await this.teamLeaders(c.teamId) : [];
+            const to = owners.length ? owners : officers;
+            await this.notifications.deliverNow(to, {
+              type: NotificationType.ANNOUNCEMENT, templateKey: 'qa.reminder', respectPreferences: false,
+              subject: `Readiness check due ${hhmm(r.dueAt)}: ${label}`,
+              body: `The ${label} checklist for ${s.name} (${londonLabel(s.startsAt)}) is due by ${hhmm(r.dueAt)}.\n\nFill it in here: ${link}`,
+            });
+            sent++;
+          }
+          if (now >= r.dueAt && now.getTime() < r.dueAt.getTime() + 60 * MIN && (await claim(`qa-overdue:${s.id}:${c.id}:${r.round}`))) {
+            await this.notifications.deliverNow(officers, {
+              type: NotificationType.ANNOUNCEMENT, templateKey: 'qa.overdue', respectPreferences: false,
+              subject: `Not ready: ${label}`,
+              body: `The ${label} checklist for ${s.name} was due at ${hhmm(r.dueAt)} and hasn't been filled in.\n\nLive board: ${this.site}/portal/qa/board/${s.id}`,
+            });
+            sent++;
+          }
+        }
+      }
+    }
+    return sent;
+  }
+
+  private async teamLeaders(teamId: string) {
+    const [hod, positions] = await Promise.all([
+      this.prisma.teamMembership.findMany({ where: { teamId, isHod: true }, select: { personId: true } }),
+      this.prisma.teamPositionHolder.findMany({ where: { position: { teamId } }, select: { personId: true } }),
+    ]);
+    const ids = [...new Set([...hod, ...positions].map((x) => x.personId))];
+    return this.prisma.person.findMany({ where: { id: { in: ids }, NOT: { email: { endsWith: '@deleted.invalid' } } }, select: { id: true, email: true, firstName: true, lastName: true } });
+  }
+
+  private async officerRecipients() {
+    const ids = (await this.prisma.qaOfficer.findMany()).map((o) => o.personId);
+    return this.prisma.person.findMany({ where: { id: { in: ids }, NOT: { email: { endsWith: '@deleted.invalid' } } }, select: { id: true, email: true, firstName: true, lastName: true } });
+  }
+}

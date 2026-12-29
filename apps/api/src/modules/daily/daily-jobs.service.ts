@@ -16,6 +16,7 @@ import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationsService } from '../notif
 import { alertBus } from '../../common/alerts/alert-bus';
 import { CommunityRemindersService } from './community-reminders.service';
 import { TeamsAttendanceService } from '../attendance/teams-attendance.service';
+import { QaService } from '../qa/qa.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -106,6 +107,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     private readonly whatsapp: WhatsAppService,
     private readonly reminders: CommunityRemindersService,
     @Optional() private readonly teamsAttendance?: TeamsAttendanceService,
+    @Optional() private readonly qa?: QaService,
   ) {}
 
   onApplicationBootstrap() {
@@ -160,6 +162,14 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (due && (await this.claim(`whatsapp-${due}-reminder`, today.date))) {
         const summary = await this.reminders.sendReminders(due);
         await this.prisma.dailyJobRun.update({ where: { job_runDate: { job: `whatsapp-${due}-reminder`, runDate: today.date } }, data: { summary } });
+      }
+      // Quality assurance: remind department heads before checks are due and tell QA officers about overdue ones.
+      if (this.qa) {
+        try {
+          await this.qa.remind(async (key) => this.claim(key, today.date));
+        } catch (err) {
+          this.logger.warn(`QA reminders failed: ${(err as Error).message}`);
+        }
       }
       // Midweek Teams attendance: the final report, read once the meeting is over
       // (Wednesday from 8pm, retried every 10 minutes until a report is found).

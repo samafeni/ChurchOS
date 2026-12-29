@@ -1602,3 +1602,147 @@ model PersonPhoto {
   data      Bytes
   updatedAt DateTime @updatedAt
 }
+
+// ── Quality Assurance (QAESD unit) ───────────────────────────────────────
+// Readiness and facilities checklists done before (and, for repeat checks,
+// during) every service; workers' arrival check-in; issues to fix.
+
+enum QaServiceKind {
+  SUNDAY
+  MIDWEEK
+  EVENT
+}
+
+enum QaItemStatus {
+  PASS
+  FAIL
+  NA
+}
+
+enum QaIssueStatus {
+  OPEN
+  RESOLVED
+}
+
+// People in the QA unit (QA officers): see every checklist and the live board.
+model QaOfficer {
+  personId  String   @id
+  addedAt   DateTime @default(now())
+}
+
+model QaChecklist {
+  id                  String          @id @default(uuid())
+  parishId            String
+  name                String
+  // Owning department (its HOD and position holders fill it in). Empty = QA officers fill it.
+  teamId              String?
+  appliesTo           QaServiceKind[] @default([SUNDAY])
+  // Rate each item 1-5 (e.g. cleanliness of each area) as well as pass/fail.
+  rated               Boolean         @default(false)
+  opensMinutesBefore  Int             @default(60)
+  dueMinutesBefore    Int             @default(20)
+  // Repeat during the service, e.g. toilets every 45 minutes. Empty = once.
+  repeatEveryMinutes  Int?
+  // When this department's workers should arrive (for punctuality).
+  callMinutesBefore   Int             @default(30)
+  active              Boolean         @default(true)
+  sortOrder           Int             @default(0)
+  createdAt           DateTime        @default(now())
+  items               QaChecklistItem[]
+  runs                QaCheckRun[]
+
+  @@index([parishId])
+}
+
+model QaChecklistItem {
+  id          String      @id @default(uuid())
+  checklistId String
+  checklist   QaChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  label       String
+  sortOrder   Int         @default(0)
+  active      Boolean     @default(true)
+  results     QaCheckResult[]
+}
+
+// One service or event the checks are done for.
+model QaService {
+  id         String        @id @default(uuid())
+  parishId   String
+  kind       QaServiceKind
+  name       String
+  startsAt   DateTime
+  endsAt     DateTime
+  eventId    String?
+  createdAt  DateTime      @default(now())
+  runs       QaCheckRun[]
+  arrivals   QaArrival[]
+  issues     QaIssue[]
+
+  @@unique([parishId, kind, startsAt])
+  @@index([startsAt])
+}
+
+// A checklist filled in for a service. round 0 = readiness; 1, 2... = repeat checks.
+model QaCheckRun {
+  id            String      @id @default(uuid())
+  serviceId     String
+  service       QaService   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  checklistId   String
+  checklist     QaChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  round         Int         @default(0)
+  dueAt         DateTime
+  submittedById String
+  submittedAt   DateTime    @default(now())
+  notes         String?
+  verifiedById  String?
+  verifiedAt    DateTime?
+  results       QaCheckResult[]
+
+  @@unique([serviceId, checklistId, round])
+}
+
+model QaCheckResult {
+  id      String          @id @default(uuid())
+  runId   String
+  run     QaCheckRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  itemId  String
+  item    QaChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  status  QaItemStatus
+  rating  Int?
+  note    String?
+  // A QA officer disagreed on verification.
+  qaFailed Boolean        @default(false)
+
+  @@unique([runId, itemId])
+}
+
+// A worker scanning the door QR on arrival.
+model QaArrival {
+  id        String    @id @default(uuid())
+  serviceId String
+  service   QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  personId  String
+  arrivedAt DateTime  @default(now())
+
+  @@unique([serviceId, personId])
+}
+
+// Something to fix, raised from a failed or low-rated check.
+model QaIssue {
+  id           String        @id @default(uuid())
+  parishId     String
+  serviceId    String?
+  service      QaService?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  checklistId  String?
+  teamId       String?
+  title        String
+  note         String?
+  status       QaIssueStatus @default(OPEN)
+  raisedById   String?
+  createdAt    DateTime      @default(now())
+  resolvedById String?
+  resolvedAt   DateTime?
+  resolution   String?
+
+  @@index([parishId, status])
+}
