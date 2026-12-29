@@ -321,6 +321,8 @@ model Person {
   email            String  @unique
   phone            String?
   alternativePhone String?
+  // Other email addresses for the same person (e.g. from a merged duplicate record). Sign-in works with any of them.
+  alternativeEmails String[] @default([])
   gender           Gender  @default(NOT_SPECIFIED)
   dateOfBirth      DateTime?
 

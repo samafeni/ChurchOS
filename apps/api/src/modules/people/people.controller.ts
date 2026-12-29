@@ -2,6 +2,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PeopleService } from './people.service';
+import { PeopleMergeService } from './people-merge.service';
 import { ImNewDto } from './dto/im-new.dto';
 import { MemberFormDto } from './dto/member-form.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
@@ -16,7 +17,10 @@ import { AddPartnerDto, HouseholdSizeDto, JoinHouseholdDto, SaveMyHouseholdDto, 
 @ApiTags('People')
 @Controller('people')
 export class PeopleController {
-  constructor(private readonly peopleService: PeopleService) {}
+  constructor(
+    private readonly peopleService: PeopleService,
+    private readonly merger: PeopleMergeService,
+  ) {}
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -185,6 +189,13 @@ export class PeopleController {
   @Patch(':id')
   async updateById(@Param('id') id: string, @Body() dto: UpdatePersonAdminDto, @CurrentPerson() actor: JwtPayload) {
     return this.peopleService.updateByIdAdmin(id, dto, actor.sub);
+  }
+
+  /** Super Admin: merge a duplicate record into this one (the duplicate is deleted). */
+  @Roles('SUPER_ADMIN')
+  @Post(':id/merge')
+  async merge(@Param('id') id: string, @Body() body: { duplicateId?: string }, @CurrentPerson() actor: JwtPayload) {
+    return this.merger.merge(id, String(body?.duplicateId ?? ''), actor.sub);
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
