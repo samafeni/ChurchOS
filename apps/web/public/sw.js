@@ -3,12 +3,12 @@
    - Pages and the API always come from the network: nothing personal is stored on the phone.
    - With no connection, a friendly offline page is shown.
    - Push notifications (service-check reminders and other portal messages). */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC = `rccgcpc-static-${VERSION}`;
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(STATIC).then((c) => c.addAll([OFFLINE, '/icon-192.png'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(STATIC).then((c) => c.addAll([OFFLINE, '/icon-192.png', '/images/app-lockup.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
