@@ -1,7 +1,7 @@
 import { SmsService } from '../src/modules/mail/sms.service';
 
 describe('text messages', () => {
-  const prisma: any = { smsLog: { create: jest.fn(async () => ({ id: 'l' })), update: jest.fn() } };
+  const prisma: any = { smsLog: { create: jest.fn(async () => ({ id: 'l' })), update: jest.fn(), findFirst: jest.fn(async () => null) } };
 
   it('are skipped quietly until Twilio is set up', async () => {
     const svc = new SmsService({ get: () => ({}) } as any, prisma);
@@ -19,6 +19,21 @@ describe('text messages', () => {
     expect(url).toContain('/Accounts/AC1/Messages.json');
     expect(String(init.body)).toContain('To=%2B447700900123');
     expect(prisma.smsLog.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'SENT' } }));
+  });
+
+  it('go to each phone once, even when several people share the number', async () => {
+    const sent: any[] = [];
+    const log: any[] = [];
+    const p: any = { smsLog: {
+      create: jest.fn(async (a: any) => { log.push({ ...a.data, createdAt: new Date() }); return { id: String(log.length) }; }),
+      update: jest.fn(),
+      findFirst: jest.fn(async (a: any) => log.find((l) => l.to === a.where.to && l.body === a.where.body) ?? null),
+    } };
+    (global as any).fetch = jest.fn(async (_u: string, init: any) => { sent.push(String(init.body)); return { ok: true, status: 201 }; });
+    const svc = new SmsService({ get: () => ({ accountSid: 'AC1', authToken: 'x', phoneNumber: 'RCCGCPC' }) } as any, p);
+    for (const personId of ['a', 'b', 'c']) await svc.send({ to: '07762 164220', body: 'Merry Christmas', templateKey: 't', personId });
+    await svc.send({ to: '07700 900123', body: 'Merry Christmas', templateKey: 't', personId: 'd' });
+    expect(sent).toHaveLength(2);
   });
 
   it('are kept short', () => {

@@ -1300,8 +1300,13 @@ model SmsLog {
   person      Person? @relation(fields: [personId], references: [id])
   templateKey String
   body        String
+  // The number it went to, so the same text never goes to one phone twice
+  // (e.g. two records sharing a number).
+  to          String?
   status      MessageStatus @default(QUEUED)
   createdAt   DateTime @default(now())
+
+  @@index([to, createdAt])
 }
 
 model CommunicationTemplate {
