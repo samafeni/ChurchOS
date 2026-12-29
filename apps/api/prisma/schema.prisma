@@ -1620,6 +1620,13 @@ enum QaAnchor {
   END
 }
 
+// CHECK: Done / Not done / N/A.  YESNO: a question; the answer in `flagOn`
+// needs attention (e.g. "Any lost property?" Yes).
+enum QaItemKind {
+  CHECK
+  YESNO
+}
+
 enum QaItemStatus {
   PASS
   FAIL
@@ -1668,6 +1675,11 @@ model QaChecklistItem {
   checklistId String
   checklist   QaChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
   label       String
+  kind        QaItemKind  @default(CHECK)
+  // YESNO: which answer needs attention (true = Yes).
+  flagOn      Boolean     @default(true)
+  // Tell the pastors straight away when flagged (e.g. someone unwell).
+  urgent      Boolean     @default(false)
   sortOrder   Int         @default(0)
   active      Boolean     @default(true)
   results     QaCheckResult[]
@@ -1717,6 +1729,8 @@ model QaCheckResult {
   itemId  String
   item    QaChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
   status  QaItemStatus
+  // YESNO answer.
+  answer  Boolean?
   rating  Int?
   note    String?
   // A QA officer disagreed on verification.

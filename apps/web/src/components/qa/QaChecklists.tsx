@@ -20,8 +20,9 @@ interface Checklist {
   repeatEveryMinutes: number | null;
   callMinutesBefore: number;
   active: boolean;
-  items: { id: string; label: string }[];
+  items: Item[];
 }
+interface Item { id: string; label: string; kind?: 'CHECK' | 'YESNO'; flagOn?: boolean; urgent?: boolean }
 interface Data { checklists: Checklist[]; departments: { id: string; name: string }[]; officers: { id: string; firstName: string; lastName: string }[] }
 
 const KINDS: { value: Kind; label: string }[] = [
@@ -29,7 +30,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'MIDWEEK', label: 'Midweek (Teams)' },
   { value: 'EVENT', label: 'Special events' },
 ];
-const blank: Checklist = { id: '', name: '', teamId: null, appliesTo: ['SUNDAY'], rated: false, anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, callMinutesBefore: 30, active: true, items: [{ id: '', label: '' }] };
+const blank: Checklist = { id: '', name: '', teamId: null, appliesTo: ['SUNDAY'], rated: false, anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, callMinutesBefore: 30, active: true, items: [{ id: '', label: '', kind: 'CHECK' }] };
 
 const when = (m: number, end = false) => { const a = end ? 'the end' : 'the start'; return m === 0 ? `at ${a}` : m > 0 ? `${m} min before ${a}` : `${-m} min after ${a}`; };
 
@@ -56,7 +57,7 @@ export function QaChecklists() {
     setMsg(null);
     try {
       const { id, ...body } = edit;
-      await portalFetch(id ? `/qa/checklists/${id}` : '/qa/checklists', { method: id ? 'PUT' : 'POST', body: JSON.stringify({ ...body, items: edit.items.map((i) => ({ id: i.id || undefined, label: i.label })) }) });
+      await portalFetch(id ? `/qa/checklists/${id}` : '/qa/checklists', { method: id ? 'PUT' : 'POST', body: JSON.stringify({ ...body, items: edit.items.map((i) => ({ id: i.id || undefined, label: i.label, kind: i.kind ?? 'CHECK', flagOn: i.flagOn ?? true, urgent: Boolean(i.urgent) })) }) });
       setMsg({ ok: true, text: `Saved "${edit.name}".` });
       setEdit(null);
       load();
@@ -79,7 +80,7 @@ export function QaChecklists() {
           <h1 className="font-display text-2xl font-semibold text-ink">Checklists</h1>
           <p className="mt-1 text-[15px] text-ink-soft">QA officers: {data.officers.map((o) => `${o.firstName} ${o.lastName}`).join(', ') || 'none yet'}. Start simple and improve the lists as you learn.</p>
         </div>
-        {!edit && <Button type="button" onClick={() => setEdit({ ...blank, items: [{ id: '', label: '' }] })}><Plus className="h-4 w-4" aria-hidden /> New checklist</Button>}
+        {!edit && <Button type="button" onClick={() => setEdit({ ...blank, items: [{ id: '', label: '', kind: 'CHECK' }] })}><Plus className="h-4 w-4" aria-hidden /> New checklist</Button>}
       </div>
       {msg && <p className={`text-[15px] ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status">{msg.text}</p>}
 
@@ -124,16 +125,39 @@ export function QaChecklists() {
 
             <div className="flex flex-col gap-2">
               <p className="text-[15px] font-medium text-ink">Items</p>
-              {edit.items.map((it, n) => (
-                <div key={n} className="flex items-center gap-2">
-                  <span className="w-6 text-right text-ink-soft">{n + 1}.</span>
-                  <input value={it.label} onChange={(e) => setEdit({ ...edit, items: edit.items.map((x, j) => (j === n ? { ...x, label: e.target.value } : x)) })} className="h-11 min-w-0 flex-1 rounded-lg border border-ink/15 px-3 text-[15px]" placeholder="e.g. Microphones tested" />
-                  <IconBtn label="Move up" disabled={n === 0} onClick={() => setEdit({ ...edit, items: swap(edit.items, n, n - 1) })}><ArrowUp className="h-4 w-4" /></IconBtn>
-                  <IconBtn label="Move down" disabled={n === edit.items.length - 1} onClick={() => setEdit({ ...edit, items: swap(edit.items, n, n + 1) })}><ArrowDown className="h-4 w-4" /></IconBtn>
-                  <IconBtn label="Remove" onClick={() => setEdit({ ...edit, items: edit.items.filter((_, j) => j !== n) })}><Trash2 className="h-4 w-4" /></IconBtn>
-                </div>
-              ))}
-              <div><Button type="button" intent="ghost" size="sm" onClick={() => setEdit({ ...edit, items: [...edit.items, { id: '', label: '' }] })}><Plus className="h-4 w-4" aria-hidden /> Add item</Button></div>
+              {edit.items.map((it, n) => {
+                const upd = (patch: Partial<Item>) => setEdit({ ...edit, items: edit.items.map((x, j) => (j === n ? { ...x, ...patch } : x)) });
+                return (
+                  <div key={n} className="flex flex-col gap-2 rounded-lg border border-ink/10 p-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 text-right text-ink-soft">{n + 1}.</span>
+                      <input value={it.label} onChange={(e) => upd({ label: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-ink/15 px-3 text-[15px]" placeholder={it.kind === 'YESNO' ? 'e.g. Any lost or found items to report?' : 'e.g. Microphones tested'} />
+                      <IconBtn label="Move up" disabled={n === 0} onClick={() => setEdit({ ...edit, items: swap(edit.items, n, n - 1) })}><ArrowUp className="h-4 w-4" /></IconBtn>
+                      <IconBtn label="Move down" disabled={n === edit.items.length - 1} onClick={() => setEdit({ ...edit, items: swap(edit.items, n, n + 1) })}><ArrowDown className="h-4 w-4" /></IconBtn>
+                      <IconBtn label="Remove" onClick={() => setEdit({ ...edit, items: edit.items.filter((_, j) => j !== n) })}><Trash2 className="h-4 w-4" /></IconBtn>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 pl-8 text-sm">
+                      <select value={it.kind ?? 'CHECK'} onChange={(e) => upd({ kind: e.target.value as 'CHECK' | 'YESNO', flagOn: true, urgent: false })} className="h-9 rounded-lg border border-ink/15 bg-white px-2" aria-label="Item type">
+                        <option value="CHECK">Task: Done / Not done / N/A</option>
+                        <option value="YESNO">Question: Yes / No</option>
+                      </select>
+                      {it.kind === 'YESNO' && (
+                        <>
+                          <label className="flex items-center gap-1.5">
+                            Follow up when the answer is
+                            <select value={it.flagOn === false ? 'no' : 'yes'} onChange={(e) => upd({ flagOn: e.target.value === 'yes' })} className="h-9 rounded-lg border border-ink/15 bg-white px-2">
+                              <option value="yes">Yes</option>
+                              <option value="no">No</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4" checked={Boolean(it.urgent)} onChange={(e) => upd({ urgent: e.target.checked })} /> Tell a pastor straight away</label>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              <div><Button type="button" intent="ghost" size="sm" onClick={() => setEdit({ ...edit, items: [...edit.items, { id: '', label: '', kind: 'CHECK' }] })}><Plus className="h-4 w-4" aria-hidden /> Add item</Button></div>
             </div>
             <div className="flex gap-3">
               <Button type="button" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save checklist'}</Button>
@@ -152,13 +176,13 @@ export function QaChecklists() {
                   <p className="font-semibold text-ink">{c.name}{!c.active && ' (not in use)'}</p>
                   <p className="text-sm text-ink-soft">{dept(c.teamId)} · {c.appliesTo.map((k) => KINDS.find((x) => x.value === k)?.label).join(', ')}</p>
                 </div>
-                <Button type="button" intent="secondary" size="sm" onClick={() => { setEdit({ ...c, items: c.items.map((i) => ({ id: i.id, label: i.label })) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</Button>
+                <Button type="button" intent="secondary" size="sm" onClick={() => { setEdit({ ...c, items: c.items.map((i) => ({ id: i.id, label: i.label, kind: i.kind ?? 'CHECK', flagOn: i.flagOn ?? true, urgent: Boolean(i.urgent) })) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</Button>
               </div>
               <p className="text-sm text-ink-soft">
                 {c.anchor === 'END' ? 'After the service: opens' : 'Opens'} {when(c.opensMinutesBefore, c.anchor === 'END')}, due {when(c.dueMinutesBefore, c.anchor === 'END')}{c.repeatEveryMinutes ? `, then every ${c.repeatEveryMinutes} min` : ''}{c.teamId ? ` · call time ${c.callMinutesBefore} min before` : ''}{c.rated ? ' · scored 1–5' : ''}
               </p>
               <ol className="list-decimal pl-5 text-[15px] text-ink">
-                {c.items.map((i) => <li key={i.id}>{i.label}</li>)}
+                {c.items.map((i) => <li key={i.id}>{i.label}{i.kind === 'YESNO' && <span className="text-sm text-ink-soft"> (Yes/No{i.urgent ? ', pastor alerted' : ''})</span>}</li>)}
               </ol>
             </CardBody>
           </Card>

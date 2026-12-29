@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
 import { dayLabel, hhmm, QaServiceRow, RoundState, roundLabel, StateBadge } from './qa-ui';
 
 type Status = 'PASS' | 'FAIL' | 'NA';
-interface Item { id: string; label: string }
-interface Result { itemId: string; status: Status; rating: number | null; note: string | null; qaFailed: boolean }
+interface Item { id: string; label: string; kind?: 'CHECK' | 'YESNO'; flagOn?: boolean; urgent?: boolean }
+interface Result { itemId: string; status: Status; answer: boolean | null; rating: number | null; note: string | null; qaFailed: boolean }
 interface Form {
   service: QaServiceRow;
   checklist: { id: string; name: string; team: string | null; rated: boolean; items: Item[] };
@@ -20,7 +20,7 @@ interface Form {
   run: { id: string; submittedAt: string; notes: string | null; verifiedAt: string | null; results: Result[] } | null;
   officer: boolean;
 }
-type Answer = { status: Status | null; rating: number | null; note: string };
+type Answer = { status: Status | null; answer: boolean | null; rating: number | null; note: string };
 
 const OPTIONS: { value: Status; label: string; icon: typeof Check; on: string }[] = [
   { value: 'PASS', label: 'Done', icon: Check, on: 'border-green-600 bg-green-50 text-green-800' },
@@ -46,7 +46,7 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
       const a: Record<string, Answer> = {};
       for (const i of f.checklist.items) {
         const r = f.run?.results.find((x) => x.itemId === i.id);
-        a[i.id] = { status: r?.status ?? null, rating: r?.rating ?? null, note: r?.note ?? '' };
+        a[i.id] = { status: r?.status ?? null, answer: r?.answer ?? null, rating: r?.rating ?? null, note: r?.note ?? '' };
       }
       setAnswers(a);
       setNotes(f.run?.notes ?? '');
@@ -65,7 +65,7 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
     setMsg(null);
     setBusy(true);
     try {
-      const results = form.checklist.items.map((i) => ({ itemId: i.id, status: answers[i.id]?.status, rating: answers[i.id]?.rating, note: answers[i.id]?.note || null }));
+      const results = form.checklist.items.map((i) => ({ itemId: i.id, status: answers[i.id]?.status, answer: answers[i.id]?.answer, rating: answers[i.id]?.rating, note: answers[i.id]?.note || null }));
       const r = await portalFetch<{ onTime: boolean; issues: number }>(`/qa/check/${serviceId}/${checklistId}`, { method: 'PUT', body: JSON.stringify({ round, results, notes }) });
       setMsg({ ok: true, text: `Saved${r.onTime ? ' on time' : ' (after the due time)'}.${r.issues ? ` ${r.issues} item${r.issues === 1 ? '' : 's'} sent to the QA unit to fix.` : ''}` });
       await load();
@@ -95,7 +95,11 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
 
   const locked = Boolean(form.run?.verifiedAt);
   const notOpen = form.state === 'upcoming';
-  const answered = form.checklist.items.filter((i) => answers[i.id]?.status && (!form.checklist.rated || answers[i.id].status === 'NA' || answers[i.id].rating)).length;
+  const needsNote = (i: Item) => i.kind === 'YESNO' && answers[i.id]?.answer !== null && answers[i.id]?.answer === (i.flagOn ?? true);
+  const answered = form.checklist.items.filter((i) =>
+    i.kind === 'YESNO' ? answers[i.id]?.answer !== null && answers[i.id]?.answer !== undefined && (!needsNote(i) || answers[i.id].note.trim())
+      : answers[i.id]?.status && (!form.checklist.rated || answers[i.id].status === 'NA' || answers[i.id].rating),
+  ).length;
 
   return (
     <Container className="flex max-w-3xl flex-col gap-5 py-8">
@@ -116,7 +120,9 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
       <Card>
         <CardBody className="flex flex-col divide-y divide-ink/5 p-0">
           {form.checklist.items.map((item, n) => {
-            const a = answers[item.id] ?? { status: null, rating: null, note: '' };
+            const a = answers[item.id] ?? { status: null, answer: null, rating: null, note: '' };
+            const isQ = item.kind === 'YESNO';
+            const flagged = isQ && a.answer !== null && a.answer === (item.flagOn ?? true);
             const qaFailed = form.run?.results.find((r) => r.itemId === item.id)?.qaFailed;
             return (
               <div key={item.id} className="flex flex-col gap-3 p-4">
@@ -125,6 +131,24 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
                   {item.label}
                   {qaFailed && <span className="ml-2 text-sm font-semibold text-red-700">QA: not done</span>}
                 </p>
+                {isQ ? (
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={item.label}>
+                    {([true, false] as const).map((v) => (
+                      <button
+                        key={String(v)}
+                        type="button"
+                        role="radio"
+                        aria-checked={a.answer === v}
+                        disabled={locked || notOpen}
+                        onClick={() => set(item.id, { answer: v })}
+                        className={cn('flex h-11 min-w-[96px] items-center justify-center rounded-full border px-4 text-[15px] font-semibold transition disabled:opacity-60', a.answer === v ? (v === (item.flagOn ?? true) ? 'border-gold-700 bg-gold-50 text-gold-700' : 'border-green-600 bg-green-50 text-green-800') : 'border-ink/15 bg-white text-ink-soft hover:border-ink/30')}
+                      >
+                        {v ? 'Yes' : 'No'}
+                      </button>
+                    ))}
+                    {item.urgent && <span className="self-center text-sm text-ink-soft">A pastor is told straight away</span>}
+                  </div>
+                ) : (
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={item.label}>
                   {OPTIONS.map((o) => (
                     <button
@@ -140,7 +164,8 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
                     </button>
                   ))}
                 </div>
-                {form.checklist.rated && a.status && a.status !== 'NA' && (
+                )}
+                {!isQ && form.checklist.rated && a.status && a.status !== 'NA' && (
                   <div className="flex items-center gap-1" aria-label="Score from 1 to 5">
                     <span className="mr-2 text-sm text-ink-soft">Score</span>
                     {[1, 2, 3, 4, 5].map((v) => (
@@ -151,12 +176,12 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
                     {a.rating !== null && a.rating <= 3 && <span className="ml-2 text-sm text-gold-700">3 or less goes to the issues list</span>}
                   </div>
                 )}
-                {(a.status === 'FAIL' || (a.rating !== null && a.rating <= 3) || a.note) && (
+                {(flagged || (!isQ && (a.status === 'FAIL' || (a.rating !== null && a.rating <= 3))) || a.note) && (
                   <input
                     value={a.note}
                     disabled={locked}
                     onChange={(e) => set(item.id, { note: e.target.value })}
-                    placeholder="What's wrong, or what's needed?"
+                    placeholder={flagged ? 'Please tell us more (required)' : "What's wrong, or what's needed?"}
                     className="h-11 rounded-lg border border-ink/15 px-3 text-[15px]"
                   />
                 )}
@@ -183,7 +208,7 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
           <CardBody className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink"><ShieldCheck className="h-5 w-5" aria-hidden /> QA verification</h2>
             <p className="text-[15px] text-ink-soft">Walk round and confirm. Tick anything you found was not actually done; it goes on the issues list.</p>
-            {form.checklist.items.map((i) => (
+            {form.checklist.items.filter((i) => i.kind !== 'YESNO').map((i) => (
               <label key={i.id} className="flex items-center gap-2 text-[15px]">
                 <input type="checkbox" className="h-5 w-5" checked={qaFails.includes(i.id)} onChange={(e) => setQaFails((f) => (e.target.checked ? [...f, i.id] : f.filter((x) => x !== i.id)))} />
                 {i.label}

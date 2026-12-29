@@ -72,7 +72,7 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
                     </td>
                     <td className="pr-3">{hhmm(c.dueAt)}</td>
                     <td className="pr-3"><StateBadge state={c.state} /></td>
-                    <td className="pr-3">{c.submittedAt ? <>{c.passed}/{c.items} done{c.failed ? <span className="text-red-700"> · {c.failed} not done</span> : ''}{c.score !== null ? ` · ${c.score}/5` : ''}</> : '–'}</td>
+                    <td className="pr-3">{c.submittedAt ? <>{c.passed}/{c.items} done{c.failed ? <span className="text-red-700"> · {c.failed} to follow up</span> : ''}{c.score !== null ? ` · ${c.score}/5` : ''}</> : '–'}</td>
                     <td className="text-sm text-ink-soft">{c.submittedBy ? `${c.submittedBy}, ${hhmm(c.submittedAt!)}` : ''}</td>
                   </tr>
                 ))}

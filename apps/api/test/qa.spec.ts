@@ -99,6 +99,27 @@ describe('QA checks', () => {
     await expect(svc.submit(member, 's1', 'c1', 0, [{ itemId: 'i1', status: 'PASS' }, { itemId: 'i2', status: 'NA' }], null, at('2027-01-03T09:30:00Z'))).rejects.toThrow(/score/);
   });
 
+  it('handles Yes/No questions and tells the pastors about urgent ones', async () => {
+    const { svc, issues, prisma } = make({ hodOf: ['t1'] });
+    const questions = { ...checklist, rated: false, items: [
+      { id: 'q1', label: 'Any lost or found items to report?', kind: 'YESNO', flagOn: true, urgent: false },
+      { id: 'q2', label: 'Did anyone seem unwell?', kind: 'YESNO', flagOn: true, urgent: true },
+      { id: 'q3', label: 'Was the ambience good?', kind: 'YESNO', flagOn: false, urgent: false },
+    ] };
+    prisma.qaChecklist.findUnique.mockResolvedValue(questions);
+    const alerts: string[] = [];
+    (svc as any).notifications = { alertPastors: jest.fn(async (subject: string) => alerts.push(subject)) };
+    await expect(svc.submit(member, 's1', 'c1', 0, [{ itemId: 'q1', answer: true }, { itemId: 'q2', answer: false }, { itemId: 'q3', answer: true }], null, at('2027-01-03T09:30:00Z'))).rejects.toThrow(/few words/);
+    const out = await svc.submit(member, 's1', 'c1', 0, [
+      { itemId: 'q1', answer: true, note: 'Blue umbrella' },
+      { itemId: 'q2', answer: true, note: 'Sister felt dizzy, given water' },
+      { itemId: 'q3', answer: true },
+    ], null, at('2027-01-03T09:30:00Z'));
+    expect(out.issues).toBe(2);
+    expect(issues.map((i) => i.title)).toEqual(['Facilities readiness walk: Any lost or found items to report?', 'Facilities readiness walk: Did anyone seem unwell?']);
+    expect(alerts).toEqual(['Urgent from Facilities readiness walk: Did anyone seem unwell?']);
+  });
+
   it('does not open before its time', async () => {
     const { svc } = make({ hodOf: ['t1'] });
     await expect(svc.submit(member, 's1', 'c1', 0, [], null, at('2027-01-03T08:30:00Z'))).rejects.toThrow(/opens at 09:00/);

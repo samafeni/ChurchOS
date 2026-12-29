@@ -18,7 +18,9 @@ export interface Actor {
 
 export interface ResultInput {
   itemId: string;
-  status: QaItemStatus;
+  status?: QaItemStatus;
+  // Yes / No questions.
+  answer?: boolean | null;
   rating?: number | null;
   note?: string | null;
 }
@@ -34,7 +36,7 @@ export interface ChecklistInput {
   repeatEveryMinutes?: number | null;
   callMinutesBefore: number;
   active?: boolean;
-  items: { id?: string; label: string }[];
+  items: { id?: string; label: string; kind?: 'CHECK' | 'YESNO'; flagOn?: boolean; urgent?: boolean }[];
 }
 
 const hhmm = (d: Date) => d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
@@ -170,14 +172,28 @@ export class QaService {
     if (f.run?.verifiedAt) throw new BadRequestException('A QA officer has already verified this check.');
     const items = new Map(f.checklist.items.map((i) => [i.id, i]));
     if (!Array.isArray(results)) throw new BadRequestException('Please answer the checklist.');
-    const clean = results.filter((r) => r && items.has(r.itemId) && ['PASS', 'FAIL', 'NA'].includes(r.status)).map((r) => ({
-      itemId: r.itemId,
-      status: r.status,
-      rating: f.checklist.rated && r.status !== 'NA' && r.rating ? Math.max(1, Math.min(5, Math.round(r.rating))) : null,
-      note: typeof r.note === 'string' ? r.note.trim().slice(0, 500) || null : null,
-    }));
+    const clean = results
+      .filter((r) => r && items.has(r.itemId))
+      .map((r) => {
+        const item = items.get(r.itemId)!;
+        const note = typeof r.note === 'string' ? r.note.trim().slice(0, 500) || null : null;
+        if (item.kind === 'YESNO') {
+          if (typeof r.answer !== 'boolean') return null;
+          // The answer that needs attention counts as "not done" so it is followed up.
+          return { itemId: r.itemId, status: r.answer === item.flagOn ? ('FAIL' as const) : ('PASS' as const), answer: r.answer, rating: null, note };
+        }
+        if (!r.status || !['PASS', 'FAIL', 'NA'].includes(r.status)) return null;
+        return {
+          itemId: r.itemId,
+          status: r.status,
+          answer: null,
+          rating: f.checklist.rated && r.status !== 'NA' && r.rating ? Math.max(1, Math.min(5, Math.round(r.rating))) : null,
+          note,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
     if (clean.length !== items.size) throw new BadRequestException('Please answer every item (use N/A where it does not apply).');
-    if (f.checklist.rated && clean.some((r) => r.status !== 'NA' && !r.rating)) throw new BadRequestException('Please give each area a score from 1 to 5.');
+    if (f.checklist.rated && clean.some((r) => items.get(r.itemId)!.kind !== 'YESNO' && r.status !== 'NA' && !r.rating)) throw new BadRequestException('Please give each area a score from 1 to 5.');
 
     const run = await this.prisma.qaCheckRun.upsert({
       where: { serviceId_checklistId_round: { serviceId, checklistId, round } },
@@ -188,8 +204,23 @@ export class QaService {
     await this.prisma.qaCheckResult.createMany({ data: clean.map((r) => ({ runId: run.id, ...r })) });
 
     // Anything failed or scored 3 or less becomes an issue to fix (once).
+    const flagged = (r: (typeof clean)[number]) => items.get(r.itemId)!.kind === 'YESNO' && r.status === 'FAIL';
+    if (clean.some((r) => flagged(r) && !r.note)) throw new BadRequestException('Please add a few words for each question that needs attention.');
     const problems = clean.filter((r) => r.status === 'FAIL' || (r.rating !== null && r.rating <= 3));
-    for (const p of problems) await this.raiseIssue(f.service, f.checklist, items.get(p.itemId)!.label, p.note ?? (p.rating ? `Scored ${p.rating}/5` : null), actor.sub);
+    const before = new Set((f.run?.results ?? []).filter((x) => x.status === 'FAIL').map((x) => x.itemId));
+    for (const p of problems) {
+      const item = items.get(p.itemId)!;
+      await this.raiseIssue(f.service, f.checklist, item.label, p.note ?? (p.rating ? `Scored ${p.rating}/5` : null), actor.sub);
+      // Someone unwell and the like: the pastors hear straight away (once).
+      if (item.urgent && p.status === 'FAIL' && !before.has(p.itemId)) {
+        await this.notifications.alertPastors(
+          `Urgent from ${f.checklist.name}: ${item.label}`,
+          `${f.service.name}, ${londonLabel(f.service.startsAt)}\n\n${item.label}\nAnswer: ${p.answer ? 'Yes' : 'No'}\n${p.note ?? ''}`,
+          `${this.site}/portal/qa/check/${serviceId}/${checklistId}?round=${round}`,
+          NotificationType.FOLLOW_UP,
+        );
+      }
+    }
     return { ok: true, onTime: (f.run?.submittedAt ?? now) <= f.round.dueAt, issues: problems.length };
   }
 
@@ -364,11 +395,12 @@ export class QaService {
       const label = i.label?.trim().slice(0, 200);
       if (!label) continue;
       const match = i.id ? existing.find((e) => e.id === i.id) : undefined;
+      const extra = { kind: i.kind === 'YESNO' ? ('YESNO' as const) : ('CHECK' as const), flagOn: i.flagOn !== false, urgent: i.kind === 'YESNO' && Boolean(i.urgent) };
       if (match) {
         keep.add(match.id);
-        await this.prisma.qaChecklistItem.update({ where: { id: match.id }, data: { label, sortOrder: order++, active: true } });
+        await this.prisma.qaChecklistItem.update({ where: { id: match.id }, data: { label, ...extra, sortOrder: order++, active: true } });
       } else {
-        await this.prisma.qaChecklistItem.create({ data: { checklistId: checklist.id, label, sortOrder: order++ } });
+        await this.prisma.qaChecklistItem.create({ data: { checklistId: checklist.id, label, ...extra, sortOrder: order++ } });
       }
     }
     const retire = existing.filter((e) => !keep.has(e.id) && e.active).map((e) => e.id);
