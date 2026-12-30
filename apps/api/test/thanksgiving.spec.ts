@@ -1,4 +1,4 @@
-import { familyLabel, SEASON, ThanksgivingService } from '../src/modules/thanksgiving/thanksgiving.service';
+import { familyLabel, sameFamily, SEASON, ThanksgivingService } from '../src/modules/thanksgiving/thanksgiving.service';
 
 const at = (iso: string) => new Date(iso);
 
@@ -88,5 +88,10 @@ describe('Family thanksgiving', () => {
     // On WhatsApp, a known member's booking links to their household.
     const w = await svc.book({ sunday: '2027-02-14', familyName: 'Adewale', personId: 'dad', reason: 'NEW_YEAR' }, 'WHATSAPP', null, now);
     expect(w.already).toBe(true);
+    // Booking for a friend's family on WhatsApp doesn't touch the sender's household.
+    const f = await svc.book({ sunday: '2027-03-07', familyName: 'Kayode', personId: 'dad', reason: 'BIRTHDAY' }, 'WHATSAPP', null, now);
+    expect(f.booking.familyId).toBeNull();
+    expect(rows.filter((r) => !r.cancelledAt).map((r) => r.sunday)).toEqual(['2027-02-14', '2027-03-07']);
+    expect([sameFamily('Odukoya', 'The Odukoyas'), sameFamily('Adewale household', 'adewale family'), sameFamily('Ade', 'Adewale')]).toEqual([true, true, false]);
   });
 });

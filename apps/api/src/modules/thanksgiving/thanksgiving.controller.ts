@@ -6,6 +6,8 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { BookingInput, ThanksgivingService } from './thanksgiving.service';
 
+const STAFF: string[] = ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'];
+
 @ApiTags('Family thanksgiving')
 @Controller('thanksgiving')
 export class ThanksgivingController {
@@ -20,19 +22,23 @@ export class ThanksgivingController {
     return this.t.mine(p.sub);
   }
 
-  /** Registered families by name, for the picker (names only). */
+  /** Registered families by name, for the staff picker (names only). */
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Get('families')
   families(@Query('q') q?: string) {
     return this.t.families(q ?? '');
   }
 
-  // Members pick a registered family (their own by default): families appear
-  // on the list once their household is set up on the portal.
+  // Members book for their own registered household only (so nobody can move
+  // another family's Sunday); staff may book for any family.
   @Post('mine')
   async bookMine(@CurrentPerson() p: JwtPayload, @Body() body: BookingInput) {
     const me = await this.prisma.person.findUnique({ where: { id: p.sub }, select: { firstName: true, lastName: true, phone: true, email: true } });
-    const familyId = body.familyId || (await this.t.familyOf(p.sub))?.id;
-    if (!familyId) throw new BadRequestException('Please pick your family from the list. If it is not there, set up your household on your profile first.');
+    const staff = p.roles.some((r) => STAFF.includes(r));
+    const own = (await this.t.familyOf(p.sub))?.id;
+    const familyId = staff ? body.familyId || own : own;
+    if (!familyId) throw new BadRequestException('Please set up your household on your profile first, then book your family\'s Sunday.');
+    if (!staff && body.familyId && body.familyId !== own) throw new BadRequestException('You can book for your own household. To book for another family, ask them to book, or tell the pastors.');
     return this.t.book({ ...body, familyId, familyName: '', contactName: `${me?.firstName ?? ''} ${me?.lastName ?? ''}`.trim(), phone: me?.phone, email: me?.email, personId: p.sub }, 'PORTAL');
   }
 

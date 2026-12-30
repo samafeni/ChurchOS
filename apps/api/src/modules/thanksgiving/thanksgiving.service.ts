@@ -57,6 +57,13 @@ export const sundayLabel = (d: string) => {
 /** "Odukoya" from a household name like "Odukoya household". */
 export const surnameOf = (householdName: string) => householdName.trim().replace(/\s+(household|family|families)$/i, '').replace(/^the\s+/i, '');
 
+/** "The Odukoyas", "odukoya family" and "Odukoya" are the same family. */
+export function sameFamily(a: string, b: string): boolean {
+  const n = (x: string) => x.trim().toLowerCase().replace(/^the\s+/, '').replace(/\s+(household|family|families)$/, '');
+  const [x, y] = [n(a), n(b)];
+  return x === y || x === y.replace(/s$/, '') || y === x.replace(/s$/, '');
+}
+
 /** "the Odukoya family" from "Odukoya", "Odukoya family" or "The Odukoyas". */
 export function familyLabel(name: string): string {
   const n = name.trim().replace(/\s+/g, ' ').replace(/^the\s+/i, '');
@@ -135,7 +142,11 @@ export class ThanksgivingService {
     if (source !== 'STAFF' && (sunday < SEASON.from || sunday > SEASON.to)) throw new BadRequestException('Family thanksgiving Sundays are from January to March 2027.');
 
     const parishId = await this.parishId();
-    if (!familyId && input.personId) familyId = (await this.familyOf(input.personId))?.id ?? null;
+    if (!familyId && input.personId) {
+      // Link to the sender's own household only when it is their family (not a friend's).
+      const own = await this.familyOf(input.personId);
+      if (own && sameFamily(own.surname, familyName)) familyId = own.id;
+    }
     const same = await this.prisma.familyThanksgiving.findFirst({ where: { sunday, cancelledAt: null, OR: [{ familyName: { equals: familyName, mode: 'insensitive' } }, ...(familyId ? [{ familyId }] : [])] } });
     if (same) return { booking: same, already: true };
     // A family moving to another Sunday: their earlier request (same contact) is replaced.

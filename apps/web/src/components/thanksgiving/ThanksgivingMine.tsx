@@ -5,16 +5,19 @@ import Link from 'next/link';
 import { HeartHandshake } from 'lucide-react';
 import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
+import { useAuth } from '@/lib/auth-context';
 import { ApiError } from '@/services/api-client';
 import { FamilyPicker, PickedFamily } from './FamilyPicker';
 import { Booking, familyLabel, REASONS, reasonLabel, Sunday } from './types';
 
 interface Mine { family: PickedFamily | null; sundays: Sunday[]; bookings: Booking[] }
 
-// Members choose their family's thanksgiving Sunday (January to March). The
-// family comes from the registered list: their own household by default.
+// Members choose their own household's thanksgiving Sunday (January to March).
+// Staff can also search and book for any registered family.
 export function ThanksgivingMine() {
   const { portalFetch } = usePortalApi();
+  const { person } = useAuth();
+  const staff = Boolean(person?.roles?.some((x) => ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'].includes(x)));
   const [data, setData] = useState<Mine | null>(null);
   const [family, setFamily] = useState<PickedFamily | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -37,7 +40,7 @@ export function ThanksgivingMine() {
 
   async function book(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!family?.id) return setMsg({ ok: false, text: 'Please pick your family from the list.' });
+    if (!family?.id) return setMsg({ ok: false, text: staff ? 'Please pick the family from the list.' : 'Please set up your household first.' });
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setMsg(null);
@@ -82,7 +85,15 @@ export function ThanksgivingMine() {
         <Card>
           <CardBody>
             <form onSubmit={book} className="flex flex-col gap-4">
-              <FamilyPicker value={family} onChange={setFamily} notListed={register} />
+              {staff ? (
+                <FamilyPicker value={family} onChange={setFamily} notListed={register} />
+              ) : data.family ? (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[15px] font-medium text-ink">Family</span>
+                  <div className="flex h-11 items-center rounded-lg border border-navy/30 bg-navy-50 px-3 font-medium text-ink">{data.family.name}</div>
+                  <span className="text-sm text-ink-soft">Booking for a friend&apos;s family? Ask them to book, or tell the pastors.</span>
+                </div>
+              ) : null}
               <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
                 Sunday
                 <select name="sunday" required defaultValue={mine?.sunday} className="h-11 rounded-lg border border-ink/15 bg-white px-3 font-normal">
