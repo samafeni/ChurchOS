@@ -6,6 +6,7 @@ import { TestimoniesService } from './testimonies.service';
 import { CreateTestimonyDto, VideoUploadDto } from './dto/create-testimony.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PASTORAL_ROLES } from '../../common/auth/staff-roles';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -42,7 +43,7 @@ export class TestimoniesController {
 
   // Static path — must stay declared before POST /testimonies/:id/*, or
   // Nest's routing would treat "admin" as an :id.
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get('admin')
   async queue(@Query('status') status?: TestimonyStatus) {
     return this.testimoniesService.findAllAdmin(status);
@@ -58,31 +59,31 @@ export class TestimoniesController {
     return this.testimoniesService.create(dto, person?.sub);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get(':id/video')
   async video(@Param('id') id: string) {
     return this.testimoniesService.videoUrl(id);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post(':id/approve')
   async approve(@Param('id') id: string) {
     return this.testimoniesService.approve(id);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post(':id/feature')
   async feature(@Param('id') id: string) {
     return this.testimoniesService.feature(id);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post(':id/reject')
   async reject(@Param('id') id: string) {
     return this.testimoniesService.reject(id);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post(':id/request-resubmission')
   async requestResubmission(@Param('id') id: string) {
     return this.testimoniesService.requestResubmission(id);

@@ -6,6 +6,7 @@ import { PrayerService } from './prayer.service';
 import { CreatePrayerRequestDto, PrayerUpdateDto } from './dto/create-prayer-request.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PASTORAL_ROLES } from '../../common/auth/staff-roles';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -14,7 +15,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class PrayerController {
   constructor(private readonly prayerService: PrayerService) {}
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get('requests')
   async queue(@Query('status') status?: PrayerStatus) {
     return this.prayerService.findQueue(status);
@@ -35,13 +36,13 @@ export class PrayerController {
     return this.prayerService.findMine(person.sub);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Patch('requests/:id')
   async updateStatus(@Param('id') id: string, @Body('status') status: PrayerStatus) {
     return this.prayerService.updateStatus(id, status);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post('requests/:id/share-to-team')
   async shareToTeam(@Param('id') id: string) {
     return this.prayerService.shareToTeam(id);

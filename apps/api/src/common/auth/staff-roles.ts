@@ -6,6 +6,13 @@ import { church as churchConfig } from '@churchos/church-config';
 
 export const STAFF_ROLES = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN', 'FINANCE_ADMIN'] as const;
 
+type LeaderRole = 'ADMIN' | 'MINISTER_IN_CHARGE' | 'SUPER_ADMIN';
+const LEADERS: LeaderRole[] = ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'];
+/** Who handles pastoral care (assistant inbox, prayer, appointments, testimonies, feedback). */
+export const PASTORAL_ROLES: LeaderRole[] = churchConfig.superAdminsOnly?.pastoralCare ? ['SUPER_ADMIN'] : LEADERS;
+/** Who sees reports (people growth, attendance, activity, pastoral...). Giving keeps its own rule. */
+export const REPORT_ROLES: LeaderRole[] = churchConfig.superAdminsOnly?.reports ? ['SUPER_ADMIN'] : LEADERS;
+
 export function staffDomain(): string {
   return (process.env.ADMIN_EMAIL_DOMAIN ?? churchConfig.staffEmailDomain).toLowerCase().replace(/^@/, '');
 }

@@ -27,6 +27,8 @@ module.exports = {
   siteUrl: 'https://rccgtlcmanchester.org',
   email: 'info@rccgtlcmanchester.org', // confirm: admin@ or info@ on the website?
   staffEmailDomain: 'rccgtlcmanchester.org',
+  // Pastor Muyiwa (30/12/2026): pastoral care and all reporting for Super Admins only.
+  superAdminsOnly: { pastoralCare: true, reports: true },
   pastoralAlertEmails: ['pastorate@rccgtlcmanchester.org'],
 
   venue: { name: '12–14 Midland Street', street: 'Midland Street', town: 'Manchester', postcode: 'M12 6LB' },

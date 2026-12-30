@@ -45,6 +45,13 @@ export interface ChurchConfig {
   email: string;
   /** Super Admin and staff roles only count on accounts at this domain. */
   staffEmailDomain: string;
+  /**
+   * Areas only Super Admins may see (the pastors' wish). Left out, Admins and
+   * Ministers in Charge see them too.
+   * - pastoralCare: Pastor's Assistant inbox, prayer requests, appointments, testimonies, feedback
+   * - reports: every report, including people growth, attendance, activity and pastoral
+   */
+  superAdminsOnly?: { pastoralCare?: boolean; reports?: boolean };
   /** Who hears about urgent pastoral matters when nothing else is set. */
   pastoralAlertEmails: string[];
 

@@ -2,9 +2,10 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { REPORT_ROLES } from '../../common/auth/staff-roles';
 
 @ApiTags('Reports')
-@Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+@Roles(...REPORT_ROLES)
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}

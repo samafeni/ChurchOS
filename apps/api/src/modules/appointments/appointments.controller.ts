@@ -5,6 +5,7 @@ import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto, RespondAppointmentDto, SetAvailabilityDto } from './dto/create-appointment.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PASTORAL_ROLES } from '../../common/auth/staff-roles';
 
 @ApiTags('Appointments')
 @Controller('appointments')
@@ -40,19 +41,19 @@ export class AppointmentsController {
     return this.appointmentsService.calendarFile(id);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get()
   async list() {
     return this.appointmentsService.listAdmin();
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Post(':id/respond')
   async respond(@Param('id') id: string, @Body() dto: RespondAppointmentDto) {
     return this.appointmentsService.respond(id, dto);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Put('availability')
   async setAvailability(@Body() dto: SetAvailabilityDto) {
     return this.appointmentsService.setAvailability(dto);

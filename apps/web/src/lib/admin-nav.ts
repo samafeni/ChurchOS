@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { church } from '@churchos/church-config';
 import {
   LayoutDashboard,
   Users,
@@ -31,6 +32,9 @@ export interface NavGroup {
 
 const FINANCE = ['FINANCE_ADMIN', 'SUPER_ADMIN'];
 const PASTORS = ['SUPER_ADMIN'];
+// Pastoral care and reports: Super Admins only where the church asks (church-config superAdminsOnly).
+const PASTORAL_CARE = church.superAdminsOnly?.pastoralCare ? PASTORS : undefined;
+const REPORTS = church.superAdminsOnly?.reports ? PASTORS : undefined;
 
 // The admin menu, grouped so the list stays short. Each group opens to show
 // its pages. The same list feeds the search box.
@@ -53,6 +57,7 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: 'Pastoral care',
     icon: HeartHandshake,
+    roles: PASTORAL_CARE,
     links: [
       { href: '/admin/assistant', label: "Pastor's Assistant", keywords: 'whatsapp ai agent inbox chat receptionist handover' },
       { href: '/admin/prayer', label: 'Prayer requests', keywords: 'pray' },
@@ -93,7 +98,7 @@ export const ADMIN_NAV: NavGroup[] = [
     label: 'Admin',
     icon: Settings,
     links: [
-      { href: '/admin/reports', label: 'Reports', keywords: 'gone quiet attendance activity statistics' },
+      { href: '/admin/reports', label: 'Reports', roles: REPORTS, keywords: 'gone quiet attendance activity statistics' },
       { href: '/admin/settings', label: 'Settings', keywords: 'bank details church address configuration' },
     ],
   },

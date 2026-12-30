@@ -7,6 +7,7 @@ import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PASTORAL_ROLES } from '../../common/auth/staff-roles';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { AssistantService, InboundWhatsApp } from './assistant.service';
 import { isValidTwilioSignature } from './twilio-signature';
@@ -33,7 +34,8 @@ class ModeDto {
   mode!: 'HUMAN' | 'ASSISTANT';
 }
 
-const STAFF = ['ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'] as const;
+// The Pastor's Assistant inbox is pastoral care (church-config superAdminsOnly).
+const STAFF = PASTORAL_ROLES;
 
 @ApiTags('Assistant')
 @Controller('assistant')

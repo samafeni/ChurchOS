@@ -6,6 +6,7 @@ import { FeedbackService } from './feedback.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PASTORAL_ROLES } from '../../common/auth/staff-roles';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
@@ -14,7 +15,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 export class FeedbackController {
   constructor(private readonly feedbackService: FeedbackService) {}
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get()
   async list(@Query('status') status?: FeedbackStatus) {
     return this.feedbackService.findAll(status);
@@ -34,13 +35,13 @@ export class FeedbackController {
 
   // Static path — must stay declared before PATCH /feedback/:id, or Nest's
   // routing would treat "analytics" as an :id.
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Get('analytics')
   async analytics() {
     return this.feedbackService.analytics();
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+  @Roles(...PASTORAL_ROLES)
   @Patch(':id')
   async updateStatus(@Param('id') id: string, @Body('status') status: FeedbackStatus) {
     return this.feedbackService.updateStatus(id, status);

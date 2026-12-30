@@ -35,32 +35,37 @@ export default function AdminDashboardPage() {
   const [peopleGrowth, setPeopleGrowth] = useState<PeopleGrowthReport | null>(null);
   const [giving, setGiving] = useState<GivingReport | null>(null);
   const [pastoral, setPastoral] = useState<PastoralReport | null>(null);
-  const [queueCounts, setQueueCounts] = useState<Record<string, number> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [queueCounts, setQueueCounts] = useState<Record<string, number | null> | null>(null);
 
   useEffect(() => {
     (async () => {
+      // Each part shows only to those allowed to see it (reports and pastoral care can be
+      // Super Admins only: church-config superAdminsOnly), so a refused part is just left out.
+      const safe = <T,>(p: Promise<T>) => p.catch(() => null);
       const [peopleGrowthData, givingData, pastoralData, prayer, testimonies, certificates, feedback] = await Promise.all([
-        portalFetch<PeopleGrowthReport>('/reports/people-growth'),
-        portalFetch<GivingReport>('/reports/giving'),
-        portalFetch<PastoralReport>('/reports/pastoral'),
-        portalFetch<unknown[]>('/prayer/requests?status=RECEIVED'),
-        portalFetch<unknown[]>('/testimonies/admin?status=PENDING'),
-        portalFetch<unknown[]>('/certificates?status=PENDING'),
-        portalFetch<unknown[]>('/feedback?status=NEW'),
+        safe(portalFetch<PeopleGrowthReport>('/reports/people-growth')),
+        safe(portalFetch<GivingReport>('/reports/giving')),
+        safe(portalFetch<PastoralReport>('/reports/pastoral')),
+        safe(portalFetch<unknown[]>('/prayer/requests?status=RECEIVED')),
+        safe(portalFetch<unknown[]>('/testimonies/admin?status=PENDING')),
+        safe(portalFetch<unknown[]>('/certificates?status=PENDING')),
+        safe(portalFetch<unknown[]>('/feedback?status=NEW')),
       ]);
       setPeopleGrowth(peopleGrowthData);
       setGiving(givingData);
       setPastoral(pastoralData);
       setQueueCounts({
-        prayer: prayer.length,
-        testimonies: testimonies.length,
-        certificates: certificates.length,
-        feedback: feedback.length,
+        prayer: prayer?.length ?? null,
+        testimonies: testimonies?.length ?? null,
+        certificates: certificates?.length ?? null,
+        feedback: feedback?.length ?? null,
       });
+      setLoaded(true);
     })();
   }, [portalFetch]);
 
-  if (!peopleGrowth || !giving || !pastoral || !queueCounts) {
+  if (!loaded || !queueCounts) {
     return (
       <Container className="flex justify-center py-24">
         <Spinner label="Loading dashboard" />
@@ -75,19 +80,26 @@ export default function AdminDashboardPage() {
         <p className="mt-1 text-sm text-ink-soft">Operational control centre.</p>
       </div>
 
+      {(peopleGrowth || giving || pastoral) && (
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total Members" value={peopleGrowth.total} icon={<Users className="h-5 w-5" />} />
-        <StatCard label="New (30 days)" value={peopleGrowth.newLast30Days} icon={<UserPlus className="h-5 w-5" />} tone="green" />
-        <StatCard label="Giving This Month" value={formatCurrency(giving.totalThisMonth)} icon={<HandCoins className="h-5 w-5" />} tone="gold" />
-        <StatCard
-          label="At-Risk Members"
-          value={pastoral.atRiskCount}
-          icon={<AlertTriangle className="h-5 w-5" />}
-          tone={pastoral.atRiskCount > 0 ? 'red' : 'neutral'}
-        />
+        {peopleGrowth && <StatCard label="Total Members" value={peopleGrowth.total} icon={<Users className="h-5 w-5" />} />}
+        {peopleGrowth && <StatCard label="New (30 days)" value={peopleGrowth.newLast30Days} icon={<UserPlus className="h-5 w-5" />} tone="green" />}
+        {giving && <StatCard label="Giving This Month" value={formatCurrency(giving.totalThisMonth)} icon={<HandCoins className="h-5 w-5" />} tone="gold" />}
+        {pastoral && (
+          <StatCard
+            label="At-Risk Members"
+            value={pastoral.atRiskCount}
+            icon={<AlertTriangle className="h-5 w-5" />}
+            tone={pastoral.atRiskCount > 0 ? 'red' : 'neutral'}
+          />
+        )}
       </div>
+      )}
+      {!peopleGrowth && !pastoral && (
+        <p className="text-sm text-ink-soft">Reports and pastoral care are kept for the pastors (Super Admins). Use the menu for the parts of the church you look after.</p>
+      )}
 
-      {peopleGrowth.groups && (
+      {peopleGrowth?.groups && (
         <Card>
           <CardHeader>
             <h2 className="font-display text-lg font-semibold text-ink">Our church family</h2>
@@ -136,12 +148,13 @@ export default function AdminDashboardPage() {
         </Card>
       )}
 
+      {QUEUE_LINKS.some((q) => queueCounts[q.key] !== null) && (
       <Card>
         <CardHeader>
           <h2 className="font-display text-lg font-semibold text-ink">Awaiting your review</h2>
         </CardHeader>
         <CardBody className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {QUEUE_LINKS.map((queue) => {
+          {QUEUE_LINKS.filter((q) => queueCounts[q.key] !== null).map((queue) => {
             const count = queueCounts[queue.key] ?? 0;
             return (
               <Link
@@ -159,6 +172,7 @@ export default function AdminDashboardPage() {
           })}
         </CardBody>
       </Card>
+      )}
     </Container>
   );
 }
