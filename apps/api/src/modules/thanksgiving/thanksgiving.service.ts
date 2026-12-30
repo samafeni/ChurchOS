@@ -242,25 +242,29 @@ export class ThanksgivingService {
     const pastors = await this.pastors();
     const subject = todays.length ? `Family thanksgiving today: ${todays.map((r) => familyLabel(r.familyName)).join(', ')}` : 'No family thanksgiving today';
     await this.notifications.deliverNow(pastors as never, { type: NotificationType.ANNOUNCEMENT, templateKey: 'thanksgiving.weekly', respectPreferences: false, subject, body });
-    // The senior pastor's mailbox gets it even without an account on the portal.
-    if (!(await this.seniorPastor())) await this.notifications.sendPastoralNote(subject, body);
+    // Every listed pastor address gets the email, also one that isn't the main email on a portal account.
+    const mains = new Set(pastors.map((p) => p.email.toLowerCase()));
+    for (const to of this.pastorEmails()) if (!mains.has(to)) await this.notifications.emailAddress(to, subject, body, 'thanksgiving.weekly');
     return true;
   }
 
-  /**
-   * The senior pastor (church-config thanksgiving.seniorPastorEmail, by their
-   * sign-in or alternative email) and every Super Admin, each once.
-   */
-  private seniorPastor() {
-    const email = church.thanksgiving.seniorPastorEmail.toLowerCase();
-    return this.prisma.person.findFirst({
-      where: { OR: [{ email: { equals: email, mode: 'insensitive' } }, { alternativeEmails: { has: email } }], NOT: { email: { endsWith: '@deleted.invalid' } } },
-      select: { id: true, email: true, firstName: true },
-    });
+  private pastorEmails(): string[] {
+    return [...new Set(church.thanksgiving.pastorEmails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   }
 
+  /**
+   * The pastors (church-config thanksgiving.pastorEmails, matched by sign-in or
+   * alternative email) who have a portal account, and every Super Admin, each once.
+   */
   private async pastors(): Promise<{ id: string; email: string; firstName: string }[]> {
-    const [admins, senior] = await Promise.all([this.notifications.superAdmins(), this.seniorPastor()]);
-    return [...new Map([...(senior ? [senior] : []), ...admins].map((p) => [p.id, p])).values()];
+    const emails = this.pastorEmails();
+    const [admins, found] = await Promise.all([
+      this.notifications.superAdmins(),
+      this.prisma.person.findMany({
+        where: { OR: [{ email: { in: emails, mode: 'insensitive' } }, { alternativeEmails: { hasSome: emails } }], NOT: { email: { endsWith: '@deleted.invalid' } } },
+        select: { id: true, email: true, firstName: true },
+      }),
+    ]);
+    return [...new Map([...found, ...admins].map((p) => [p.id, p])).values()];
   }
 }

@@ -44,7 +44,7 @@ module.exports = {
     backgroundColor: '#FAF6EE',
     lockup: { alt: 'RCCG Carlisle Prayer Chapel: a Church for All People', width: 627, height: 148 },
   },
-  thanksgiving: { from: '2027-01-03', to: '2027-03-28', seniorPastorEmail: 'samuel.afeni@rccgcarlisle.org' },
+  thanksgiving: { from: '2027-01-03', to: '2027-03-28', pastorEmails: ['samuel.afeni@rccgcarlisle.org'] },
   qa: {
     sunday: { name: 'Sunday service', time: '10:00', minutes: 180 },
     midweek: { name: 'Midweek service (Teams)', weekday: 'Wed', time: '19:00', minutes: 60 },

@@ -73,8 +73,8 @@ export interface ChurchConfig {
     /** The lockup shown at the top of the installed app (not on the website). */
     lockup: { alt: string; width: number; height: number };
   };
-  /** Family thanksgiving: the season (first and last Sunday, YYYY-MM-DD) and the senior pastor who gets the Sunday list. */
-  thanksgiving: { from: string; to: string; seniorPastorEmail: string };
+  /** Family thanksgiving: the season (first and last Sunday, YYYY-MM-DD) and the pastors' email addresses that get the Sunday list (each one is emailed). */
+  thanksgiving: { from: string; to: string; pastorEmails: string[] };
   /** Quality Assurance: the services checks run for (UK time) and the first QA officers. */
   qa: {
     sunday: { name: string; time: string; minutes: number };

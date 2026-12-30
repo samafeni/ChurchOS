@@ -74,7 +74,7 @@ export function ThanksgivingAdmin() {
       <div>
         <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink"><HeartHandshake className="h-6 w-6 text-brass" aria-hidden /> Family thanksgiving</h1>
         <p className="mt-1 text-[15px] text-ink-soft">
-          Families choose a Sunday from January to March. They can ask the chat on the website (&ldquo;We&apos;d like to do family thanksgiving&rdquo;) or use the portal, and you can add anyone who tells you. {church.pastors.familiar} and the Super Admins get the list by 8am every Sunday.
+          Families choose a Sunday from January to March. They can ask the chat on the website (&ldquo;We&apos;d like to do family thanksgiving&rdquo;) or use the portal, and you can add anyone who tells you. {church.pastors.together} and the Super Admins get the list by 8am every Sunday.
         </p>
       </div>
 

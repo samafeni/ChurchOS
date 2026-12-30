@@ -1,3 +1,4 @@
+import { church } from '@churchos/church-config';
 import { familyLabel, sameFamily, SEASON, ThanksgivingService } from '../src/modules/thanksgiving/thanksgiving.service';
 
 const at = (iso: string) => new Date(iso);
@@ -13,8 +14,8 @@ function make(opts: { noSeniorAccount?: boolean } = {}) {
     },
     person: {
       findUnique: jest.fn(async () => ({ family: { id: 'fam-ade', householdName: 'Adewale household' } })),
-      // The senior pastor's account (church-config thanksgiving.seniorPastorEmail), when there is one.
-      findFirst: jest.fn(async () => (opts.noSeniorAccount ? null : { id: 'senior', email: 'pastorate@x', firstName: 'Pastor' })),
+      // Pastors' portal accounts (church-config thanksgiving.pastorEmails), when there are any.
+      findMany: jest.fn(async () => (opts.noSeniorAccount ? [] : [{ id: 'senior', email: church.thanksgiving.pastorEmails[0], firstName: 'Pastor' }])),
     },
     parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
     familyThanksgiving: {
@@ -28,7 +29,7 @@ function make(opts: { noSeniorAccount?: boolean } = {}) {
     superAdmins: jest.fn(async () => [{ id: 'sam', email: 'pastor@x', firstName: 'Sam' }, { id: 'samuel', email: 'samuel@x', firstName: 'Samuel' }]),
     notifyPortal: jest.fn(async (ids: string[], _t: any, title: string) => portal.push({ ids, title })),
     deliverNow: jest.fn(async (to: any[], m: any) => sent.push({ to: to.map((x) => x.id), subject: m.subject, body: m.body })),
-    sendPastoralNote: jest.fn(),
+    emailAddress: jest.fn(),
   };
   const svc = new ThanksgivingService(prisma, { get: () => 'https://rccgcarlisle.org' } as any, notifications);
   return { svc, rows, sent, portal, notifications };
@@ -100,10 +101,19 @@ describe('Family thanksgiving', () => {
     expect([sameFamily('Odukoya', 'The Odukoyas'), sameFamily('Adewale household', 'adewale family'), sameFamily('Ade', 'Adewale')]).toEqual([true, true, false]);
   });
 
-  it('emails the senior pastor\'s mailbox when they have no portal account', async () => {
-    const { svc, notifications } = make({ noSeniorAccount: true });
+  it('emails every pastor address once, also those without a portal account', async () => {
+    const { svc, notifications } = make();
     await svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', reason: 'NEW_YEAR' }, 'STAFF', 'a', at('2026-12-30T12:00:00Z'));
     await svc.weekly(async () => true, at('2027-01-10T07:05:00Z'));
-    expect(notifications.sendPastoralNote).toHaveBeenCalledWith('Family thanksgiving today: Odukoya family', expect.stringContaining('Odukoya family'));
+    // The first address is a portal account (emailed through deliverNow); the rest are emailed directly.
+    const direct = notifications.emailAddress.mock.calls.map((c: unknown[]) => c[0]);
+    expect(direct).toEqual(church.thanksgiving.pastorEmails.slice(1).map((e) => e.toLowerCase()));
+    if (direct.length) expect(notifications.emailAddress).toHaveBeenCalledWith(expect.any(String), 'Family thanksgiving today: Odukoya family', expect.stringContaining('Odukoya family'), 'thanksgiving.weekly');
+  });
+
+  it('emails all pastor addresses directly when none has a portal account', async () => {
+    const { svc, notifications } = make({ noSeniorAccount: true });
+    await svc.weekly(async () => true, at('2027-01-10T07:05:00Z'));
+    expect(notifications.emailAddress.mock.calls.map((c: unknown[]) => c[0])).toEqual(church.thanksgiving.pastorEmails.map((e) => e.toLowerCase()));
   });
 });
