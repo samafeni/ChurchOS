@@ -19,9 +19,9 @@ export function ThanksgivingHomeCard() {
     <Link href="/portal/thanksgiving" className="flex items-center gap-3 rounded-xl border border-brass/40 bg-brass/5 px-4 py-3 text-[15px] hover:bg-brass/10">
       <HeartHandshake className="h-5 w-5 shrink-0 text-brass" aria-hidden />
       <span className="flex-1 text-ink">
-        {show.booked ? <><strong>Family thanksgiving:</strong> your family is down for {show.booked}.</> : <><strong>Family thanksgiving:</strong> pick a Sunday (January to March) for your family to give thanks.</>}
+        {show.booked ? <><strong>Family thanksgiving:</strong> your family is down for {show.booked}. Invite family and friends!</> : <><strong>Family thanksgiving:</strong> pick a Sunday (January to March) for your family to give thanks.</>}
       </span>
-      <span className="font-semibold text-navy">{show.booked ? 'View' : 'Choose'}</span>
+      <span className="font-semibold text-navy">{show.booked ? 'Invite' : 'Choose'}</span>
     </Link>
   );
 }
