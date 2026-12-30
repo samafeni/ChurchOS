@@ -169,7 +169,7 @@ module.exports = {
   // Night Prayers every night 10-11pm on the church Teams meeting, as an event on the website.
   regularEvents: [
     {
-      id: 'recurring-night-prayers',
+      id: 'night-prayers',
       title: 'Night Prayers',
       type: 'PRAYER_NIGHT',
       format: 'ONLINE',

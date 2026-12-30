@@ -33,7 +33,7 @@ describe("The church's regular events (church-config regularEvents)", () => {
     const { prisma, svc } = make(false);
     await svc.onApplicationBootstrap();
     const data = prisma.event.create.mock.calls[0][0].data;
-    expect(data).toMatchObject({ id: 'recurring-night-prayers', title: 'Night Prayers', type: 'PRAYER_NIGHT', format: 'ONLINE', isRecurring: true, recurrenceRule: 'FREQ=DAILY', onlineJoinLink: church.teamsLink });
+    expect(data).toMatchObject({ id: 'night-prayers', title: 'Night Prayers', type: 'PRAYER_NIGHT', format: 'ONLINE', isRecurring: true, recurrenceRule: 'FREQ=DAILY', onlineJoinLink: church.teamsLink });
     expect(data.startsAt.toISOString()).toBe('2026-12-30T22:00:00.000Z');
     expect(data.endsAt.toISOString()).toBe('2026-12-30T23:00:00.000Z');
   });
