@@ -1,0 +1,41 @@
+import { Injectable } from '@nestjs/common';
+import { RoleName } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+
+const STAFF: RoleName[] = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN'];
+
+export interface Duties {
+  attendance: boolean;
+  serviceChecks: boolean;
+  giftCheck: boolean;
+}
+
+/**
+ * Which worker tools a person needs in the portal. Staff get everything;
+ * everyone else only what their department or position calls for:
+ * - Attendance: members of departments set to take attendance (Ushers and Protocol to start with), and QA officers
+ * - Service checks: QA officers, and HODs / position holders of a department with a checklist
+ * - Gift check: any worker (unchanged)
+ */
+@Injectable()
+export class DutiesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async forPerson(personId: string, roles: readonly string[]): Promise<Duties> {
+    if (roles.some((r) => STAFF.includes(r as RoleName))) return { attendance: true, serviceChecks: true, giftCheck: true };
+    const worker = roles.includes('WORKER');
+    const [officer, memberships, positions, checklists] = await Promise.all([
+      this.prisma.qaOfficer.findUnique({ where: { personId }, select: { personId: true } }),
+      this.prisma.teamMembership.findMany({ where: { personId }, select: { teamId: true, isHod: true, team: { select: { kind: true, takesAttendance: true } } } }),
+      this.prisma.teamPositionHolder.findMany({ where: { personId }, select: { position: { select: { teamId: true } } } }),
+      this.prisma.qaChecklist.findMany({ where: { active: true, teamId: { not: null } }, select: { teamId: true } }),
+    ]);
+    const led = new Set([...memberships.filter((m) => m.isHod).map((m) => m.teamId), ...positions.map((p) => p.position.teamId)]);
+    const checked = new Set(checklists.map((c) => c.teamId as string));
+    return {
+      attendance: Boolean(officer) || memberships.some((m) => m.team.kind === 'DEPARTMENT' && m.team.takesAttendance),
+      serviceChecks: Boolean(officer) || [...led].some((t) => checked.has(t)),
+      giftCheck: worker || Boolean(officer),
+    };
+  }
+}

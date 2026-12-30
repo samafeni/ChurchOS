@@ -47,6 +47,7 @@ export interface GroupView {
   leaderNeedsApproval?: boolean;
   headTitle?: string | null;
   meetingLink?: string | null;
+  takesAttendance?: boolean;
   rule?: { ruleGender: string | null; ruleMarital: string[]; ruleMinAge: number | null; ruleMaxAge: number | null } | null;
   positions?: { id: string; name: string; holders: PersonRef[] }[];
   requests?: { id: string; kind: 'HOD' | 'UNIT_LEADER'; person: PersonRef | null; requestedBy: PersonRef | null; unit: string | null; createdAt: string; canDecide: boolean }[];
@@ -667,6 +668,7 @@ function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; rel
       headTitle: f.get('headTitle') ?? '',
       meetingLink: f.get('meetingLink') ?? '',
     };
+    if (g.kind === 'DEPARTMENT') body.takesAttendance = f.get('takesAttendance') === 'on';
     if (!g.autoRule && f.get('kind')) body.kind = f.get('kind');
     if (g.rule) {
       body.ruleGender = f.get('ruleGender') || null;
@@ -706,6 +708,12 @@ function GroupSettingsCard({ g, send, reload }: { g: GroupView; send: Fetch; rel
                   <option value="FELLOWSHIP">{names.fellowship}</option>
                   <option value="COMMUNITY">{names.community}</option>
                 </select>
+              </label>
+            )}
+            {g.kind === 'DEPARTMENT' && (
+              <label className="flex items-start gap-2 text-[15px] text-ink">
+                <input type="checkbox" name="takesAttendance" defaultChecked={Boolean(g.takesAttendance)} className="mt-1 h-4 w-4" />
+                <span>Takes the attendance head count <span className="block text-sm text-ink-soft">Its members see the Attendance tab (e.g. Ushers, Protocol).</span></span>
               </label>
             )}
             <Input name="meetingLink" label="This group's Teams link (leave empty to use the church link)" placeholder="https://teams.microsoft.com/…" defaultValue={g.meetingLink ?? ''} />

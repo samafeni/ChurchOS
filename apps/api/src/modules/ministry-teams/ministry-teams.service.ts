@@ -283,6 +283,7 @@ export class MinistryTeamsService {
       myUnitId,
       headTitle: team.headTitle,
       meetingLink: team.meetingLink,
+      takesAttendance: team.takesAttendance,
       rule: team.autoRule ? { ruleGender: team.ruleGender, ruleMarital: team.ruleMarital, ruleMinAge: team.ruleMinAge, ruleMaxAge: team.ruleMaxAge } : null,
       positions: team.positions.map((p) => ({ id: p.id, name: p.name, holders: p.holders.map((h) => names.get(h.personId)).filter(Boolean) })),
       requests: requests.map((r) => ({
@@ -325,7 +326,7 @@ export class MinistryTeamsService {
   /** Super Admins: name, description, head title, Teams link and (fellowships) the placement rule. */
   async update(
     teamId: string,
-    data: { name?: string; description?: string; headTitle?: string; meetingLink?: string; kind?: string; ruleGender?: string | null; ruleMarital?: string[]; ruleMinAge?: number | null; ruleMaxAge?: number | null },
+    data: { name?: string; description?: string; headTitle?: string; meetingLink?: string; kind?: string; takesAttendance?: boolean; ruleGender?: string | null; ruleMarital?: string[]; ruleMinAge?: number | null; ruleMaxAge?: number | null },
     actorId?: string,
   ) {
     const team = await this.prisma.ministryTeam.findUnique({ where: { id: teamId } });
@@ -360,10 +361,12 @@ export class MinistryTeamsService {
         description: data.description === undefined ? undefined : data.description.trim() || null,
         headTitle: data.headTitle === undefined ? undefined : data.headTitle.trim() || null,
         meetingLink: link,
+        takesAttendance: data.takesAttendance === undefined ? undefined : Boolean(data.takesAttendance),
         ...ruleData,
       },
     });
     if (data.name && data.name.trim() !== team.name) await this.log(teamId, actorId, `renamed the group from ${team.name} to ${updated.name}`);
+    if (updated.takesAttendance !== team.takesAttendance) await this.log(teamId, actorId, updated.takesAttendance ? 'set the group to take attendance' : 'stopped the group taking attendance');
     const kindChanged = 'kind' in ruleData;
     if (kindChanged) {
       const n = ministryNames();

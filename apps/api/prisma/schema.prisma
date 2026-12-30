@@ -591,6 +591,8 @@ model MinistryTeam {
   headTitle   String?
   // This group's own Teams meeting link (the church link is used if empty).
   meetingLink String?
+  // Its members take the attendance head count (the Attendance tab).
+  takesAttendance Boolean @default(false)
   createdAt   DateTime        @default(now())
 
   memberships     TeamMembership[]

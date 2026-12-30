@@ -30,6 +30,7 @@ import { ReferralsModule } from './modules/referrals/referrals.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { QaModule } from './modules/qa/qa.module';
+import { DutiesModule } from './modules/duties/duties.module';
 import { ThanksgivingModule } from './modules/thanksgiving/thanksgiving.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
@@ -67,6 +68,7 @@ import { HealthModule } from './modules/health/health.module';
     AttendanceModule,
     QaModule,
     ThanksgivingModule,
+    DutiesModule,
     AppointmentsModule,
     AssistantModule,
     NotificationsModule,

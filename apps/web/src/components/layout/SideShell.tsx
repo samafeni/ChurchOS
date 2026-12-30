@@ -47,12 +47,19 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
   const roles = person?.roles as readonly string[] | undefined;
 
   const names = useMinistryNames();
+  // Worker tools (attendance, service checks) only for people whose department needs them.
+  const [duties, setDuties] = useState<Record<string, boolean> | null>(null);
+  const needsDuties = area === 'portal' && Boolean(roles?.some((r) => r === 'WORKER' || STAFF.includes(r)));
+  useEffect(() => {
+    if (!needsDuties) return;
+    portalFetch<Record<string, boolean>>('/me/duties').then(setDuties).catch(() => setDuties(null));
+  }, [needsDuties, portalFetch]);
   const groups = useMemo(
     () =>
       (area === 'admin' ? ADMIN_NAV : PORTAL_NAV).filter((g) => allowed(g.roles, roles))
-        .map((g) => ({ ...g, links: g.links?.filter((l) => allowed(l.roles, roles)).map((l) => (l.nameKey ? { ...l, label: names[l.nameKey] } : l)) }))
+        .map((g) => ({ ...g, links: g.links?.filter((l) => allowed(l.roles, roles) && (!l.duty || Boolean(duties?.[l.duty]))).map((l) => (l.nameKey ? { ...l, label: names[l.nameKey] } : l)) }))
         .filter((g) => g.href || g.links?.length),
-    [roles, area, names],
+    [roles, area, names, duties],
   );
 
   const entries: SearchEntry[] = useMemo(

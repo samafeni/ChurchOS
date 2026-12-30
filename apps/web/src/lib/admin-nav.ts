@@ -17,6 +17,8 @@ export interface NavLink {
   keywords?: string;
   // Label comes from the church's Ministry names (Admin > Settings).
   nameKey?: 'fellowship' | 'department' | 'community';
+  // Only shown to people with this duty (from /me/duties), e.g. Ushers for attendance.
+  duty?: 'attendance' | 'serviceChecks' | 'giftCheck';
 }
 
 export interface NavGroup {
