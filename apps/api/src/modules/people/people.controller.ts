@@ -191,6 +191,13 @@ export class PeopleController {
     return this.peopleService.updateByIdAdmin(id, dto, actor.sub);
   }
 
+  /** Super Admin: inboxes that get a copy of every email sent to this person. */
+  @Roles('SUPER_ADMIN')
+  @Put(':id/email-copies')
+  async setEmailCopies(@Param('id') id: string, @Body() body: { emails?: string[] }, @CurrentPerson() actor: JwtPayload) {
+    return this.peopleService.setEmailCopies(id, body?.emails, actor.sub);
+  }
+
   /** Super Admin: merge a duplicate record into this one (the duplicate is deleted). */
   @Roles('SUPER_ADMIN')
   @Post(':id/merge')

@@ -54,7 +54,7 @@ export class MailService {
         this.logger.warn(`Email not configured — "${email.templateKey}" to ${email.to} not sent`);
         return false;
       }
-      await this.sendViaGraph(email);
+      await this.sendViaGraph(email, await this.copiesFor(email.to));
       status = MessageStatus.SENT;
       return true;
     } catch (err) {
@@ -94,7 +94,17 @@ export class MailService {
     return json.access_token;
   }
 
-  private async sendViaGraph(email: OutgoingEmail): Promise<void> {
+  /** Extra inboxes this person asked to be copied on (Person.copyEmailsTo). */
+  private async copiesFor(to: string): Promise<string[]> {
+    const address = String(to ?? '').trim().toLowerCase();
+    if (!address) return [];
+    const p = await this.prisma.person
+      .findFirst({ where: { email: { equals: address, mode: 'insensitive' } }, select: { copyEmailsTo: true } })
+      .catch(() => null);
+    return [...new Set((p?.copyEmailsTo ?? []).map((e) => e.trim().toLowerCase()))].filter((e) => e && e !== address && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+  }
+
+  private async sendViaGraph(email: OutgoingEmail, copies: string[] = []): Promise<void> {
     const sender = this.config.get<string>('graph.sender') ?? '';
     const token = await this.accessToken();
     const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`, {
@@ -106,6 +116,7 @@ export class MailService {
           // Written as plain text; sent as the church's branded HTML email.
           body: { contentType: 'HTML', content: renderEmailHtml(email.subject, email.body, this.config.get<string>('frontendUrl') ?? '') },
           toRecipients: [{ emailAddress: { address: email.to } }],
+          ...(copies.length ? { ccRecipients: copies.map((address) => ({ emailAddress: { address } })) } : {}),
         },
         saveToSentItems: true,
       }),

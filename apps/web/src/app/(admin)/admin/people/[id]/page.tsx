@@ -2,6 +2,7 @@
 
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { MergeDuplicate } from '@/components/admin/MergeDuplicate';
+import { EmailCopies } from '@/components/admin/EmailCopies';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Container, Card, CardHeader, CardBody, Input, Select, Textarea, Button, Spinner, Badge, Avatar } from '@/components/ui';
@@ -288,6 +289,8 @@ export default function AdminPersonDetailPage() {
           )}
         </CardBody>
       </Card>
+
+      {superAdmin && <EmailCopies key={person.id} personId={person.id} initial={(person as unknown as { copyEmailsTo?: string[] }).copyEmailsTo ?? []} />}
 
       {superAdmin && <MergeDuplicate person={person as unknown as Parameters<typeof MergeDuplicate>[0]['person']} onMerged={load} />}
 
