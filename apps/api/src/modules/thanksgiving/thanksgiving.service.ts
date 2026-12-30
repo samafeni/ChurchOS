@@ -9,6 +9,26 @@ import { normalisePhone } from '../../common/validation/phone';
 // The family thanksgiving season: every Sunday from January to March.
 export const SEASON = { from: '2027-01-03', to: '2027-03-28' };
 
+// The standard reasons a family gives thanks. "Other" needs a few words.
+export const REASONS = {
+  NEW_YEAR: 'New Year thanksgiving',
+  BIRTHDAY: 'Birthday thanksgiving',
+  WEDDING_ANNIVERSARY: 'Wedding anniversary thanksgiving',
+  OTHER: 'Other',
+} as const;
+export type Reason = keyof typeof REASONS;
+export const asReason = (r: unknown): Reason => {
+  const k = String(r ?? '').toUpperCase().replace(/[\s-]+/g, '_');
+  if (k in REASONS) return k as Reason;
+  if (/NEW_?YEAR/.test(k)) return 'NEW_YEAR';
+  if (/BIRTH/.test(k)) return 'BIRTHDAY';
+  if (/WEDDING|ANNIV/.test(k)) return 'WEDDING_ANNIVERSARY';
+  return 'OTHER';
+};
+/** "Birthday thanksgiving" or, for Other, the family's own words. */
+export const reasonLabel = (reason: string, note?: string | null) =>
+  reason === 'OTHER' || !(reason in REASONS) ? (note?.trim() || 'Other') : `${REASONS[reason as Reason]}${note?.trim() ? ` (${note.trim()})` : ''}`;
+
 export type BookingSource = 'WHATSAPP' | 'WEBCHAT' | 'PORTAL' | 'STAFF';
 
 export interface BookingInput {
@@ -17,6 +37,7 @@ export interface BookingInput {
   contactName?: string | null;
   phone?: string | null;
   email?: string | null;
+  reason?: string | null;
   note?: string | null;
   personId?: string | null;
 }
@@ -77,6 +98,9 @@ export class ThanksgivingService {
     const familyName = String(input.familyName ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
     if (!isSunday(sunday)) throw new BadRequestException('Please choose a Sunday.');
     if (!familyName) throw new BadRequestException('Please give the family name.');
+    const reason = asReason(input.reason);
+    const note = input.note?.trim().slice(0, 500) || null;
+    if (reason === 'OTHER' && !note) throw new BadRequestException('Please say what the family is thanking God for.');
     const today = londonDate(now).date;
     if (sunday < today) throw new BadRequestException('That Sunday has passed.');
     if (source !== 'STAFF' && (sunday < SEASON.from || sunday > SEASON.to)) throw new BadRequestException('Family thanksgiving Sundays are from January to March 2027.');
@@ -99,7 +123,8 @@ export class ThanksgivingService {
         phone,
         email: input.email?.trim().toLowerCase().slice(0, 254) || null,
         personId: input.personId ?? null,
-        note: input.note?.trim().slice(0, 500) || null,
+        reason,
+        note,
         source, createdById,
       },
     });
@@ -109,7 +134,7 @@ export class ThanksgivingService {
         pastors.map((p) => p.id),
         NotificationType.ANNOUNCEMENT,
         `Family thanksgiving: ${familyLabel(familyName)}, ${sundayLabel(sunday)}`,
-        `${familyLabel(familyName)} would like to give thanks on ${sundayLabel(sunday)}${input.note ? ` (${input.note.trim()})` : ''}. Booked through ${source === 'PORTAL' ? 'the portal' : source === 'WHATSAPP' ? 'WhatsApp' : 'the website chat'}.\n\nThe list: ${this.site}/admin/thanksgiving`,
+        `${familyLabel(familyName)} would like to give thanks on ${sundayLabel(sunday)}: ${reasonLabel(reason, note)}. Booked through ${source === 'PORTAL' ? 'the portal' : source === 'WHATSAPP' ? 'WhatsApp' : 'the website chat'}.\n\nThe list: ${this.site}/admin/thanksgiving`,
       );
     }
     return { booking, already: false };
@@ -121,11 +146,15 @@ export class ThanksgivingService {
     return { season: SEASON, sundays: await this.sundays(now), bookings: rows.map((r) => ({ ...r, label: sundayLabel(r.sunday) })) };
   }
 
-  async move(id: string, sunday: string) {
+  async move(id: string, sunday: string, change: { reason?: string; note?: string | null } = {}) {
     if (!isSunday(sunday)) throw new BadRequestException('Please choose a Sunday.');
     const row = await this.prisma.familyThanksgiving.findUnique({ where: { id } });
     if (!row || row.cancelledAt) throw new NotFoundException('Not found.');
-    return this.prisma.familyThanksgiving.update({ where: { id }, data: { sunday } });
+    const data: { sunday: string; reason?: Reason; note?: string | null } = { sunday };
+    if (change.reason !== undefined) data.reason = asReason(change.reason);
+    if (change.note !== undefined) data.note = change.note?.trim().slice(0, 500) || null;
+    if ((data.reason ?? row.reason) === 'OTHER' && !((data.note !== undefined ? data.note : row.note) ?? '').trim()) throw new BadRequestException('Please say what the family is thanking God for.');
+    return this.prisma.familyThanksgiving.update({ where: { id }, data });
   }
 
   async cancel(id: string) {
@@ -153,7 +182,7 @@ export class ThanksgivingService {
     const inSeason = date >= SEASON.from && date <= SEASON.to;
     if (!todays.length && !inSeason) return false;
     if (!(await claim(`thanksgiving-weekly:${date}`))) return false;
-    const line = (r: (typeof rows)[number]) => `- ${familyLabel(r.familyName)}${r.contactName ? ` (${r.contactName}${r.phone ? `, ${r.phone}` : ''})` : r.phone ? ` (${r.phone})` : ''}${r.note ? `: ${r.note}` : ''}`;
+    const line = (r: (typeof rows)[number]) => `- ${familyLabel(r.familyName)}${r.contactName ? ` (${r.contactName}${r.phone ? `, ${r.phone}` : ''})` : r.phone ? ` (${r.phone})` : ''}: ${reasonLabel(r.reason, r.note)}`;
     const nexts = rows.filter((r) => r.sunday === next);
     const body = [
       todays.length ? `Giving thanks today, ${sundayLabel(date)}:` : `No family thanksgiving today, ${sundayLabel(date)}.`,

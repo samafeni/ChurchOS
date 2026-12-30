@@ -6,7 +6,7 @@ import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
-import { Booking, familyLabel, SOURCE, Sunday } from './types';
+import { Booking, familyLabel, REASONS, reasonLabel, SOURCE, Sunday } from './types';
 
 // Family thanksgiving list (January to March): requests from WhatsApp, the
 // website chat and the portal arrive here; staff can add, move or remove.
@@ -16,6 +16,7 @@ export function ThanksgivingAdmin() {
   const [data, setData] = useState<{ sundays: Sunday[]; bookings: Booking[] } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('NEW_YEAR');
 
   const load = useCallback(() => {
     portalFetch<{ sundays: Sunday[]; bookings: Booking[] }>('/thanksgiving').then(setData).catch(() => setMsg({ ok: false, text: 'Could not load the list.' }));
@@ -33,10 +34,11 @@ export function ThanksgivingAdmin() {
     try {
       const r = await portalFetch<{ already: boolean }>('/thanksgiving', {
         method: 'POST',
-        body: JSON.stringify({ sunday: f.get('sunday'), familyName: f.get('familyName'), contactName: f.get('contactName'), phone: f.get('phone'), note: f.get('note') }),
+        body: JSON.stringify({ sunday: f.get('sunday'), familyName: f.get('familyName'), contactName: f.get('contactName'), phone: f.get('phone'), reason, note: f.get('note') }),
       });
       setMsg({ ok: true, text: r.already ? 'That family is already on that Sunday.' : `Added ${familyLabel(String(f.get('familyName')))}.` });
       form.reset();
+      setReason('NEW_YEAR');
       load();
     } catch (err) {
       setMsg({ ok: false, text: err instanceof ApiError && err.detail ? err.detail : 'Could not add.' });
@@ -84,7 +86,13 @@ export function ThanksgivingAdmin() {
             <Input name="familyName" label="Family name" placeholder="e.g. Odukoya" required />
             <Input name="contactName" label="Contact (optional)" />
             <Input name="phone" type="tel" label="Phone (optional)" />
-            <div className="sm:col-span-2"><Input name="note" label="What they're thanking God for (optional)" /></div>
+            <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
+              Reason
+              <select value={reason} onChange={(e) => setReason(e.target.value)} className="h-11 rounded-lg border border-ink/15 bg-white px-3 font-normal">
+                {REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            <Input name="note" label={reason === 'OTHER' ? 'What for?' : 'Details (optional)'} placeholder={reason === 'OTHER' ? 'e.g. New baby, graduation' : reason === 'BIRTHDAY' ? "e.g. Dad's 50th" : ''} required={reason === 'OTHER'} />
             <div className="sm:col-span-2"><Button type="submit" disabled={busy}>Add to the list</Button></div>
           </form>
           {msg && <p className={`mt-3 text-[15px] ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status">{msg.text}</p>}
@@ -106,7 +114,7 @@ export function ThanksgivingAdmin() {
                     <span className="min-w-0 flex-1">
                       <span className="font-medium text-ink">{familyLabel(b.familyName)}</span>
                       <span className="block text-sm text-ink-soft">
-                        {[b.contactName, b.phone, b.note, SOURCE[b.source] ?? b.source].filter(Boolean).join(' · ')}
+                        {[reasonLabel(b.reason, b.note), b.contactName, b.phone, SOURCE[b.source] ?? b.source].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <select value={b.sunday} onChange={(e) => move(b, e.target.value)} className="h-9 rounded-lg border border-ink/15 bg-white px-2 text-sm" aria-label="Move to another Sunday">

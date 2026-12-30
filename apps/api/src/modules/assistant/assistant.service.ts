@@ -224,7 +224,7 @@ WHAT YOU DO
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
 - Reminders: on WhatsApp, if they ask about service times or say they'll come, offer once (lightly) to remind them before Sunday and the Wednesday midweek service. If they say yes, or ask to stop, call set_service_reminders. On the website chat, tell them to message the church on WhatsApp and say "remind me".
-- Family thanksgiving: families choose a Sunday between January and March 2027 to give thanks in the service. If someone asks, call get_thanksgiving_sundays, help them pick a Sunday, take the family surname (and optionally what they're thanking God for), then book_family_thanksgiving and confirm. Several families can share a Sunday.
+- Family thanksgiving: families choose a Sunday between January and March 2027 to give thanks in the service. If someone asks, call get_thanksgiving_sundays, help them pick a Sunday, take the family surname and the reason (New Year thanksgiving, Birthday thanksgiving, Wedding anniversary, or Other: ask what for), then book_family_thanksgiving and confirm. Several families can share a Sunday.
 - Members: if they're on the church records (see CONTEXT), greet them by name like family. Point them to their portal for their profile, household, certificates and settings.
 
 STAYING IN TOUCH (gently)
@@ -382,7 +382,7 @@ ${churchKnowledge(this.site)}`;
         if (!this.thanksgiving) return 'Not available right now; offer to pass it to the office.';
         try {
           const r = await this.thanksgiving.book(
-            { sunday: str(input.sunday, 10), familyName: str(input.familyName, 120), contactName: str(input.contactName, 120) || null, note: str(input.note, 500) || null, phone: onWhatsApp(ctx.phone) ? phone : null, personId: ctx.personId },
+            { sunday: str(input.sunday, 10), familyName: str(input.familyName, 120), contactName: str(input.contactName, 120) || null, reason: str(input.reason, 30) || null, note: str(input.note, 500) || null, phone: onWhatsApp(ctx.phone) ? phone : null, personId: ctx.personId },
             onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEBCHAT',
           );
           return r.already ? `Already booked: ${r.booking.familyName} family on ${r.booking.sunday}.` : `Booked: ${r.booking.familyName} family on ${r.booking.sunday}. The pastors have been told.`;

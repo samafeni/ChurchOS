@@ -41,8 +41,8 @@ export class ThanksgivingController {
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
   @Patch(':id')
-  move(@Param('id') id: string, @Body() body: { sunday?: string }) {
-    return this.t.move(id, String(body?.sunday ?? ''));
+  move(@Param('id') id: string, @Body() body: { sunday?: string; reason?: string; note?: string | null }) {
+    return this.t.move(id, String(body?.sunday ?? ''), { reason: body?.reason, note: body?.note });
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')

@@ -6,7 +6,7 @@ import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/
 import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
-import { Booking, familyLabel, Sunday } from './types';
+import { Booking, familyLabel, REASONS, reasonLabel, Sunday } from './types';
 
 // Members choose their family's thanksgiving Sunday (January to March).
 export function ThanksgivingMine() {
@@ -15,6 +15,7 @@ export function ThanksgivingMine() {
   const [data, setData] = useState<{ sundays: Sunday[]; bookings: Booking[] } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState<string | null>(null);
   const load = useCallback(() => {
     portalFetch<{ sundays: Sunday[]; bookings: Booking[] }>('/thanksgiving/mine').then(setData).catch(() => setData({ sundays: [], bookings: [] }));
   }, [portalFetch]);
@@ -28,7 +29,7 @@ export function ThanksgivingMine() {
     setBusy(true);
     setMsg(null);
     try {
-      await portalFetch('/thanksgiving/mine', { method: 'POST', body: JSON.stringify({ sunday: f.get('sunday'), familyName: f.get('familyName'), note: f.get('note') }) });
+      await portalFetch('/thanksgiving/mine', { method: 'POST', body: JSON.stringify({ sunday: f.get('sunday'), familyName: f.get('familyName'), reason: reason ?? data?.bookings[0]?.reason ?? 'NEW_YEAR', note: f.get('note') }) });
       setMsg({ ok: true, text: 'Thank you! The pastors have your Sunday.' });
       load();
     } catch (err) {
@@ -40,6 +41,7 @@ export function ThanksgivingMine() {
 
   if (!data) return <Container className="py-8"><Spinner /></Container>;
   const mine = data.bookings[0];
+  const r = reason ?? mine?.reason ?? 'NEW_YEAR';
   return (
     <Container className="flex max-w-2xl flex-col gap-5 py-8">
       <div>
@@ -50,7 +52,7 @@ export function ThanksgivingMine() {
         <Card className="border-green-200 bg-green-50">
           <CardBody>
             <p className="font-semibold text-ink">{familyLabel(mine.familyName)}: {mine.label}</p>
-            {mine.note && <p className="text-[15px] text-ink-soft">{mine.note}</p>}
+            <p className="text-[15px] text-ink-soft">{reasonLabel(mine.reason, mine.note)}</p>
             <p className="mt-1 text-sm text-ink-soft">To change the Sunday, choose another one below.</p>
           </CardBody>
         </Card>
@@ -66,7 +68,13 @@ export function ThanksgivingMine() {
                 </select>
               </label>
               <Input name="familyName" label="Family name" defaultValue={mine?.familyName ?? profile?.lastName ?? ''} required />
-              <Input name="note" label="What are you thanking God for? (optional)" defaultValue={mine?.note ?? ''} />
+              <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
+                Reason
+                <select value={r} onChange={(e) => setReason(e.target.value)} className="h-11 rounded-lg border border-ink/15 bg-white px-3 font-normal">
+                  {REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </label>
+              <Input name="note" label={r === 'OTHER' ? 'What are you thanking God for?' : 'Details (optional)'} defaultValue={mine?.note ?? ''} required={r === 'OTHER'} />
               <div><Button type="submit" disabled={busy}>{mine ? 'Change our Sunday' : 'Book our Sunday'}</Button></div>
               {msg && <p className={`text-[15px] ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status">{msg.text}</p>}
             </form>

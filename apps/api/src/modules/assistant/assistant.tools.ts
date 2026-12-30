@@ -100,16 +100,17 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'book_family_thanksgiving',
     description:
-      "Put a family down for family thanksgiving on a Sunday between January and March 2027. Ask for the family's surname and which Sunday (offer the list), and optionally anything the pastors should know (e.g. a new baby, a new job). Confirm back the Sunday and family. Booking again for the same family moves them to the new Sunday.",
+      "Put a family down for family thanksgiving on a Sunday between January and March 2027. Ask for the family's surname, which Sunday (offer the list), and the reason: 1. New Year thanksgiving, 2. Birthday thanksgiving, 3. Wedding anniversary, or 4. Other (then ask what for, in a few words). Confirm back the Sunday and family. Booking again for the same family moves them to the new Sunday.",
     input_schema: {
       type: 'object',
       properties: {
         sunday: { type: 'string', description: 'The Sunday as YYYY-MM-DD, from get_thanksgiving_sundays' },
         familyName: { type: 'string', description: 'Family surname, e.g. "Odukoya"' },
         contactName: { type: 'string', description: 'Who is asking (full name), if known' },
-        note: { type: 'string', description: 'What they are thanking God for, or anything the pastors should know (optional)' },
+        reason: { type: 'string', enum: ['NEW_YEAR', 'BIRTHDAY', 'WEDDING_ANNIVERSARY', 'OTHER'] },
+        note: { type: 'string', description: 'For OTHER: what they are thanking God for (required). Otherwise optional, e.g. whose birthday' },
       },
-      required: ['sunday', 'familyName'],
+      required: ['sunday', 'familyName', 'reason'],
     },
   },
   {

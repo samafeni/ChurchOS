@@ -40,22 +40,23 @@ describe('Family thanksgiving', () => {
   it('books through the chatbot, tells the pastors, and moves a family who books again', async () => {
     const { svc, rows, portal } = make();
     const now = at('2026-12-30T12:00:00Z');
-    await expect(svc.book({ sunday: '2027-01-05', familyName: 'Odukoya' }, 'WHATSAPP', null, now)).rejects.toThrow(/Sunday/);
-    await expect(svc.book({ sunday: '2027-04-04', familyName: 'Odukoya' }, 'WHATSAPP', null, now)).rejects.toThrow(/January to March/);
-    await svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', phone: '07700 900111', note: 'New baby' }, 'WHATSAPP', null, now);
+    await expect(svc.book({ sunday: '2027-01-05', familyName: 'Odukoya', reason: 'BIRTHDAY' }, 'WHATSAPP', null, now)).rejects.toThrow(/Sunday/);
+    await expect(svc.book({ sunday: '2027-04-04', familyName: 'Odukoya', reason: 'BIRTHDAY' }, 'WHATSAPP', null, now)).rejects.toThrow(/January to March/);
+    await expect(svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', reason: 'OTHER' }, 'WHATSAPP', null, now)).rejects.toThrow(/thanking God for/);
+    await svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', phone: '07700 900111', reason: 'OTHER', note: 'New baby' }, 'WHATSAPP', null, now);
     expect(portal[0]).toEqual({ ids: ['sam', 'samuel'], title: 'Family thanksgiving: Odukoya family, Sunday 10 January 2027' });
-    await svc.book({ sunday: '2027-01-17', familyName: 'odukoya', phone: '+447700900111' }, 'WHATSAPP', null, now);
+    await svc.book({ sunday: '2027-01-17', familyName: 'odukoya', phone: '+447700900111', reason: 'NEW_YEAR' }, 'WHATSAPP', null, now);
     expect(rows.filter((r) => !r.cancelledAt).map((r) => r.sunday)).toEqual(['2027-01-17']);
-    const again = await svc.book({ sunday: '2027-01-17', familyName: 'Odukoya' }, 'STAFF', 'admin', now);
+    const again = await svc.book({ sunday: '2027-01-17', familyName: 'Odukoya', reason: 'NEW_YEAR' }, 'STAFF', 'admin', now);
     expect(again.already).toBe(true);
   });
 
   it('sends Sunday\'s list to Pastor Sam and the Super Admins before 8am, once', async () => {
     const { svc, sent } = make();
     const now = at('2026-12-30T12:00:00Z');
-    await svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', contactName: 'Tunde Odukoya' }, 'STAFF', 'a', now);
-    await svc.book({ sunday: '2027-01-10', familyName: 'Kayode' }, 'STAFF', 'a', now);
-    await svc.book({ sunday: '2027-01-17', familyName: 'Ade', note: 'Graduation' }, 'STAFF', 'a', now);
+    await svc.book({ sunday: '2027-01-10', familyName: 'Odukoya', contactName: 'Tunde Odukoya', reason: 'NEW_YEAR' }, 'STAFF', 'a', now);
+    await svc.book({ sunday: '2027-01-10', familyName: 'Kayode', reason: 'WEDDING_ANNIVERSARY', note: '25 years' }, 'STAFF', 'a', now);
+    await svc.book({ sunday: '2027-01-17', familyName: 'Ade', reason: 'other', note: 'Graduation' }, 'STAFF', 'a', now);
     const claimed = new Set<string>();
     const claim = async (k: string) => (claimed.has(k) ? false : (claimed.add(k), true));
     expect(await svc.weekly(claim, at('2027-01-09T07:00:00Z'))).toBe(false); // Saturday
@@ -63,7 +64,8 @@ describe('Family thanksgiving', () => {
     expect(await svc.weekly(claim, at('2027-01-10T07:15:00Z'))).toBe(false);
     expect(sent[0].to).toEqual(['sam', 'samuel']);
     expect(sent[0].subject).toBe('Family thanksgiving today: Odukoya family, Kayode family');
-    expect(sent[0].body).toContain('- Odukoya family (Tunde Odukoya)');
+    expect(sent[0].body).toContain('- Odukoya family (Tunde Odukoya): New Year thanksgiving');
+    expect(sent[0].body).toContain('- Kayode family: Wedding anniversary thanksgiving (25 years)');
     expect(sent[0].body).toContain('Next Sunday, Sunday 17 January 2027:\n- Ade family: Graduation');
   });
 });

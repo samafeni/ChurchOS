@@ -1872,6 +1872,7 @@ model FamilyThanksgiving {
   phone       String?
   email       String?
   personId    String?
+  reason      String   @default("OTHER") // NEW_YEAR | BIRTHDAY | WEDDING_ANNIVERSARY | OTHER
   note        String?
   // WHATSAPP, WEBCHAT, PORTAL or STAFF.
   source      String
