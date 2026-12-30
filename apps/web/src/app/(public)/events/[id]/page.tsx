@@ -32,6 +32,8 @@ export default async function EventDetailPage({ params }: { params: { id: string
 
   const pageUrl = `https://rccgcarlisle.org/events/${event.id}`;
   const isOnline = event.format === 'ONLINE';
+  const joinLink = event.format !== 'IN_PERSON' ? event.onlineJoinLink ?? null : null;
+  const onYouTube = Boolean(joinLink && /youtube\.com|youtu\.be/.test(joinLink));
 
   return (
     <Container className="py-14 md:py-20">
@@ -45,7 +47,8 @@ export default async function EventDetailPage({ params }: { params: { id: string
           </p>
           <p className="flex items-center gap-1.5">
             {isOnline ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
-            {isOnline ? 'Online' : (event.venue ?? churchProfile.address)}
+            {isOnline ? (onYouTube ? 'Online on YouTube' : 'Online on Microsoft Teams') : (event.venue ?? churchProfile.address)}
+            {!isOnline && onYouTube ? ' · and live on YouTube' : ''}
           </p>
         </div>
 
@@ -53,18 +56,20 @@ export default async function EventDetailPage({ params }: { params: { id: string
           <Countdown startsAt={event.startsAt} variant="rings" />
         </div>
 
-        {event.onlineJoinLink && event.format !== 'IN_PERSON' && (
+        {joinLink && (
           <a
-            href={event.onlineJoinLink}
+            href={joinLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 flex h-14 items-center justify-center gap-2 rounded-full bg-[#5059C9] px-6 text-[17px] font-semibold text-white shadow-lg hover:bg-[#444BB0]"
+            className={`mt-6 flex h-14 items-center justify-center gap-2 rounded-full px-6 text-[17px] font-semibold text-white shadow-lg ${onYouTube ? 'bg-[#FF0000] hover:bg-[#d90000]' : 'bg-[#5059C9] hover:bg-[#444BB0]'}`}
           >
-            <Video className="h-5 w-5" aria-hidden /> Join on Microsoft Teams
+            <Video className="h-5 w-5" aria-hidden /> {onYouTube ? 'Watch live on YouTube' : 'Join on Microsoft Teams'}
           </a>
         )}
-        {event.onlineJoinLink && event.format !== 'IN_PERSON' && (
-          <p className="mt-2 text-center text-sm text-ink-soft">Please join with your full name so we can welcome you and record attendance.</p>
+        {joinLink && (
+          <p className="mt-2 text-center text-sm text-ink-soft">
+            {onYouTube ? 'The service is streamed live; the button works once it starts.' : 'Please join with your full name so we can welcome you and record attendance.'}
+          </p>
         )}
 
         <div className="mt-4">

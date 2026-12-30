@@ -133,6 +133,9 @@ interface AttendanceReport {
  * OnlineMeetingArtifact.Read.All (application) plus a Teams application
  * access policy for the organiser's mailbox.
  */
+/** Reports for meetings starting before this UK hour are other calls on the same link. */
+export const MIDWEEK_FROM_HOUR = 17;
+
 @Injectable()
 export class TeamsAttendanceService {
   private readonly logger = new Logger(TeamsAttendanceService.name);
@@ -213,7 +216,11 @@ export class TeamsAttendanceService {
     const id = await this.meetingId();
     const reports = await this.all<AttendanceReport>(`/users/${user}/onlineMeetings/${id}/attendanceReports`);
     const ukDate = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso));
-    const sameDay = reports.filter((r) => r.meetingEndDateTime && ukDate(r.meetingEndDateTime) === date);
+    // The same Teams meeting is also used for the 6am Tongues & Declaration
+    // call and the Sunday prayer meeting, so only the evening meeting (started
+    // from 5pm UK time) counts as the midweek service.
+    const ukHour = (iso: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hour12: false }).format(new Date(iso))) % 24;
+    const sameDay = reports.filter((r) => r.meetingEndDateTime && ukDate(r.meetingEndDateTime) === date && ukHour(r.meetingStartDateTime ?? r.meetingEndDateTime) >= MIDWEEK_FROM_HOUR);
     if (!sameDay.length) return null;
 
     // A meeting restarted on the same evening produces several reports; one person counts once.

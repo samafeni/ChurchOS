@@ -63,6 +63,7 @@ describe('Teams attendance capture', () => {
       if (u.includes('attendanceRecords')) return json({ value: [r('Grace Bello'), r('iPhone')] });
       if (u.includes('attendanceReports')) return json({ value: [
         { id: 'old', meetingStartDateTime: '2026-12-16T19:00:00Z', meetingEndDateTime: '2026-12-16T20:00:00Z' },
+        { id: 'morning', meetingStartDateTime: '2026-12-23T06:00:00Z', meetingEndDateTime: '2026-12-23T06:30:00Z' },
         { id: 'rep', meetingStartDateTime: '2026-12-23T19:00:00Z', meetingEndDateTime: '2026-12-23T20:05:00Z' },
       ] });
       if (u.includes('onlineMeetings?')) return json({ value: [{ id: 'm1' }] });
@@ -82,6 +83,7 @@ describe('Teams attendance capture', () => {
     expect(calls.some((c) => c.includes('joinMeetingIdSettings') && c.includes('123456') && c.includes('pastor%40x.org'))).toBe(true);
     expect(calls.some((c) => c.includes('/attendanceReports/rep/attendanceRecords'))).toBe(true);
     expect(calls.some((c) => c.includes('/attendanceReports/old/'))).toBe(false);
+    expect(calls.some((c) => c.includes('/attendanceReports/morning/'))).toBe(false); // the 6am call isn't midweek
     expect(upsert.mock.calls[0][0].create).toMatchObject({ service: 'Midweek service (Teams)', women: 1, unidentified: 1, total: 2 });
     expect(await svc.capture('2026-12-30')).toBeNull();
   });

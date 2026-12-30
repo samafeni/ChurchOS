@@ -55,6 +55,20 @@ export function nextYearlyOccurrence(from: Date, durationMs: number, after: Date
   }
 }
 
+const RRULE_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+/** Next start on one of `days` (RRULE codes) that ends after `now`, keeping the UK wall-clock time. */
+export function nextWeekdayOccurrence(startsAt: Date, days: string[], duration: number, now: Date): Date | null {
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (let i = 1; i <= 400; i++) {
+    const naive = new Date(startsAt.getTime() + i * dayMs);
+    const s = new Date(naive.getTime() + (londonOffsetMs(startsAt) - londonOffsetMs(naive)));
+    const dow = RRULE_DAYS[new Date(s.getTime() + londonOffsetMs(s)).getUTCDay()];
+    if (days.includes(dow) && s.getTime() + duration > now.getTime()) return s;
+  }
+  return null;
+}
+
 @Injectable()
 export class EventsService {
   constructor(
@@ -104,6 +118,7 @@ export class EventsService {
   // ended, move it on to the next one, keeping the same UK wall-clock time
   // across the GMT/BST changes. Cheap and idempotent, so it runs on reads.
   //  - FREQ=WEEKLY: Sunday services, Wednesday midweek
+  //  - FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR: the 6am Tongues & Declaration call
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday: Clean Carlisle)
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1 (last Saturday: Revival Tent)
   //  - FREQ=YEARLY (same date every year: Crossover Service on 31 December)
@@ -114,7 +129,12 @@ export class EventsService {
     for (const event of past) {
       const duration = event.endsAt.getTime() - event.startsAt.getTime();
       let startsAt: Date | null = null;
-      if (event.recurrenceRule!.startsWith('FREQ=WEEKLY')) {
+      const days = event.recurrenceRule!.match(/BYDAY=([A-Z,]+)/)?.[1].split(',') ?? [];
+      if (event.recurrenceRule!.startsWith('FREQ=WEEKLY') && days.length > 1) {
+        // Several days a week (e.g. Monday to Friday): the next matching day,
+        // same UK wall-clock time.
+        startsAt = nextWeekdayOccurrence(event.startsAt, days, duration, now);
+      } else if (event.recurrenceRule!.startsWith('FREQ=WEEKLY')) {
         const week = 7 * 24 * 60 * 60 * 1000;
         const weeks = Math.ceil((now.getTime() - event.endsAt.getTime()) / week);
         const naive = new Date(event.startsAt.getTime() + weeks * week);
