@@ -4,7 +4,7 @@ describe('Merging duplicate person records', () => {
   const keep = { id: 'k', parishId: 'p', email: 'samuel.ejeh@rccgcarlisle.org', alternativeEmails: [], phone: '+447762164220', dateOfBirth: null, occupation: 'Engineer', createdAt: new Date('2026-12-02'), joinedChurchAt: null, memberNumber: 'RCCG-CPC-0020' };
   const dup = { id: 'd', parishId: 'p', email: 'BoSammie@gmail.com', alternativeEmails: [], phone: '+447762164220', dateOfBirth: new Date('1985-01-01'), occupation: 'Other', createdAt: new Date('2026-12-03'), joinedChurchAt: null, memberNumber: 'RCCG-CPC-0023' };
 
-  it('moves everything, keeps one of any repeats, fills gaps, keeps the email and deletes the duplicate', async () => {
+  it('moves everything, keeps one of any repeats, fills gaps, keeps the email and empties the numbered duplicate (numbers are permanent)', async () => {
     const sql: string[] = [];
     const tx: any = {
       $queryRawUnsafe: jest.fn(async (q: string) => {
@@ -28,7 +28,8 @@ describe('Merging duplicate person records', () => {
     const out = await new PeopleMergeService(prisma).merge('k', 'd', 'admin');
     expect(out.moved).toEqual({ '"Donation".personId': 3, '"TeamMembership".personId': 1 });
     expect(sql).toContain('DELETE FROM "TeamMembership" WHERE ctid = $1::tid');
-    expect(tx.person.delete).toHaveBeenCalledWith({ where: { id: 'd' } });
+    expect(tx.person.delete).not.toHaveBeenCalled();
+    expect(tx.person.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'd' }, data: expect.objectContaining({ firstName: 'Merged', lastName: 'into RCCG-CPC-0020', email: 'merged-d@deleted.invalid', passwordHash: null, familyId: null }) }));
     expect(tx.person.update).toHaveBeenCalledWith({ where: { id: 'k' }, data: { dateOfBirth: dup.dateOfBirth, alternativeEmails: ['bosammie@gmail.com'] } });
   });
 

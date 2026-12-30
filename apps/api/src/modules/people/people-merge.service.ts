@@ -16,7 +16,8 @@ const q = (name: string) => `"${name.replace(/"/g, '""')}"`;
  * to the duplicate (giving, Gift Aid, roles, groups, training, prayer,
  * messages, check-ins...) moves to the kept record, missing details are
  * filled in, the duplicate's email becomes an alternative email (sign-in
- * still works with it), and the duplicate record is deleted. Where both
+ * still works with it), and the duplicate record is deleted (or, if it has a
+ * member number, which is permanent, emptied and marked as merged). Where both
  * records hold the same thing (e.g. both in the same fellowship) one is kept.
  */
 @Injectable()
@@ -90,7 +91,25 @@ export class PeopleMergeService {
           .map((e) => e.trim().toLowerCase())
           .filter((e, i, all) => e && e !== keep.email.toLowerCase() && !e.endsWith('@deleted.invalid') && all.indexOf(e) === i);
 
-        await tx.person.delete({ where: { id: duplicateId } });
+        // Member numbers are permanent (the database refuses to delete a person
+        // who has one), so such a duplicate is emptied and marked as merged
+        // rather than deleted; it no longer appears anywhere or signs in.
+        if (dup.memberNumber) {
+          await tx.person.update({
+            where: { id: duplicateId },
+            data: {
+              firstName: 'Merged',
+              lastName: `into ${keep.memberNumber ?? keep.firstName}`,
+              email: `merged-${duplicateId}@deleted.invalid`,
+              alternativeEmails: [], copyEmailsTo: [],
+              phone: null, alternativePhone: null, address: null, addressLine1: null, postcode: null, townCity: null, country: null,
+              dateOfBirth: null, occupation: null, photoUrl: null, emergencyContact: Prisma.JsonNull,
+              passwordHash: null, twoFactorSecret: null, twoFactorEnabled: false, familyId: null, familyRole: null, referredByPersonId: null,
+            },
+          });
+        } else {
+          await tx.person.delete({ where: { id: duplicateId } });
+        }
         await tx.person.update({ where: { id: keepId }, data: { ...(fill as Prisma.PersonUpdateInput), alternativeEmails: emails } });
         await tx.auditLog.create({
           data: {
