@@ -166,6 +166,20 @@ module.exports = {
   // 06/01/2027) with no end date, organised by pastorate@rccgtlcmanchester.org
   // (30/12/2026), so the link never expires.
   teamsLink: 'https://teams.microsoft.com/meet/31158992791847?p=rklE21S5hyurBsDwL2',
+  // Night Prayers every night 10-11pm on the church Teams meeting, as an event on the website.
+  regularEvents: [
+    {
+      id: 'recurring-night-prayers',
+      title: 'Night Prayers',
+      type: 'PRAYER_NIGHT',
+      format: 'ONLINE',
+      description: 'Every night from 10pm to 11pm we pray together online on Microsoft Teams. Bring your prayer points and join us. Everyone is welcome.',
+      start: { date: '2026-12-30', time: '22:00' },
+      minutes: 60,
+      rule: 'FREQ=DAILY',
+      link: 'teams',
+    },
+  ],
   youtubeTitleChurchPattern:
     '(rccg\\s+)?(the\\s+)?(limelight church|limelight|tlc)(,?\\s*rccg)?(,?\\s*manchester(,?\\s*uk)?)?|\\bmanchester(,?\\s*uk)?\\b|\\brccg\\b',
 

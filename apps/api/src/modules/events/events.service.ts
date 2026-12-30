@@ -1,5 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EventPublishState, EventType, RsvpStatus } from '@prisma/client';
+import { ConflictException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
+import { church } from '@churchos/church-config';
+import { EventFormat, EventPublishState, EventType, RsvpStatus } from '@prisma/client';
 import { londonToUtc } from '../../common/time/london';
 import { PrismaService } from '../../database/prisma.service';
 import { ParishesService } from '../parishes/parishes.service';
@@ -45,6 +46,14 @@ export function nextMonthlyOccurrence(rule: string, from: Date, durationMs: numb
 }
 
 /** Same UK date and time next year (or later), ending after `after`. */
+/** The next day's occurrence after `now`, at the same UK wall-clock time (across GMT/BST changes). */
+export function nextDailyOccurrence(startsAt: Date, endsAt: Date, now: Date): Date {
+  const day = 24 * 60 * 60 * 1000;
+  const days = Math.max(1, Math.ceil((now.getTime() - endsAt.getTime()) / day));
+  const naive = new Date(startsAt.getTime() + days * day);
+  return new Date(naive.getTime() + (londonOffsetMs(startsAt) - londonOffsetMs(naive)));
+}
+
 export function nextYearlyOccurrence(from: Date, durationMs: number, after: Date): Date {
   const local = new Date(from.getTime() + londonOffsetMs(from));
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -56,13 +65,39 @@ export function nextYearlyOccurrence(from: Date, durationMs: number, after: Date
 }
 
 @Injectable()
-export class EventsService {
+export class EventsService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(EventsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly parishes: ParishesService,
     private readonly communications: CommunicationsService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  /** The church's regular events from its config (Limelight's Night Prayers), added once. */
+  async onApplicationBootstrap() {
+    const list = church.regularEvents ?? [];
+    if (!list.length) return;
+    try {
+      const parish = await this.prisma.parish.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+      if (!parish) return;
+      for (const e of list) {
+        if (await this.prisma.event.findUnique({ where: { id: e.id }, select: { id: true } })) continue; // staff edit it in Admin
+        const startsAt = londonToUtc(e.start.date, e.start.time);
+        await this.prisma.event.create({
+          data: {
+            id: e.id, parishId: parish.id, title: e.title, type: e.type as EventType, format: e.format as EventFormat, description: e.description,
+            startsAt, endsAt: new Date(startsAt.getTime() + e.minutes * 60_000), venue: e.venue ?? null,
+            onlineJoinLink: e.link === 'teams' ? church.teamsLink || null : e.link ?? null,
+            isRecurring: true, recurrenceRule: e.rule, publishState: EventPublishState.SCHEDULED, publishedAt: new Date(),
+          },
+        });
+      }
+    } catch (err) {
+      this.logger.warn(`Could not add the church's regular events: ${(err as Error).message}`);
+    }
+  }
 
   private whenText(e: { startsAt: Date; venue: string | null }) {
     const when = e.startsAt.toLocaleString('en-GB', {
@@ -103,6 +138,7 @@ export class EventsService {
   // Recurring events are stored as a single row. Once an occurrence has
   // ended, move it on to the next one, keeping the same UK wall-clock time
   // across the GMT/BST changes. Cheap and idempotent, so it runs on reads.
+  //  - FREQ=DAILY: Night Prayers
   //  - FREQ=WEEKLY: Sunday services, Wednesday midweek
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3  (3rd Saturday, e.g. a monthly outreach)
   //  - FREQ=MONTHLY;BYDAY=SA;BYSETPOS=-1 (last Saturday: Revival Tent)
@@ -114,7 +150,9 @@ export class EventsService {
     for (const event of past) {
       const duration = event.endsAt.getTime() - event.startsAt.getTime();
       let startsAt: Date | null = null;
-      if (event.recurrenceRule!.startsWith('FREQ=WEEKLY')) {
+      if (event.recurrenceRule!.startsWith('FREQ=DAILY')) {
+        startsAt = nextDailyOccurrence(event.startsAt, event.endsAt, now);
+      } else if (event.recurrenceRule!.startsWith('FREQ=WEEKLY')) {
         const week = 7 * 24 * 60 * 60 * 1000;
         const weeks = Math.ceil((now.getTime() - event.endsAt.getTime()) / week);
         const naive = new Date(event.startsAt.getTime() + weeks * week);

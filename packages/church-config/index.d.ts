@@ -151,6 +151,24 @@ export interface ChurchConfig {
   youtubeLiveUrl: string;
   /** The church's own Microsoft Teams meeting link, used for group meetings unless a group has its own. Empty: groups must set their own. */
   teamsLink: string;
+  /**
+   * Regular events the church holds that are added to the website once on start-up
+   * (never changed afterwards: staff edit them in Admin). start is UK date and time;
+   * link 'teams' means the church Teams meeting above.
+   */
+  regularEvents?: {
+    id: string;
+    title: string;
+    type: 'SUNDAY' | 'MIDWEEK' | 'PRAYER_NIGHT' | 'BIBLE_STUDY' | 'OUTREACH' | 'OTHER';
+    format: 'IN_PERSON' | 'ONLINE' | 'HYBRID';
+    description: string;
+    start: { date: string; time: string };
+    minutes: number;
+    /** FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3, FREQ=YEARLY */
+    rule: string;
+    venue?: string;
+    link?: 'teams' | string;
+  }[];
   /** Regular-expression source for the church's own name in YouTube titles, stripped when tidying sermon titles. */
   youtubeTitleChurchPattern: string;
 

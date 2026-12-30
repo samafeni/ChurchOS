@@ -22,7 +22,11 @@ function formatEventTime(startsAt: string) {
 }
 
 export default async function EventsPage() {
-  const events = await serverFetch<EventSummary[]>('/events?limit=50', []);
+  const all = await serverFetch<(EventSummary & { recurrenceRule?: string | null })[]>('/events?limit=50', []);
+  // The big "Next up" banner goes to the next service that isn't a daily one (Night Prayers is
+  // there every night), so the Sunday and midweek services still get it; daily events stay in the list.
+  const lead = all.find((e) => !e.recurrenceRule?.startsWith('FREQ=DAILY')) ?? all[0];
+  const events = lead ? [lead, ...all.filter((e) => e.id !== lead.id)] : all;
 
   return (
     <main className="bg-ivory">
