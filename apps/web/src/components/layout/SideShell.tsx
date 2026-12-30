@@ -163,7 +163,7 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
                   </Link>
                 )
               )}
-              <button type="button" onClick={logout} className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
+              <button type="button" onClick={() => void logout()} className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft hover:bg-ivory hover:text-navy">
                 <LogOut className="h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Log out</span>
               </button>

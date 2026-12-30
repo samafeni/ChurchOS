@@ -125,6 +125,9 @@ function SignIn() {
     <div className="flex flex-col gap-4">
       {!explicitNext && <BackLink onClick={() => setPath('choose')} />}
       <h1 className="font-display text-[32px] font-semibold uppercase leading-tight text-midnight">Welcome back</h1>
+      {searchParams.get('reason') === 'idle' && (
+        <p className="rounded-xl border border-navy/20 bg-navy-50 px-4 py-3 text-[15px] text-ink" role="status">You were signed out because the app was left open with no activity. Please sign in again.</p>
+      )}
       <Card>
         <CardBody>
           {pendingLoginToken ? (

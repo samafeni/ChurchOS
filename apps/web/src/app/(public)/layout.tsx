@@ -4,6 +4,7 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { Footer } from '@/components/layout/Footer';
 import Link from 'next/link';
 import { ChatWidget } from '@/components/assistant/ChatWidget';
+import { WebsiteActivity } from '@/components/auth/IdleGuard';
 
 const HEADER_LINKS = [
   { href: '/about', label: 'About' },
@@ -29,6 +30,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <Footer />
       <BottomNav items={MOBILE_NAV_ITEMS} />
       <ChatWidget />
+      <WebsiteActivity />
     </div>
   );
 }
