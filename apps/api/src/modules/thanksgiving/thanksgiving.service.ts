@@ -1,0 +1,175 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NotificationType } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { londonDate } from '../../common/time/london';
+import { normalisePhone } from '../../common/validation/phone';
+
+// The family thanksgiving season: every Sunday from January to March.
+export const SEASON = { from: '2027-01-03', to: '2027-03-28' };
+
+export type BookingSource = 'WHATSAPP' | 'WEBCHAT' | 'PORTAL' | 'STAFF';
+
+export interface BookingInput {
+  sunday: string;
+  familyName: string;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  note?: string | null;
+  personId?: string | null;
+}
+
+const addDays = (d: string, n: number) => {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+const isSunday = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T12:00:00Z`).getUTCDay() === 0;
+export const sundayLabel = (d: string) => {
+  const x = new Date(`${d}T12:00:00Z`);
+  const part = (o: Intl.DateTimeFormatOptions) => x.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+  return `${part({ weekday: 'long' })} ${part({ day: 'numeric' })} ${part({ month: 'long' })} ${part({ year: 'numeric' })}`;
+};
+/** "the Odukoya family" from "Odukoya", "Odukoya family" or "The Odukoyas". */
+export function familyLabel(name: string): string {
+  const n = name.trim().replace(/\s+/g, ' ').replace(/^the\s+/i, '');
+  return /famil(y|ies)$/i.test(n) ? n : `${n} family`;
+}
+
+/**
+ * Family thanksgiving: families choose a Sunday between January and March.
+ * Requests come in through the WhatsApp and website assistant or the portal,
+ * or staff add them by hand. Pastor Sam and the Super Admins get the week's
+ * list by 8am every Sunday.
+ */
+@Injectable()
+export class ThanksgivingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  private get site() {
+    return (this.config.get<string>('frontendUrl') || 'https://rccgcarlisle.org').replace(/\/$/, '');
+  }
+
+  private async parishId() {
+    return (await this.prisma.parishSettings.findFirstOrThrow({ select: { parishId: true } })).parishId;
+  }
+
+  /** The season's Sundays still to come (today included), with how many families are booked. */
+  async sundays(now = new Date(), withNames = false) {
+    const today = londonDate(now).date;
+    const list: string[] = [];
+    for (let d = SEASON.from; d <= SEASON.to; d = addDays(d, 7)) if (d >= today) list.push(d);
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { sunday: { in: list }, cancelledAt: null }, orderBy: { createdAt: 'asc' } });
+    return list.map((sunday) => {
+      const b = rows.filter((r) => r.sunday === sunday);
+      return { sunday, label: sundayLabel(sunday), booked: b.length, ...(withNames ? { families: b } : {}) };
+    });
+  }
+
+  async book(input: BookingInput, source: BookingSource, createdById: string | null = null, now = new Date()) {
+    const sunday = String(input.sunday ?? '').slice(0, 10);
+    const familyName = String(input.familyName ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!isSunday(sunday)) throw new BadRequestException('Please choose a Sunday.');
+    if (!familyName) throw new BadRequestException('Please give the family name.');
+    const today = londonDate(now).date;
+    if (sunday < today) throw new BadRequestException('That Sunday has passed.');
+    if (source !== 'STAFF' && (sunday < SEASON.from || sunday > SEASON.to)) throw new BadRequestException('Family thanksgiving Sundays are from January to March 2027.');
+
+    const parishId = await this.parishId();
+    const same = await this.prisma.familyThanksgiving.findFirst({ where: { sunday, cancelledAt: null, familyName: { equals: familyName, mode: 'insensitive' } } });
+    if (same) return { booking: same, already: true };
+    // A family moving to another Sunday: their earlier request (same contact) is replaced.
+    const phone = normalisePhone(input.phone ?? null);
+    if (source !== 'STAFF' && (phone || input.personId)) {
+      await this.prisma.familyThanksgiving.updateMany({
+        where: { cancelledAt: null, sunday: { gte: today }, familyName: { equals: familyName, mode: 'insensitive' }, OR: [...(phone ? [{ phone }] : []), ...(input.personId ? [{ personId: input.personId }] : [])] },
+        data: { cancelledAt: now },
+      });
+    }
+    const booking = await this.prisma.familyThanksgiving.create({
+      data: {
+        parishId, sunday, familyName,
+        contactName: input.contactName?.trim().slice(0, 120) || null,
+        phone,
+        email: input.email?.trim().toLowerCase().slice(0, 254) || null,
+        personId: input.personId ?? null,
+        note: input.note?.trim().slice(0, 500) || null,
+        source, createdById,
+      },
+    });
+    if (source !== 'STAFF') {
+      const pastors = await this.notifications.superAdmins();
+      await this.notifications.notifyPortal(
+        pastors.map((p) => p.id),
+        NotificationType.ANNOUNCEMENT,
+        `Family thanksgiving: ${familyLabel(familyName)}, ${sundayLabel(sunday)}`,
+        `${familyLabel(familyName)} would like to give thanks on ${sundayLabel(sunday)}${input.note ? ` (${input.note.trim()})` : ''}. Booked through ${source === 'PORTAL' ? 'the portal' : source === 'WHATSAPP' ? 'WhatsApp' : 'the website chat'}.\n\nThe list: ${this.site}/admin/thanksgiving`,
+      );
+    }
+    return { booking, already: false };
+  }
+
+  async list(now = new Date()) {
+    const today = londonDate(now).date;
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { cancelledAt: null, sunday: { gte: addDays(today, -35) } }, orderBy: [{ sunday: 'asc' }, { createdAt: 'asc' }] });
+    return { season: SEASON, sundays: await this.sundays(now), bookings: rows.map((r) => ({ ...r, label: sundayLabel(r.sunday) })) };
+  }
+
+  async move(id: string, sunday: string) {
+    if (!isSunday(sunday)) throw new BadRequestException('Please choose a Sunday.');
+    const row = await this.prisma.familyThanksgiving.findUnique({ where: { id } });
+    if (!row || row.cancelledAt) throw new NotFoundException('Not found.');
+    return this.prisma.familyThanksgiving.update({ where: { id }, data: { sunday } });
+  }
+
+  async cancel(id: string) {
+    const row = await this.prisma.familyThanksgiving.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Not found.');
+    return this.prisma.familyThanksgiving.update({ where: { id }, data: { cancelledAt: new Date() } });
+  }
+
+  async mine(personId: string, now = new Date()) {
+    const today = londonDate(now).date;
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { personId, cancelledAt: null, sunday: { gte: today } }, orderBy: { sunday: 'asc' } });
+    return { season: SEASON, sundays: await this.sundays(now), bookings: rows.map((r) => ({ ...r, label: sundayLabel(r.sunday) })) };
+  }
+
+  /**
+   * Every Sunday from 7am (before 8am): today's families, and next Sunday's,
+   * to Pastor Sam and all Super Admins (email, portal and app alert).
+   */
+  async weekly(claim: (key: string) => Promise<boolean>, now = new Date()) {
+    const { date, weekday } = londonDate(now);
+    if (weekday !== 0) return false;
+    const next = addDays(date, 7);
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { cancelledAt: null, sunday: { in: [date, next] } }, orderBy: { createdAt: 'asc' } });
+    const todays = rows.filter((r) => r.sunday === date);
+    const inSeason = date >= SEASON.from && date <= SEASON.to;
+    if (!todays.length && !inSeason) return false;
+    if (!(await claim(`thanksgiving-weekly:${date}`))) return false;
+    const line = (r: (typeof rows)[number]) => `- ${familyLabel(r.familyName)}${r.contactName ? ` (${r.contactName}${r.phone ? `, ${r.phone}` : ''})` : r.phone ? ` (${r.phone})` : ''}${r.note ? `: ${r.note}` : ''}`;
+    const nexts = rows.filter((r) => r.sunday === next);
+    const body = [
+      todays.length ? `Giving thanks today, ${sundayLabel(date)}:` : `No family thanksgiving today, ${sundayLabel(date)}.`,
+      ...todays.map(line),
+      '',
+      nexts.length ? `Next Sunday, ${sundayLabel(next)}:` : `Next Sunday (${sundayLabel(next)}): none booked yet.`,
+      ...nexts.map(line),
+      '',
+      `The full list: ${this.site}/admin/thanksgiving`,
+    ].join('\n');
+    const pastors = await this.notifications.superAdmins();
+    await this.notifications.deliverNow(pastors as never, {
+      type: NotificationType.ANNOUNCEMENT, templateKey: 'thanksgiving.weekly', respectPreferences: false,
+      subject: todays.length ? `Family thanksgiving today: ${todays.map((r) => familyLabel(r.familyName)).join(', ')}` : 'No family thanksgiving today',
+      body,
+    });
+    return true;
+  }
+}

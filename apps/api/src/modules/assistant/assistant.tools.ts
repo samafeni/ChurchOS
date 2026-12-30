@@ -92,6 +92,27 @@ export const TOOLS: ToolSpec[] = [
     },
   },
   {
+    name: 'get_thanksgiving_sundays',
+    description:
+      'Family thanksgiving: the Sundays from January to March 2027 a family can choose to give thanks in the service, and how many families are already booked on each. Use before booking.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'book_family_thanksgiving',
+    description:
+      "Put a family down for family thanksgiving on a Sunday between January and March 2027. Ask for the family's surname and which Sunday (offer the list), and optionally anything the pastors should know (e.g. a new baby, a new job). Confirm back the Sunday and family. Booking again for the same family moves them to the new Sunday.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        sunday: { type: 'string', description: 'The Sunday as YYYY-MM-DD, from get_thanksgiving_sundays' },
+        familyName: { type: 'string', description: 'Family surname, e.g. "Odukoya"' },
+        contactName: { type: 'string', description: 'Who is asking (full name), if known' },
+        note: { type: 'string', description: 'What they are thanking God for, or anything the pastors should know (optional)' },
+      },
+      required: ['sunday', 'familyName'],
+    },
+  },
+  {
     name: 'hand_over_to_person',
     description:
       'Pass the conversation to church staff. Use when: they ask for a person/pastor; anything about money problems, giving records or refunds; a complaint; a question you cannot answer from what you know; or any pastoral/safeguarding concern. Write a short summary staff can act on.',

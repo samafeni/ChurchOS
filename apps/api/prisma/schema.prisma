@@ -1858,3 +1858,26 @@ model QaScorecard {
 
   @@unique([teamId, month])
 }
+
+// ── Family thanksgiving ─────────────────────────────────────────────────
+// A family chooses a Sunday (January to March) to give thanks in the service.
+// Booked through the WhatsApp/website assistant, the portal, or by staff.
+model FamilyThanksgiving {
+  id          String    @id @default(uuid())
+  parishId    String
+  // The Sunday, as YYYY-MM-DD (UK date).
+  sunday      String
+  familyName  String
+  contactName String?
+  phone       String?
+  email       String?
+  personId    String?
+  note        String?
+  // WHATSAPP, WEBCHAT, PORTAL or STAFF.
+  source      String
+  createdById String?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([parishId, sunday])
+}

@@ -10,9 +10,10 @@ import { EventsModule } from '../events/events.module';
 import { SermonsModule } from '../sermons/sermons.module';
 import { PeopleModule } from '../people/people.module';
 import { MailModule } from '../mail/mail.module';
+import { ThanksgivingModule } from '../thanksgiving/thanksgiving.module';
 
 @Module({
-  imports: [WhatsAppModule, NotificationsModule, AppointmentsModule, PrayerModule, EventsModule, SermonsModule, PeopleModule, MailModule],
+  imports: [WhatsAppModule, NotificationsModule, AppointmentsModule, PrayerModule, EventsModule, SermonsModule, PeopleModule, MailModule, ThanksgivingModule],
   controllers: [AssistantController],
   providers: [AssistantService, ClaudeClient],
   exports: [AssistantService],

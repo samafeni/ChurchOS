@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationType, Prisma, WaAuthor, WaConversationStatus, WaHandoverReason } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -8,6 +8,7 @@ import { PrayerService } from '../prayer/prayer.service';
 import { EventsService } from '../events/events.service';
 import { SermonsService } from '../sermons/sermons.service';
 import { PeopleService } from '../people/people.service';
+import { ThanksgivingService } from '../thanksgiving/thanksgiving.service';
 import { SmsService } from '../mail/sms.service';
 import { londonLabel } from '../../common/time/london';
 import { normalisePhone } from '../../common/validation/phone';
@@ -65,6 +66,7 @@ export class AssistantService {
     private readonly events: EventsService,
     private readonly sermons: SermonsService,
     private readonly people: PeopleService,
+    @Optional() private readonly thanksgiving?: ThanksgivingService,
   ) {}
 
   private get site(): string {
@@ -222,6 +224,7 @@ WHAT YOU DO
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
 - Reminders: on WhatsApp, if they ask about service times or say they'll come, offer once (lightly) to remind them before Sunday and the Wednesday midweek service. If they say yes, or ask to stop, call set_service_reminders. On the website chat, tell them to message the church on WhatsApp and say "remind me".
+- Family thanksgiving: families choose a Sunday between January and March 2027 to give thanks in the service. If someone asks, call get_thanksgiving_sundays, help them pick a Sunday, take the family surname (and optionally what they're thanking God for), then book_family_thanksgiving and confirm. Several families can share a Sunday.
 - Members: if they're on the church records (see CONTEXT), greet them by name like family. Point them to their portal for their profile, household, certificates and settings.
 
 STAYING IN TOUCH (gently)
@@ -369,6 +372,23 @@ ${churchKnowledge(this.site)}`;
         return on
           ? 'Reminders on: Saturday evening for Sunday, Wednesday afternoon for the 7pm midweek service. They can say "stop reminders" any time.'
           : 'Reminders off. They can ask again any time.';
+      }
+      case 'get_thanksgiving_sundays': {
+        if (!this.thanksgiving) return 'Not available right now; offer to pass it to the office.';
+        const list = await this.thanksgiving.sundays();
+        return list.length ? list.map((x) => `${x.sunday} (${x.label}): ${x.booked} ${x.booked === 1 ? 'family' : 'families'} booked`).join('\n') : 'The family thanksgiving season (January to March 2027) has no Sundays left.';
+      }
+      case 'book_family_thanksgiving': {
+        if (!this.thanksgiving) return 'Not available right now; offer to pass it to the office.';
+        try {
+          const r = await this.thanksgiving.book(
+            { sunday: str(input.sunday, 10), familyName: str(input.familyName, 120), contactName: str(input.contactName, 120) || null, note: str(input.note, 500) || null, phone: onWhatsApp(ctx.phone) ? phone : null, personId: ctx.personId },
+            onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEBCHAT',
+          );
+          return r.already ? `Already booked: ${r.booking.familyName} family on ${r.booking.sunday}.` : `Booked: ${r.booking.familyName} family on ${r.booking.sunday}. The pastors have been told.`;
+        } catch (err) {
+          return `Not booked: ${(err as Error).message}`;
+        }
       }
       case 'hand_over_to_person': {
         await this.handover(ctx, asReason(input.reason), str(input.summary, 600) || 'Needs a person');
