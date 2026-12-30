@@ -4,7 +4,7 @@ import { familyLabel, sameFamily, SEASON, ThanksgivingService } from '../src/mod
 
 const at = (iso: string) => new Date(iso);
 
-function make(opts: { noSeniorAccount?: boolean } = {}) {
+function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[] } = {}) {
   const rows: any[] = [];
   const sent: any[] = [];
   const portal: any[] = [];
@@ -16,7 +16,7 @@ function make(opts: { noSeniorAccount?: boolean } = {}) {
     person: {
       findUnique: jest.fn(async () => ({ referralCode: 'SAM123', family: { id: 'fam-ade', householdName: 'Adewale household' } })),
       // Pastors' portal accounts (church-config thanksgiving.pastorEmails), when there are any.
-      findMany: jest.fn(async () => (opts.noSeniorAccount ? [] : [{ id: 'senior', email: church.thanksgiving.pastorEmails[0], firstName: 'Pastor' }])),
+      findMany: jest.fn(async () => (opts.noSeniorAccount ? [] : [{ id: 'senior', email: church.thanksgiving.pastorEmails[0], firstName: 'Pastor', copyEmailsTo: opts.seniorCopies ?? [] }])),
     },
     parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
     familyThanksgiving: {
@@ -134,5 +134,11 @@ describe('Family thanksgiving', () => {
     expect(pub).toEqual({ family: 'Adewale family', sunday: '2027-02-14', label: 'Sunday 14 February 2027', reason: 'Wedding anniversary thanksgiving', startsAt: londonToUtc('2027-02-14', church.qa.sunday.time).toISOString() });
     expect(JSON.stringify(pub)).not.toContain('private');
     expect(await svc.publicInvite('nope')).toBeNull();
+  });
+
+  it("doesn't email a pastor's inbox twice when it already gets copies of the account's emails", async () => {
+    const { svc, notifications } = make({ seniorCopies: church.thanksgiving.pastorEmails.slice(1) });
+    await svc.weekly(async () => true, at('2027-01-10T07:05:00Z'));
+    expect(notifications.emailAddress).not.toHaveBeenCalled();
   });
 });

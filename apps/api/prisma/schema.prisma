@@ -323,6 +323,7 @@ model Person {
   alternativePhone String?
   // Other email addresses for the same person (e.g. from a merged duplicate record). Sign-in works with any of them.
   alternativeEmails String[] @default([])
+  copyEmailsTo      String[] @default([]) // every email to this person is also copied here (e.g. a personal inbox)
   gender           Gender  @default(NOT_SPECIFIED)
   dateOfBirth      DateTime?
 

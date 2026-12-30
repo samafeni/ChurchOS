@@ -48,6 +48,8 @@ module.exports = {
     backgroundColor: '#F6F8F0',
     lockup: { alt: 'The Limelight Church Manchester, The Redeemed Christian Church of God', width: 533, height: 180 },
   },
+  // Every email to the pastorate is also copied to both pastors' own inboxes.
+  emailCopies: [{ email: 'pastorate@rccgtlcmanchester.org', copyTo: ['fisjoy2002@yahoo.com', 'oyewolydia@gmail.com'] }],
   // Family thanksgiving: every Sunday 03/01/2027–28/03/2027. The list goes to
   // Pastor Muyiwa (pastorate@ and his own address), Pastor Lydia, and all Super Admins.
   thanksgiving: {

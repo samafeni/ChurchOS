@@ -73,6 +73,8 @@ export interface ChurchConfig {
     /** The lockup shown at the top of the installed app (not on the website). */
     lockup: { alt: string; width: number; height: number };
   };
+  /** Starting email copies (Person.copyEmailsTo), set once on start-up for the person with that email; Super Admins change them after. */
+  emailCopies: { email: string; copyTo: string[] }[];
   /** Family thanksgiving: the season (first and last Sunday, YYYY-MM-DD) and the pastors' email addresses that get the Sunday list (each one is emailed). */
   thanksgiving: { from: string; to: string; pastorEmails: string[] };
   /** Quality Assurance: the services checks run for (UK time) and the first QA officers. */

@@ -836,6 +836,19 @@ export class PeopleService {
     return { data: data.map((p) => this.omitSensitive(p)), page, limit, total };
   }
 
+  /** Inboxes (up to 3) that get a copy of every email sent to this person. */
+  async setEmailCopies(id: string, input: unknown, actorId: string) {
+    const emails = [...new Set((Array.isArray(input) ? input : []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))].slice(0, 3);
+    const bad = emails.find((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+    if (bad) throw new BadRequestException(`"${bad}" is not an email address.`);
+    const before = await this.prisma.person.findUniqueOrThrow({ where: { id }, select: { copyEmailsTo: true, parishId: true } });
+    const p = await this.prisma.person.update({ where: { id }, data: { copyEmailsTo: emails }, select: { copyEmailsTo: true } });
+    await this.prisma.auditLog
+      .create({ data: { parishId: before.parishId, actorPersonId: actorId, action: 'person.emailCopies', entityType: 'Person', entityId: id, beforeJson: { copyEmailsTo: before.copyEmailsTo }, afterJson: { copyEmailsTo: emails } } })
+      .catch(() => undefined);
+    return p;
+  }
+
   async findByIdAdmin(id: string) {
     const person = await this.prisma.person.findUniqueOrThrow({ where: { id } });
     // hasPhoto lets an admin take down a photo even where they may not see it.

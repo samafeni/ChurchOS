@@ -293,7 +293,8 @@ export class ThanksgivingService {
     const subject = todays.length ? `Family thanksgiving today: ${todays.map((r) => familyLabel(r.familyName)).join(', ')}` : 'No family thanksgiving today';
     await this.notifications.deliverNow(pastors as never, { type: NotificationType.ANNOUNCEMENT, templateKey: 'thanksgiving.weekly', respectPreferences: false, subject, body });
     // Every listed pastor address gets the email, also one that isn't the main email on a portal account.
-    const mains = new Set(pastors.map((p) => p.email.toLowerCase()));
+    // Addresses already reached: each recipient's email and the copies it carries (Person.copyEmailsTo).
+    const mains = new Set(pastors.flatMap((p) => [p.email, ...(p.copyEmailsTo ?? [])].map((e) => e.toLowerCase())));
     for (const to of this.pastorEmails()) if (!mains.has(to)) await this.notifications.emailAddress(to, subject, body, 'thanksgiving.weekly');
     return true;
   }
@@ -306,15 +307,17 @@ export class ThanksgivingService {
    * The pastors (church-config thanksgiving.pastorEmails, matched by sign-in or
    * alternative email) who have a portal account, and every Super Admin, each once.
    */
-  private async pastors(): Promise<{ id: string; email: string; firstName: string }[]> {
+  private async pastors(): Promise<{ id: string; email: string; firstName: string; copyEmailsTo?: string[] }[]> {
     const emails = this.pastorEmails();
     const [admins, found] = await Promise.all([
       this.notifications.superAdmins(),
       this.prisma.person.findMany({
         where: { OR: [{ email: { in: emails, mode: 'insensitive' } }, { alternativeEmails: { hasSome: emails } }], NOT: { email: { endsWith: '@deleted.invalid' } } },
-        select: { id: true, email: true, firstName: true },
+        select: { id: true, email: true, firstName: true, copyEmailsTo: true },
       }),
     ]);
-    return [...new Map([...found, ...admins].map((p) => [p.id, p])).values()];
+    // Pastors first; a pastor who is also a Super Admin keeps their email copies.
+    const byId = new Map([...admins, ...found].map((p) => [p.id, p]));
+    return [...new Set([...found, ...admins].map((p) => p.id))].map((id) => byId.get(id)!);
   }
 }
