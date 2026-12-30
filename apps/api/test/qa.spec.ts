@@ -254,6 +254,27 @@ describe('QA reports and department set-up', () => {
     await expect(svc.deleteChecklist({ sub: 'qa', roles: ['MEMBER'] as any }, 'c')).resolves.toMatchObject({ retired: true });
     expect(prisma.qaChecklist.update).toHaveBeenCalledWith({ where: { id: 'c' }, data: { active: false } });
   });
+
+  it('only Super Admins and QA officers see the whole QAESD dashboard; HODs (even Admins) see their own department', async () => {
+    const prisma: any = {
+      qaOfficer: { findUnique: jest.fn(async ({ where }: any) => (where.personId === 'qa' ? { personId: 'qa' } : null)) },
+      teamMembership: { findMany: jest.fn(async ({ where }: any) => (where.personId === 'hod' ? [{ teamId: 'ushers' }] : [])) },
+      teamPositionHolder: { findMany: jest.fn(async () => []) },
+      qaIssue: { findMany: jest.fn(async ({ where }: any) => [{ id: 'i', teamId: where.teamId ? 'ushers' : 'media', where }]) },
+      ministryTeam: { findMany: jest.fn(async () => []) },
+    };
+    const svc = new QaService(prisma, { get: () => 's' } as any, {} as any);
+    for (const who of [{ sub: 'qa', roles: ['MEMBER'] }, { sub: 'sa', roles: ['SUPER_ADMIN'] }]) expect(await svc.isOfficer(who as any)).toBe(true);
+    for (const who of [{ sub: 'hod', roles: ['WORKER'] }, { sub: 'ad', roles: ['ADMIN'] }, { sub: 'mic', roles: ['MINISTER_IN_CHARGE'] }]) {
+      expect(await svc.isOfficer(who as any)).toBe(false);
+      await expect(svc.board(who as any, 'svc')).rejects.toThrow(/Only QA officers/);
+      await expect(svc.checkinPoster(who as any)).rejects.toThrow(/Only QA officers/);
+    }
+    const hodIssues = await svc.issues({ sub: 'hod', roles: ['WORKER'] } as any);
+    expect((hodIssues[0] as any).where).toMatchObject({ teamId: { in: ['ushers'] } });
+    const adminIssues = await svc.issues({ sub: 'ad', roles: ['ADMIN'] } as any);
+    expect((adminIssues[0] as any).where).toMatchObject({ teamId: { in: [] } });
+  });
 });
 
 describe('First QA officers (church-config qa.officers)', () => {

@@ -14,7 +14,8 @@ export interface Duties {
  * Which worker tools a person needs in the portal. Staff get everything;
  * everyone else only what their department or position calls for:
  * - Attendance: members of departments set to take attendance (Ushers and Protocol to start with), and QA officers
- * - Service checks: QA officers, and HODs / position holders of a department with a checklist
+ * - Service checks: Super Admins, QA officers, and HODs / position holders of a department with a checklist
+ *   (Admins and MICs only for the departments they lead)
  * - Gift check: any worker (unchanged)
  */
 @Injectable()
@@ -22,7 +23,8 @@ export class DutiesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async forPerson(personId: string, roles: readonly string[]): Promise<Duties> {
-    if (roles.some((r) => STAFF.includes(r as RoleName))) return { attendance: true, serviceChecks: true, giftCheck: true };
+    const superAdmin = roles.includes('SUPER_ADMIN');
+    const staff = roles.some((r) => STAFF.includes(r as RoleName));
     const worker = roles.includes('WORKER');
     const [officer, memberships, positions, checklists] = await Promise.all([
       this.prisma.qaOfficer.findUnique({ where: { personId }, select: { personId: true } }),
@@ -33,9 +35,9 @@ export class DutiesService {
     const led = new Set([...memberships.filter((m) => m.isHod).map((m) => m.teamId), ...positions.map((p) => p.position.teamId)]);
     const checked = new Set(checklists.map((c) => c.teamId as string));
     return {
-      attendance: Boolean(officer) || memberships.some((m) => m.team.kind === 'DEPARTMENT' && m.team.takesAttendance),
-      serviceChecks: Boolean(officer) || [...led].some((t) => checked.has(t)),
-      giftCheck: worker || Boolean(officer),
+      attendance: staff || Boolean(officer) || memberships.some((m) => m.team.kind === 'DEPARTMENT' && m.team.takesAttendance),
+      serviceChecks: superAdmin || Boolean(officer) || [...led].some((t) => checked.has(t)),
+      giftCheck: staff || worker || Boolean(officer),
     };
   }
 }
