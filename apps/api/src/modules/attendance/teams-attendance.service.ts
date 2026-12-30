@@ -157,8 +157,16 @@ export class TeamsAttendanceService {
   ) {}
 
   get organizer(): string {
-    return this.config.get<string>('teamsOrganizer') || this.config.get<string>('graph.sender') || '';
+    return this.organizers[0] ?? '';
   }
+
+  /** TEAMS_MEETING_ORGANIZER may list several accounts (comma-separated); the one that owns the meeting is used. */
+  get organizers(): string[] {
+    const raw = this.config.get<string>('teamsOrganizer') || this.config.get<string>('graph.sender') || '';
+    return raw.split(',').map((x) => x.trim()).filter(Boolean);
+  }
+
+  private found: { user: string; id: string } | null = null;
 
   get isConfigured(): boolean {
     const g = this.config.get('graph');
@@ -216,8 +224,25 @@ export class TeamsAttendanceService {
     return out;
   }
 
-  private async meetingId(): Promise<string> {
-    const user = encodeURIComponent(this.organizer);
+  /** The organiser and meeting id of the church Teams meeting (tries each listed account). */
+  private async meeting(): Promise<{ user: string; id: string }> {
+    if (this.found) return this.found;
+    let last: Error | null = null;
+    for (const org of this.organizers) {
+      try {
+        const id = await this.meetingIdFor(org);
+        this.found = { user: encodeURIComponent(org), id };
+        if (this.organizers.length > 1) this.logger.log(`Teams meeting found under organiser ${org}`);
+        return this.found;
+      } catch (err) {
+        last = err as Error;
+      }
+    }
+    throw last ?? new Error('The church Teams meeting was not found for the organiser mailbox.');
+  }
+
+  private async meetingIdFor(organizer: string): Promise<string> {
+    const user = encodeURIComponent(organizer);
     const link = this.joinUrl;
     const short = link.match(/\/meet\/(\d+)/);
     const filter = short
@@ -235,8 +260,7 @@ export class TeamsAttendanceService {
    */
   async capture(date: string, actorPersonId: string | null = null) {
     if (!this.isConfigured) throw new Error('Microsoft 365 is not set up for Teams attendance.');
-    const user = encodeURIComponent(this.organizer);
-    const id = await this.meetingId();
+    const { user, id } = await this.meeting();
     const reports = await this.all<AttendanceReport>(`/users/${user}/onlineMeetings/${id}/attendanceReports`);
     const ukDate = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso));
     // The same Teams meeting is also used for the 6am Tongues & Declaration

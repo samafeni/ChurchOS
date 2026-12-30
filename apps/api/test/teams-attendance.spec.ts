@@ -93,4 +93,22 @@ describe('Teams attendance capture', () => {
     expect(tokenRoles(t)).toEqual(['OnlineMeetings.Read.All']);
     expect(tokenRoles('not-a-token')).toEqual([]);
   });
+
+  it('tries each listed organiser until one owns the meeting', async () => {
+    const calls: string[] = [];
+    global.fetch = jest.fn(async (url: string) => {
+      const u = String(url);
+      calls.push(u);
+      const json = (b: unknown, status = 200) => ({ ok: status < 400, status, json: async () => b, text: async () => JSON.stringify(b) });
+      if (u.includes('oauth2')) return json({ access_token: 'a.e30.b', expires_in: 3600 });
+      if (u.includes('/users/wrong/')) return json({ error: { code: 'Forbidden', message: '3003: User does not have access to lookup meeting' } }, 403);
+      if (u.includes('onlineMeetings?')) return json({ value: [{ id: 'm2' }] });
+      if (u.includes('attendanceReports')) return json({ value: [] });
+      throw new Error(u);
+    }) as any;
+    const cfg: Record<string, unknown> = { graph: { tenantId: 't', clientId: 'c', clientSecret: 's' }, teamsOrganizer: 'wrong, right', churchTeamsLink: 'https://teams.microsoft.com/meet/123456?p=abc' };
+    const svc = new TeamsAttendanceService({} as any, { get: (k: string) => k.split('.').reduce((o: any, p) => o?.[p], cfg) } as any);
+    expect(await svc.capture('2026-12-30')).toBeNull();
+    expect(calls.some((c) => c.includes('/users/right/onlineMeetings/m2/attendanceReports'))).toBe(true);
+  });
 });
