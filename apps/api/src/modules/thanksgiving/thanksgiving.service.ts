@@ -1,7 +1,9 @@
 import { randomBytes } from 'crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { SmsService } from '../mail/sms.service';
+import { WhatsAppService } from '../assistant/whatsapp.service';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NotificationType } from '@prisma/client';
+import { FamilyThanksgiving, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { londonDate, londonToUtc } from '../../common/time/london';
@@ -29,6 +31,9 @@ export const asReason = (r: unknown): Reason => {
 /** "Birthday thanksgiving" or, for Other, the family's own words. */
 export const reasonLabel = (reason: string, note?: string | null) =>
   reason === 'OTHER' || !(reason in REASONS) ? (note?.trim() || 'Other') : `${REASONS[reason as Reason]}${note?.trim() ? ` (${note.trim()})` : ''}`;
+
+type Booking = FamilyThanksgiving;
+export type FamilyStage = 'CONFIRM' | 'MONDAY' | 'SATURDAY';
 
 export type BookingSource = 'WHATSAPP' | 'WEBCHAT' | 'PORTAL' | 'STAFF';
 
@@ -79,10 +84,14 @@ export function familyLabel(name: string): string {
  */
 @Injectable()
 export class ThanksgivingService {
+  private readonly logger = new Logger(ThanksgivingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly sms?: SmsService,
+    @Optional() private readonly whatsapp?: WhatsAppService,
   ) {}
 
   private get site() {
@@ -123,16 +132,116 @@ export class ThanksgivingService {
       orderBy: { sunday: 'asc' },
     });
     if (!booking) throw new BadRequestException('Book your family\'s Sunday first, then invite friends and family.');
+    const url = await this.inviteUrl(booking, personId);
+    const what = booking.reason !== 'OTHER' && booking.reason in REASONS ? ` for ${REASONS[booking.reason as Reason].replace(/ thanksgiving$/i, '').replace(/^New Year$/, 'the New Year').replace(/^Birthday$/, 'a birthday').replace(/^Wedding anniversary$/, 'our wedding anniversary')}` : '';
+    const message = `Hello! 🙏🏾 Our family will be giving thanks to God${what} on ${sundayLabel(booking.sunday)} at RCCG Carlisle Prayer Chapel. We'd love you to come and celebrate with us! The service starts at 10am.\n\nDetails and directions: ${url}\n\n${familyLabel(booking.familyName).replace(/^./, (c) => c.toUpperCase())}`;
+    return { url, message, sunday: booking.sunday, label: sundayLabel(booking.sunday) };
+  }
+
+  /** The booking's public invitation link (made on first use), crediting `refPersonId`'s referrals. */
+  private async inviteUrl(booking: { id: string; inviteCode: string | null }, refPersonId?: string | null) {
     let code = booking.inviteCode;
     if (!code) {
       code = randomBytes(6).toString('base64url');
       await this.prisma.familyThanksgiving.update({ where: { id: booking.id }, data: { inviteCode: code } });
+      booking.inviteCode = code;
     }
-    const me = await this.prisma.person.findUnique({ where: { id: personId }, select: { referralCode: true } });
-    const url = `${this.site}/thanksgiving/${code}${me?.referralCode ? `?ref=${encodeURIComponent(me.referralCode)}` : ''}`;
-    const what = booking.reason !== 'OTHER' && booking.reason in REASONS ? ` for ${REASONS[booking.reason as Reason].replace(/ thanksgiving$/i, '').replace(/^New Year$/, 'the New Year').replace(/^Birthday$/, 'a birthday').replace(/^Wedding anniversary$/, 'our wedding anniversary')}` : '';
-    const message = `Hello! 🙏🏾 Our family will be giving thanks to God${what} on ${sundayLabel(booking.sunday)} at RCCG Carlisle Prayer Chapel. We'd love you to come and celebrate with us! The service starts at 10am.\n\nDetails and directions: ${url}\n\n${familyLabel(booking.familyName).replace(/^./, (c) => c.toUpperCase())}`;
-    return { url, message, sunday: booking.sunday, label: sundayLabel(booking.sunday) };
+    const me = refPersonId ? await this.prisma.person.findUnique({ where: { id: refPersonId }, select: { referralCode: true } }) : null;
+    return `${this.site}/thanksgiving/${code}${me?.referralCode ? `?ref=${encodeURIComponent(me.referralCode)}` : ''}`;
+  }
+
+  /**
+   * Tell the family (every adult in the household, or the contact who booked
+   * by chat): a confirmation when booked, a reminder on the Monday before and
+   * a "see you tomorrow" on the Saturday evening — each with their invitation
+   * link. Email, portal and phone alert; text for the first two; WhatsApp when
+   * the approved template is set (TWILIO_WA_THANKSGIVING_SID). One message per
+   * phone number.
+   */
+  async notifyFamily(booking: Booking, stage: FamilyStage) {
+    const url = await this.inviteUrl(booking, booking.personId);
+    const family = familyLabel(booking.familyName);
+    const label = sundayLabel(booking.sunday);
+    const reason = reasonLabel(booking.reason, booking.note);
+    const copy = {
+      CONFIRM: {
+        subject: `Family thanksgiving booked: ${label}`,
+        lead: `Thank you! The ${family} is booked for family thanksgiving on ${label} (${reason}). The service starts at 10am.`,
+        sms: `RCCG Carlisle: the ${family} is booked for family thanksgiving on ${label}, 10am. Invite family & friends: ${url}`,
+        wa: `your family thanksgiving is booked for ${label}. The service starts at 10am.`,
+      },
+      MONDAY: {
+        subject: `Your family thanksgiving is this Sunday`,
+        lead: `Your family thanksgiving is this Sunday, ${label}, at 10am. We're looking forward to celebrating with you!`,
+        sms: `RCCG Carlisle: your family thanksgiving is this Sunday, ${label}, 10am. Invite family & friends: ${url}`,
+        wa: `your family thanksgiving is this Sunday, ${label}, at 10am. We're looking forward to celebrating with you!`,
+      },
+      SATURDAY: {
+        subject: `See you tomorrow at 10am! 🎉`,
+        lead: `See you tomorrow at 10am for your family thanksgiving! 🎉 You don't need to bring anything: just bring your smile and put on your dancing shoes! 💃🏾🕺🏾`,
+        sms: '',
+        wa: `see you tomorrow at 10am for your family thanksgiving! 🎉 You don't need to bring anything: just bring your smile and put on your dancing shoes! 💃🏾🕺🏾`,
+      },
+    }[stage];
+    // (The email adds "Hi <name>" and the church sign-off.)
+    const body = (_first: string) => `${copy.lead}\n\nInvite your family and friends to celebrate with you. Share your invitation: ${url}`;
+
+    // Who: the household's adults, else the person who booked, else the chat contact.
+    const people = booking.familyId
+      ? await this.prisma.person.findMany({ where: { familyId: booking.familyId }, select: { id: true, firstName: true, email: true, phone: true, notificationPreferences: true } })
+      : booking.personId
+        ? await this.prisma.person.findMany({ where: { id: booking.personId }, select: { id: true, firstName: true, email: true, phone: true, notificationPreferences: true } })
+        : [];
+    const phones = new Set<string>();
+    let sent = 0;
+    for (const p of people) {
+      const first = p.firstName?.trim() || 'friend';
+      await this.notifications.deliverNow([{ ...p, phone: null } as never], { type: NotificationType.EVENT, templateKey: `thanksgiving.${stage.toLowerCase()}`, respectPreferences: false, subject: copy.subject, body: body(first) });
+      const phone = normalisePhone(p.phone);
+      if (phone && !phones.has(phone)) {
+        phones.add(phone);
+        await this.textAndWhatsApp(phone, first, copy.sms, copy.wa, url, p.id, stage);
+      }
+      sent++;
+    }
+    // Booked by chat without an account: the contact details they gave.
+    if (!people.length) {
+      const first = booking.contactName?.trim().split(/\s+/)[0] || 'friend';
+      const phone = normalisePhone(booking.phone);
+      if (phone) await this.textAndWhatsApp(phone, first, copy.sms, copy.wa, url, null, stage);
+      if (booking.email) await this.notifications.sendMessage({ email: booking.email, firstName: first } as never, copy.subject, body(first), `thanksgiving.${stage.toLowerCase()}`).catch(() => undefined);
+      sent = phone || booking.email ? 1 : 0;
+    }
+    return sent;
+  }
+
+  private async textAndWhatsApp(phone: string, first: string, sms: string, wa: string, url: string, personId: string | null, stage: FamilyStage) {
+    const stopped = await this.prisma.waConversation.findUnique({ where: { phone }, select: { status: true } }).catch(() => null);
+    if (sms && this.sms) await this.sms.send({ to: phone, personId, templateKey: `thanksgiving.${stage.toLowerCase()}`, body: sms }).catch(() => undefined);
+    const sid: string | undefined = this.config.get('twilio')?.waThanksgivingSid;
+    if (sid && this.whatsapp?.isConfigured && stopped?.status !== 'OPTED_OUT') {
+      await this.whatsapp.sendTemplate(phone, sid, { '1': first, '2': wa, '3': url }).catch(() => undefined);
+    }
+  }
+
+  /** Hourly from the daily jobs: Monday (from 9am) and Saturday (from 6pm) reminders. */
+  async remindFamilies(claim: (key: string) => Promise<boolean>, now = new Date()) {
+    const { date, weekday } = londonDate(now);
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hour12: false }).format(now)) % 24;
+    const due: { stage: FamilyStage; sunday: string } | null =
+      weekday === 1 && hour >= 9 ? { stage: 'MONDAY', sunday: addDays(date, 6) } : weekday === 6 && hour >= 18 ? { stage: 'SATURDAY', sunday: addDays(date, 1) } : null;
+    if (!due) return 0;
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { cancelledAt: null, sunday: due.sunday } });
+    let n = 0;
+    for (const r of rows) {
+      if (!(await claim(`thanksgiving-${due.stage.toLowerCase()}:${r.id}`))) continue;
+      try {
+        n += await this.notifyFamily(r, due.stage);
+      } catch (err) {
+        this.logger.warn(`Thanksgiving ${due.stage} reminder for ${r.familyName} failed: ${(err as Error).message}`);
+      }
+    }
+    return n;
   }
 
   /** What the public invitation page shows (no contact details or notes). */
@@ -225,6 +334,8 @@ export class ThanksgivingService {
         `${familyLabel(familyName)} would like to give thanks on ${sundayLabel(sunday)}: ${reasonLabel(reason, note)}. Booked through ${source === 'PORTAL' ? 'the portal' : source === 'WHATSAPP' ? 'WhatsApp' : 'the website chat'}.\n\nThe list: ${this.site}/admin/thanksgiving`,
       );
     }
+    // Confirmation to the family, with their invitation link (in the background).
+    void this.notifyFamily(booking, 'CONFIRM').catch((err) => this.logger.warn(`Thanksgiving confirmation failed: ${(err as Error).message}`));
     return { booking, already: false };
   }
 
@@ -242,7 +353,9 @@ export class ThanksgivingService {
     if (change.reason !== undefined) data.reason = asReason(change.reason);
     if (change.note !== undefined) data.note = change.note?.trim().slice(0, 500) || null;
     if ((data.reason ?? row.reason) === 'OTHER' && !((data.note !== undefined ? data.note : row.note) ?? '').trim()) throw new BadRequestException('Please say what the family is thanking God for.');
-    return this.prisma.familyThanksgiving.update({ where: { id }, data });
+    const updated = await this.prisma.familyThanksgiving.update({ where: { id }, data });
+    if (updated.sunday !== row.sunday) void this.notifyFamily(updated, 'CONFIRM').catch((err) => this.logger.warn(`Thanksgiving confirmation failed: ${(err as Error).message}`));
+    return updated;
   }
 
   async cancel(id: string) {

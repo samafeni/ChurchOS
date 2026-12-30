@@ -170,6 +170,8 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       // Family thanksgiving: Sunday's list to the pastors before 8am.
       try {
         await this.thanksgiving?.weekly(async (key) => this.claim(key, today.date));
+        // Families: Monday-before and Saturday-evening reminders with their invitation link.
+        await this.thanksgiving?.remindFamilies(async (key) => this.claim(key, today.date));
       } catch (err) {
         this.logger.warn(`Thanksgiving list failed: ${(err as Error).message}`);
       }
