@@ -56,7 +56,7 @@ export function QaScorecards({ month: initial }: { month?: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink"><Award className="h-6 w-6 text-brass" aria-hidden /> Excellence scorecards</h1>
-          <p className="mt-1 text-[15px] text-ink-soft">Each department scored 1 to 5 on five measures, worked out from the month&apos;s checks, check-ins and feedback.</p>
+          <p className="mt-1 text-[15px] text-ink-soft">Every department starts each month on 5/5 for all five measures and keeps it unless checks are missed or late, people arrive late, items aren&apos;t done or the congregation rates them lower.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} className="rounded-full border border-ink/15 bg-white px-3 py-1.5" aria-label="Previous month">‹</button>

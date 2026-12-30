@@ -232,6 +232,13 @@ export class QaExcellenceService {
         basis: [allExpected ? `${allDone} of ${allExpected} checklists filled in (${pct(allDone, allExpected)})` : 'No checklists due', issues.length ? `${quick} of ${issues.length} issues fixed within a week` : null].filter(Boolean).join('; '),
       },
     };
+    // Every department starts each month on 5/5 for every measure and keeps it
+    // unless something is missed: no evidence yet means full marks, not zero.
+    for (const k of Object.keys(auto) as MeasureKey[]) {
+      if (auto[k].score === null) {
+        auto[k] = { score: 5, basis: k === 'teamwork' ? 'Starts at 5; the QA unit lowers it if needed' : `Starts at 5 (${auto[k].basis.charAt(0).toLowerCase()}${auto[k].basis.slice(1)})` };
+      }
+    }
     return { team: { id: team.id, name: team.name.trim() }, services: services.length, auto };
   }
 

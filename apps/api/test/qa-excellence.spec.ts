@@ -72,8 +72,20 @@ describe('Feedback and scorecards', () => {
     expect(c.auto.preparation).toEqual({ score: 5, basis: '1 of 1 readiness checklists done on time (100%)' });
     expect(c.auto.punctuality.score).toBe(2); // 1 of 2 on time
     expect(c.auto.quality.score).toBe(3.8); // 3 of 4 items (75% = 3) and congregation welcome 4.5
-    expect(c.auto.teamwork.score).toBeNull();
+    expect(c.auto.teamwork).toEqual({ score: 5, basis: 'Starts at 5; the QA unit lowers it if needed' });
     expect(c.auto.accountability.score).toBe(5);
+  });
+
+  it('starts every department on 5/5 before anything is due', async () => {
+    const { svc } = make();
+    const prisma = (svc as any).prisma;
+    prisma.qaService.findMany.mockResolvedValue([]);
+    prisma.qaCheckRun.findMany.mockResolvedValue([]);
+    prisma.qaIssue.findMany.mockResolvedValue([]);
+    prisma.qaFeedback.findMany.mockResolvedValue([]);
+    const c = await svc.compute('t1', '2027-01', at('2027-01-01T08:00:00Z'));
+    expect(Object.values(c.auto).map((m) => m.score)).toEqual([5, 5, 5, 5, 5]);
+    expect(c.auto.preparation.basis).toBe('Starts at 5 (no readiness checklists due this month)');
   });
 
   it('lets QA adjust, comment and share it with the head of department', async () => {
