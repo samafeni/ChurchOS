@@ -133,6 +133,16 @@ interface AttendanceReport {
  * OnlineMeetingArtifact.Read.All (application) plus a Teams application
  * access policy for the organiser's mailbox.
  */
+/** The application permissions inside a Microsoft access token (its "roles" claim). */
+export function tokenRoles(token: string): string[] {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as { roles?: string[] };
+    return payload.roles ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Reports for meetings starting before this UK hour are other calls on the same link. */
 export const MIDWEEK_FROM_HOUR = 17;
 
@@ -177,8 +187,21 @@ export class TeamsAttendanceService {
     const token = await this.accessToken();
     const url = path.startsWith('https://') ? path : `https://graph.microsoft.com/v1.0${path}`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (res.status === 403) throw new Error('Microsoft has not allowed the portal to read Teams attendance yet (permission or access policy missing).');
-    if (!res.ok) throw new Error(`Teams request failed (${res.status})`);
+    if (!res.ok) {
+      // Keep Microsoft's own reason (and which permissions our token carries)
+      // in the logs, so a refusal says exactly what is missing.
+      const detail = await res.text().then((t) => {
+        try {
+          const e = (JSON.parse(t) as { error?: { code?: string; message?: string } }).error;
+          return `${e?.code ?? ''} ${e?.message ?? ''}`.trim();
+        } catch {
+          return t.slice(0, 300);
+        }
+      }).catch(() => '');
+      this.logger.warn(`Graph ${res.status} on ${url.replace(/\?.*$/, '')}: ${detail || 'no detail'} [token roles: ${tokenRoles(token).join(', ') || 'none'}]`);
+      if (res.status === 403) throw new Error(`Microsoft has not allowed the portal to read Teams attendance yet (permission or access policy missing). ${detail}`.trim());
+      throw new Error(`Teams request failed (${res.status})${detail ? `: ${detail}` : ''}`);
+    }
     return (await res.json()) as T;
   }
 

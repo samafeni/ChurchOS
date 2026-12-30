@@ -1,4 +1,4 @@
-import { countTeamsAttendance, TeamsAttendanceService } from '../src/modules/attendance/teams-attendance.service';
+import { countTeamsAttendance, tokenRoles, TeamsAttendanceService } from '../src/modules/attendance/teams-attendance.service';
 import { midweekAttendanceDue } from '../src/modules/daily/daily-jobs.service';
 
 const P = (id: string, firstName: string, lastName: string, gender: string, dob: string | null, email: string | null = null) =>
@@ -86,5 +86,11 @@ describe('Teams attendance capture', () => {
     expect(calls.some((c) => c.includes('/attendanceReports/morning/'))).toBe(false); // the 6am call isn't midweek
     expect(upsert.mock.calls[0][0].create).toMatchObject({ service: 'Midweek service (Teams)', women: 1, unidentified: 1, total: 2 });
     expect(await svc.capture('2026-12-30')).toBeNull();
+  });
+
+  it('reads the permissions inside a Microsoft token, for the logs', () => {
+    const t = ['x', Buffer.from(JSON.stringify({ roles: ['OnlineMeetings.Read.All'] })).toString('base64url'), 'y'].join('.');
+    expect(tokenRoles(t)).toEqual(['OnlineMeetings.Read.All']);
+    expect(tokenRoles('not-a-token')).toEqual([]);
   });
 });
