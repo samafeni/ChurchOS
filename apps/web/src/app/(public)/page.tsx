@@ -4,7 +4,9 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Church, Globe2 } from 'lucide-r
 import { churchProfile } from '@/lib/church-profile';
 import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
-import { HeroMotion } from '@/components/home/HeroMotion';
+// Imported (not a path) so Next.js adds a tiny blurred preview that shows
+// instantly while the full photo arrives.
+import heroImage from '../../../public/images/worship-hero.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -38,7 +40,61 @@ const STEPS = [
 export default function HomePage() {
   return (
     <main className="bg-ivory text-[#1B2033]">
-      <HeroMotion />
+      {/* Hero — headline over the wall, congregation in worship below */}
+      <section className="relative isolate flex flex-col bg-midnight-ink text-ivory md:h-[940px]">
+        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-8 pt-28 text-center md:max-w-6xl md:pb-0 md:pt-28">
+          <p className="inline-flex items-center gap-2.5 rounded-full border border-ivory/20 bg-ivory/[0.06] px-3.5 py-1.5 text-[14px] font-semibold tracking-[0.18em] text-ivory/90 backdrop-blur md:text-[14px]">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-brass-light opacity-70 motion-safe:animate-ping" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-brass-light" />
+            </span>
+            SUNDAYS 10AM &amp; 11AM · CARLISLE
+          </p>
+          <h1 className="mt-5 font-display text-[50px] font-bold uppercase leading-[0.95] tracking-[0.005em] md:whitespace-nowrap md:text-[80px]">
+            A church for <span className={`${accent} text-brass-light`}>all</span> people
+          </h1>
+          <p className="mx-auto mt-4 max-w-[600px] text-[19px] leading-relaxed text-ivory/90 md:text-[21px]">
+            A Spirit-filled family in the heart of Carlisle. Come as you are; you will be welcomed, prayed for, and never alone.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-7">
+            <Link href="/im-new" className="btn-glow bg-brass px-8 py-4 text-[17px] text-midnight hover:bg-brass-light">
+              Plan your visit
+            </Link>
+            <Link href="/watch" className="border-b border-ivory/50 pb-0.5 text-[17px] font-semibold text-ivory">
+              Watch online
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative -z-10 h-[340px] w-full md:absolute md:inset-x-0 md:bottom-0 md:top-[356px] md:h-auto">
+          <Image
+            src={heroImage}
+            placeholder="blur"
+            alt="A congregation standing in worship with hands raised"
+            fill
+            priority
+            quality={80}
+            sizes="100vw"
+            className="object-cover object-[52%_30%] md:object-[center_12%]"
+          />
+          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,.85)_14%,rgba(9,19,46,.35)_30%,rgba(9,19,46,0)_42%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
+        </div>
+
+        <div className="relative z-10 mx-auto mt-auto w-full max-w-7xl px-5 pb-6 md:px-8 md:pb-8">
+          <div className="grid overflow-hidden rounded-xl border border-ivory/15 bg-midnight-ink/55 backdrop-blur-md md:grid-cols-[1fr_1.4fr_1fr]">
+            {[
+              ['SUNDAYS', 'Solemn 10am · Celebration 11am'],
+              ['WHERE', 'Botcherby Community Centre, CA1 2UE'],
+              ['MIDWEEK', 'Bible Study · Wed 7pm, online'],
+            ].map(([k, v], i) => (
+              <div key={k} className={`px-5 py-3.5 md:px-7 md:py-4 ${i > 0 ? 'border-t border-ivory/10 md:border-l md:border-t-0' : ''}`}>
+                <p className="text-[14px] font-semibold tracking-[0.2em] text-brass-light">{k}</p>
+                <p className="mt-0.5 text-[17px] font-medium text-ivory md:text-[18px]">{v}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* At a glance */}
       <section className="border-t-2 border-brass bg-midnight text-ivory">
