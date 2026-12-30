@@ -1,3 +1,4 @@
+import { CHURCH_TEAMS_LINK } from '../ministry-teams/ministry-teams.service';
 import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, Param, Post, Patch, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -53,7 +54,11 @@ export class EventsController {
   @Public()
   @Get(':id')
   async getById(@Param('id') id: string, @CurrentPerson() person?: JwtPayload) {
-    return this.eventsService.findById(id, isAdmin(person));
+    const event = await this.eventsService.findById(id, isAdmin(person));
+    // The weekly midweek service is always on the church's Teams meeting.
+    const link = event.onlineJoinLink || (event.type === 'MIDWEEK' && event.format !== 'IN_PERSON' ? CHURCH_TEAMS_LINK : null);
+    // An event that asks for name and email first hands its link out only after that.
+    return { ...event, onlineJoinLink: event.requiresPreCapture && !isAdmin(person) ? null : link };
   }
 
   @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
