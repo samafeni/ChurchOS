@@ -6,7 +6,7 @@ import { PastorsPortrait } from '@/components/layout/PastorsPortrait';
 import { GlowCard } from '@/components/ui/GlowCard';
 // Imported (not a path) so Next.js adds a tiny blurred preview that shows
 // instantly while the full photo arrives.
-import heroImage from '../../../public/images/hero-congregation.jpg';
+import heroImage from '../../../public/images/preaching-all-people.jpg';
 
 // Shared type tokens for this page.
 const eyebrow = 'text-[14px] font-semibold tracking-[0.24em]';
@@ -70,12 +70,12 @@ export default function HomePage() {
           <Image
             src={heroImage}
             placeholder="blur"
-            alt="Members of many nations listening and taking notes at a Sunday service"
+            alt="A guest minister preaching to the congregation at a Sunday service at RCCG Carlisle Prayer Chapel"
             fill
             priority
             quality={80}
             sizes="100vw"
-            className="object-cover object-[58%_20%] md:object-[center_4%]"
+            className="object-cover object-[52%_30%] md:object-[center_12%]"
           />
           <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,0)_25%,rgba(9,19,46,0)_70%,#09132E_100%)] md:bg-[linear-gradient(180deg,#09132E_0%,rgba(9,19,46,.85)_14%,rgba(9,19,46,.35)_30%,rgba(9,19,46,0)_42%,rgba(9,19,46,0)_80%,rgba(9,19,46,.9)_100%)]" />
         </div>
@@ -129,7 +129,7 @@ export default function HomePage() {
           </p>
         </div>
         <figure className="relative aspect-[16/11] overflow-hidden rounded-2xl">
-          <Image src="/images/preaching-all-people.jpg" alt="A guest speaker addressing the congregation beside the Carlisle Prayer Chapel banner, a Church for All People" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_45%]" />
+          <Image src="/images/hero-congregation.jpg" alt="Members of many nations listening and taking notes at a Sunday service" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[center_30%]" />
         </figure>
       </section>
 
@@ -197,7 +197,7 @@ export default function HomePage() {
           <Photo src="/images/baptism.jpg" alt="A newly baptised member with friends from the church" caption="Baptism day" className="h-64 md:h-[230px]" position="center 30%" />
           <Photo src="/images/outing-games.jpg" alt="Children and adults playing table football at the church summer outing" caption="Summer fun" className="h-64 md:h-[230px]" position="center 45%" />
           <Photo src="/images/minister-speaking.jpg" alt="A minister speaking to the congregation at a Sunday service" caption="Ministering the Word" className="h-64 md:h-[230px]" position="center 25%" />
-          <Photo src="/images/listening-mixed.jpg" alt="Members of many nations listening and taking notes at a Sunday service" caption="Hearing the Word" className="h-64 md:h-[230px]" position="center 35%" />
+          <Photo src="/images/listening-mixed.jpg" alt="A guest minister preaching to the congregation at a Sunday service at RCCG Carlisle Prayer Chapel" caption="Hearing the Word" className="h-64 md:h-[230px]" position="center 35%" />
         </div>
       </section>
 
