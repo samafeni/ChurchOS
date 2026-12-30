@@ -6,6 +6,7 @@ import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
+import { FamilyPicker, PickedFamily } from './FamilyPicker';
 import { Booking, familyLabel, REASONS, reasonLabel, SOURCE, Sunday } from './types';
 
 // Family thanksgiving list (January to March): requests from WhatsApp, the
@@ -17,6 +18,7 @@ export function ThanksgivingAdmin() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('NEW_YEAR');
+  const [family, setFamily] = useState<PickedFamily | null>(null);
 
   const load = useCallback(() => {
     portalFetch<{ sundays: Sunday[]; bookings: Booking[] }>('/thanksgiving').then(setData).catch(() => setMsg({ ok: false, text: 'Could not load the list.' }));
@@ -29,14 +31,16 @@ export function ThanksgivingAdmin() {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
+    if (!family) return setMsg({ ok: false, text: 'Search for the family first.' });
     setBusy(true);
     setMsg(null);
     try {
       const r = await portalFetch<{ already: boolean }>('/thanksgiving', {
         method: 'POST',
-        body: JSON.stringify({ sunday: f.get('sunday'), familyName: f.get('familyName'), contactName: f.get('contactName'), phone: f.get('phone'), reason, note: f.get('note') }),
+        body: JSON.stringify({ sunday: f.get('sunday'), familyId: family.id, familyName: family.surname, contactName: f.get('contactName'), phone: f.get('phone'), reason, note: f.get('note') }),
       });
-      setMsg({ ok: true, text: r.already ? 'That family is already on that Sunday.' : `Added ${familyLabel(String(f.get('familyName')))}.` });
+      setMsg({ ok: true, text: r.already ? 'That family is already on that Sunday.' : `Added ${family.name}.` });
+      setFamily(null);
       form.reset();
       setReason('NEW_YEAR');
       load();
@@ -83,7 +87,7 @@ export function ThanksgivingAdmin() {
                 {data.sundays.map((s) => <option key={s.sunday} value={s.sunday}>{s.label}{s.booked ? ` (${s.booked} booked)` : ''}</option>)}
               </select>
             </label>
-            <Input name="familyName" label="Family name" placeholder="e.g. Odukoya" required />
+            <FamilyPicker value={family} onChange={setFamily} allowFree />
             <Input name="contactName" label="Contact (optional)" />
             <Input name="phone" type="tel" label="Phone (optional)" />
             <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
@@ -113,6 +117,7 @@ export function ThanksgivingAdmin() {
                   <div key={b.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-ivory px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="font-medium text-ink">{familyLabel(b.familyName)}</span>
+                      {!b.familyId && <span className="ml-2 rounded-full bg-brass/15 px-2 py-0.5 text-xs font-medium text-ink">Not registered</span>}
                       <span className="block text-sm text-ink-soft">
                         {[reasonLabel(b.reason, b.note), b.contactName, b.phone, SOURCE[b.source] ?? b.source].filter(Boolean).join(' · ')}
                       </span>

@@ -40,6 +40,7 @@ export interface BookingInput {
   reason?: string | null;
   note?: string | null;
   personId?: string | null;
+  familyId?: string | null;
 }
 
 const addDays = (d: string, n: number) => {
@@ -53,6 +54,9 @@ export const sundayLabel = (d: string) => {
   const part = (o: Intl.DateTimeFormatOptions) => x.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
   return `${part({ weekday: 'long' })} ${part({ day: 'numeric' })} ${part({ month: 'long' })} ${part({ year: 'numeric' })}`;
 };
+/** "Odukoya" from a household name like "Odukoya household". */
+export const surnameOf = (householdName: string) => householdName.trim().replace(/\s+(household|family|families)$/i, '').replace(/^the\s+/i, '');
+
 /** "the Odukoya family" from "Odukoya", "Odukoya family" or "The Odukoyas". */
 export function familyLabel(name: string): string {
   const n = name.trim().replace(/\s+/g, ' ').replace(/^the\s+/i, '');
@@ -93,8 +97,33 @@ export class ThanksgivingService {
     });
   }
 
+  /** Registered households matching a name (surname or household name): names only, for the picker. */
+  async families(q: string) {
+    const term = String(q ?? '').trim().slice(0, 60);
+    if (term.length < 2) return [];
+    const rows = await this.prisma.family.findMany({
+      where: { members: { some: {} }, OR: [{ householdName: { contains: term, mode: 'insensitive' } }, { members: { some: { lastName: { contains: term, mode: 'insensitive' } } } }] },
+      select: { id: true, householdName: true, _count: { select: { members: true, children: true } } },
+      orderBy: { householdName: 'asc' },
+      take: 8,
+    });
+    return rows.map((f) => ({ id: f.id, name: familyLabel(surnameOf(f.householdName)), surname: surnameOf(f.householdName), people: f._count.members + f._count.children }));
+  }
+
+  /** The household a person belongs to (for "book for my family"). */
+  async familyOf(personId: string) {
+    const p = await this.prisma.person.findUnique({ where: { id: personId }, select: { family: { select: { id: true, householdName: true } } } });
+    return p?.family ? { id: p.family.id, name: familyLabel(surnameOf(p.family.householdName)), surname: surnameOf(p.family.householdName) } : null;
+  }
+
   async book(input: BookingInput, source: BookingSource, createdById: string | null = null, now = new Date()) {
     const sunday = String(input.sunday ?? '').slice(0, 10);
+    let familyId = input.familyId || null;
+    if (familyId) {
+      const fam = await this.prisma.family.findUnique({ where: { id: familyId }, select: { householdName: true } });
+      if (!fam) throw new BadRequestException('That family is not on the list.');
+      if (!String(input.familyName ?? '').trim()) input = { ...input, familyName: surnameOf(fam.householdName) };
+    }
     const familyName = String(input.familyName ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
     if (!isSunday(sunday)) throw new BadRequestException('Please choose a Sunday.');
     if (!familyName) throw new BadRequestException('Please give the family name.');
@@ -106,11 +135,14 @@ export class ThanksgivingService {
     if (source !== 'STAFF' && (sunday < SEASON.from || sunday > SEASON.to)) throw new BadRequestException('Family thanksgiving Sundays are from January to March 2027.');
 
     const parishId = await this.parishId();
-    const same = await this.prisma.familyThanksgiving.findFirst({ where: { sunday, cancelledAt: null, familyName: { equals: familyName, mode: 'insensitive' } } });
+    if (!familyId && input.personId) familyId = (await this.familyOf(input.personId))?.id ?? null;
+    const same = await this.prisma.familyThanksgiving.findFirst({ where: { sunday, cancelledAt: null, OR: [{ familyName: { equals: familyName, mode: 'insensitive' } }, ...(familyId ? [{ familyId }] : [])] } });
     if (same) return { booking: same, already: true };
     // A family moving to another Sunday: their earlier request (same contact) is replaced.
     const phone = normalisePhone(input.phone ?? null);
-    if (source !== 'STAFF' && (phone || input.personId)) {
+    if (source !== 'STAFF' && familyId) {
+      await this.prisma.familyThanksgiving.updateMany({ where: { cancelledAt: null, sunday: { gte: today }, familyId }, data: { cancelledAt: now } });
+    } else if (source !== 'STAFF' && (phone || input.personId)) {
       await this.prisma.familyThanksgiving.updateMany({
         where: { cancelledAt: null, sunday: { gte: today }, familyName: { equals: familyName, mode: 'insensitive' }, OR: [...(phone ? [{ phone }] : []), ...(input.personId ? [{ personId: input.personId }] : [])] },
         data: { cancelledAt: now },
@@ -123,6 +155,7 @@ export class ThanksgivingService {
         phone,
         email: input.email?.trim().toLowerCase().slice(0, 254) || null,
         personId: input.personId ?? null,
+        familyId,
         reason,
         note,
         source, createdById,
@@ -165,8 +198,9 @@ export class ThanksgivingService {
 
   async mine(personId: string, now = new Date()) {
     const today = londonDate(now).date;
-    const rows = await this.prisma.familyThanksgiving.findMany({ where: { personId, cancelledAt: null, sunday: { gte: today } }, orderBy: { sunday: 'asc' } });
-    return { season: SEASON, sundays: await this.sundays(now), bookings: rows.map((r) => ({ ...r, label: sundayLabel(r.sunday) })) };
+    const family = await this.familyOf(personId);
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { cancelledAt: null, sunday: { gte: today }, OR: [{ personId }, ...(family ? [{ familyId: family.id }] : [])] }, orderBy: { sunday: 'asc' } });
+    return { season: SEASON, family, sundays: await this.sundays(now), bookings: rows.map((r) => ({ ...r, label: sundayLabel(r.sunday) })) };
   }
 
   /**

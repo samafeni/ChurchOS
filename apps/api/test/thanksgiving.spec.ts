@@ -7,11 +7,16 @@ function make() {
   const sent: any[] = [];
   const portal: any[] = [];
   const prisma: any = {
+    family: {
+      findUnique: jest.fn(async ({ where }: any) => (where.id === 'fam-ade' ? { householdName: 'Adewale household' } : null)),
+      findMany: jest.fn(async () => [{ id: 'fam-ade', householdName: 'Adewale household', _count: { members: 3, children: 2 } }]),
+    },
+    person: { findUnique: jest.fn(async () => ({ family: { id: 'fam-ade', householdName: 'Adewale household' } })) },
     parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
     familyThanksgiving: {
       findMany: jest.fn(async ({ where }: any) => rows.filter((r) => !r.cancelledAt && (where.sunday?.in ? where.sunday.in.includes(r.sunday) : true))),
-      findFirst: jest.fn(async ({ where }: any) => rows.find((r) => !r.cancelledAt && r.sunday === where.sunday && r.familyName.toLowerCase() === where.familyName.equals.toLowerCase()) ?? null),
-      updateMany: jest.fn(async ({ where, data }: any) => { rows.filter((r) => !r.cancelledAt && r.familyName.toLowerCase() === where.familyName.equals.toLowerCase() && where.OR.some((o: any) => (o.phone && o.phone === r.phone) || (o.personId && o.personId === r.personId))).forEach((r) => (r.cancelledAt = data.cancelledAt)); }),
+      findFirst: jest.fn(async ({ where }: any) => rows.find((r) => !r.cancelledAt && r.sunday === where.sunday && where.OR.some((o: any) => (o.familyName && r.familyName.toLowerCase() === o.familyName.equals.toLowerCase()) || (o.familyId && o.familyId === r.familyId))) ?? null),
+      updateMany: jest.fn(async ({ where, data }: any) => { if (where.familyId) { rows.filter((r) => !r.cancelledAt && r.familyId === where.familyId).forEach((r) => (r.cancelledAt = data.cancelledAt)); return; } rows.filter((r) => !r.cancelledAt && r.familyName.toLowerCase() === where.familyName.equals.toLowerCase() && where.OR.some((o: any) => (o.phone && o.phone === r.phone) || (o.personId && o.personId === r.personId))).forEach((r) => (r.cancelledAt = data.cancelledAt)); }),
       create: jest.fn(async ({ data }: any) => { const r = { id: String(rows.length + 1), cancelledAt: null, createdAt: new Date(), ...data }; rows.push(r); return r; }),
     },
   };
@@ -67,5 +72,21 @@ describe('Family thanksgiving', () => {
     expect(sent[0].body).toContain('- Odukoya family (Tunde Odukoya): New Year thanksgiving');
     expect(sent[0].body).toContain('- Kayode family: Wedding anniversary thanksgiving (25 years)');
     expect(sent[0].body).toContain('Next Sunday, Sunday 17 January 2027:\n- Ade family: Graduation');
+  });
+
+  it('picks a registered family from the list, and one family keeps one Sunday', async () => {
+    const { svc, rows } = make();
+    const now = at('2026-12-30T12:00:00Z');
+    expect(await svc.families('a')).toEqual([]);
+    expect(await svc.families('adew')).toEqual([{ id: 'fam-ade', name: 'Adewale family', surname: 'Adewale', people: 5 }]);
+    await expect(svc.book({ sunday: '2027-01-10', familyName: '', familyId: 'nope', reason: 'BIRTHDAY' }, 'PORTAL', null, now)).rejects.toThrow(/not on the list/);
+    const a = await svc.book({ sunday: '2027-01-10', familyName: '', familyId: 'fam-ade', personId: 'mum', reason: 'BIRTHDAY' }, 'PORTAL', null, now);
+    expect(a.booking).toMatchObject({ familyName: 'Adewale', familyId: 'fam-ade' });
+    // Dad books another Sunday for the same household: it moves.
+    await svc.book({ sunday: '2027-02-14', familyName: '', familyId: 'fam-ade', personId: 'dad', reason: 'WEDDING_ANNIVERSARY' }, 'PORTAL', null, now);
+    expect(rows.filter((r) => !r.cancelledAt).map((r) => r.sunday)).toEqual(['2027-02-14']);
+    // On WhatsApp, a known member's booking links to their household.
+    const w = await svc.book({ sunday: '2027-02-14', familyName: 'Adewale', personId: 'dad', reason: 'NEW_YEAR' }, 'WHATSAPP', null, now);
+    expect(w.already).toBe(true);
   });
 });

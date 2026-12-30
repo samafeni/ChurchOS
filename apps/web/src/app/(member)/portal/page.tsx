@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { churchProfile } from '@/lib/church-profile';
 import { QaHomeBanner } from '@/components/qa/QaHomeBanner';
+import { ThanksgivingHomeCard } from '@/components/thanksgiving/ThanksgivingHomeCard';
 import { AppCard } from '@/components/app/AppCard';
 import { ServiceFeedback } from '@/components/qa/ServiceFeedback';
 import type { EventSummary } from '@churchos/shared-types';
@@ -101,6 +102,7 @@ export default function DashboardPage() {
   return (
     <Container className="flex flex-col gap-8 py-8">
       <QaHomeBanner />
+      <ThanksgivingHomeCard />
       <AppCard compact />
       <ServiceFeedback token={accessToken} compact />
       {needsDetails && (

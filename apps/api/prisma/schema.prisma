@@ -1872,6 +1872,7 @@ model FamilyThanksgiving {
   phone       String?
   email       String?
   personId    String?
+  familyId    String?  // the registered household, when picked from the list
   reason      String   @default("OTHER") // NEW_YEAR | BIRTHDAY | WEDDING_ANNIVERSARY | OTHER
   note        String?
   // WHATSAPP, WEBCHAT, PORTAL or STAFF.
@@ -1881,4 +1882,5 @@ model FamilyThanksgiving {
   createdAt   DateTime  @default(now())
 
   @@index([parishId, sunday])
+  @@index([familyId])
 }

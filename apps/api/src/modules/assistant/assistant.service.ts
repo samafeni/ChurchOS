@@ -385,7 +385,8 @@ ${churchKnowledge(this.site)}`;
             { sunday: str(input.sunday, 10), familyName: str(input.familyName, 120), contactName: str(input.contactName, 120) || null, reason: str(input.reason, 30) || null, note: str(input.note, 500) || null, phone: onWhatsApp(ctx.phone) ? phone : null, personId: ctx.personId },
             onWhatsApp(ctx.phone) ? 'WHATSAPP' : 'WEBCHAT',
           );
-          return r.already ? `Already booked: ${r.booking.familyName} family on ${r.booking.sunday}.` : `Booked: ${r.booking.familyName} family on ${r.booking.sunday}. The pastors have been told.`;
+          const nudge = r.booking.familyId ? '' : ` Their family is not registered on the church portal yet: warmly encourage them to create an account at ${this.site}/create-account and add their household, so the church can plan for every family (they can also choose or change their Sunday there).`;
+          return (r.already ? `Already booked: ${r.booking.familyName} family on ${r.booking.sunday}.` : `Booked: ${r.booking.familyName} family on ${r.booking.sunday}. The pastors have been told.`) + nudge;
         } catch (err) {
           return `Not booked: ${(err as Error).message}`;
         }

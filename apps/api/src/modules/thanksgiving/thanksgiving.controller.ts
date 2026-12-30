@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -20,10 +20,20 @@ export class ThanksgivingController {
     return this.t.mine(p.sub);
   }
 
+  /** Registered families by name, for the picker (names only). */
+  @Get('families')
+  families(@Query('q') q?: string) {
+    return this.t.families(q ?? '');
+  }
+
+  // Members pick a registered family (their own by default): families appear
+  // on the list once their household is set up on the portal.
   @Post('mine')
   async bookMine(@CurrentPerson() p: JwtPayload, @Body() body: BookingInput) {
     const me = await this.prisma.person.findUnique({ where: { id: p.sub }, select: { firstName: true, lastName: true, phone: true, email: true } });
-    return this.t.book({ ...body, familyName: body.familyName || me?.lastName || '', contactName: `${me?.firstName ?? ''} ${me?.lastName ?? ''}`.trim(), phone: me?.phone, email: me?.email, personId: p.sub }, 'PORTAL');
+    const familyId = body.familyId || (await this.t.familyOf(p.sub))?.id;
+    if (!familyId) throw new BadRequestException('Please pick your family from the list. If it is not there, set up your household on your profile first.');
+    return this.t.book({ ...body, familyId, familyName: '', contactName: `${me?.firstName ?? ''} ${me?.lastName ?? ''}`.trim(), phone: me?.phone, email: me?.email, personId: p.sub }, 'PORTAL');
   }
 
   // Staff: the full list, add by hand, move or remove.
