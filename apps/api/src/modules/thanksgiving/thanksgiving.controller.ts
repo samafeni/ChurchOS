@@ -57,6 +57,9 @@ export class ThanksgivingController {
     const familyId = staff ? body.familyId || own : own;
     if (!familyId) throw new BadRequestException('Please set up your household on your profile first, then book your family\'s Sunday.');
     if (!staff && body.familyId && body.familyId !== own) throw new BadRequestException('You can book for your own household. To book for another family, ask them to book, or tell the pastors.');
+    // Staff booking for another family: it's their booking, not the staff member's,
+    // so no staff contact details (the household is reached through its own records).
+    if (staff && familyId !== own) return this.t.book({ ...body, familyId, familyName: '', contactName: null, phone: null, email: null, personId: null }, 'STAFF', p.sub);
     return this.t.book({ ...body, familyId, familyName: '', contactName: `${me?.firstName ?? ''} ${me?.lastName ?? ''}`.trim(), phone: me?.phone, email: me?.email, personId: p.sub }, 'PORTAL');
   }
 

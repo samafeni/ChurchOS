@@ -75,7 +75,9 @@ export function sameFamily(a: string, b: string): boolean {
 /** "the Odukoya family" from "Odukoya", "Odukoya family" or "The Odukoyas". */
 export function familyLabel(name: string): string {
   const n = name.trim().replace(/\s+/g, ' ').replace(/^the\s+/i, '');
-  return /famil(y|ies)$/i.test(n) ? n : `${n} family`;
+  // Names typed in capitals ("KAYODE") are written neatly ("Kayode").
+  const neat = n === n.toUpperCase() && /[A-Z]{2}/.test(n) ? n.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : n;
+  return /famil(y|ies)$/i.test(neat) ? neat : `${neat} family`;
 }
 
 /**

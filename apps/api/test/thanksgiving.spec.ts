@@ -44,7 +44,7 @@ function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[]; family
 
 describe('Family thanksgiving', () => {
   it('names families nicely', () => {
-    expect([familyLabel('Odukoya'), familyLabel('The Kayode family'), familyLabel('  Ade  ')]).toEqual(['Odukoya family', 'Kayode family', 'Ade family']);
+    expect([familyLabel('Odukoya'), familyLabel('The Kayode family'), familyLabel('  Ade  '), familyLabel('KAYODE'), familyLabel("O'NEIL-SMITH")]).toEqual(['Odukoya family', 'Kayode family', 'Ade family', 'Kayode family', "O'Neil-Smith family"]);
   });
 
   it('lists the Sundays from January to March', async () => {
