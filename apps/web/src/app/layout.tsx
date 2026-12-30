@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { church } from '@churchos/church-config';
 import { site } from '@/churches';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
+import { AppServiceWorker } from '@/components/app/AppServiceWorker';
 
 // Type system (2026 redesign), taken from the church's own printed flyers:
 // a bold condensed sans for headings, a sturdy sans for reading, and an
@@ -52,6 +53,15 @@ const brandFont = localFont({
 export const metadata: Metadata = {
   title: church.name,
   description: site.meta.description,
+  applicationName: church.app.name,
+  icons: { apple: `/app/${church.id}/apple-icon.png` },
+  // Installed on an iPhone home screen: opens full screen like an app.
+  appleWebApp: { capable: true, title: church.app.shortName, statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: church.app.themeColor,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -60,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-paper font-sans text-ink">
         <ToastProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
+          <AppServiceWorker />
         </ToastProvider>
       </body>
     </html>

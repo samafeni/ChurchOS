@@ -41,6 +41,13 @@ module.exports = {
   ],
   sundayServices: ['Sunday Worship 9:45am'],
   attendanceServices: ['Sunday Worship', 'Midweek Empowerment Service', 'Midweek Empowerment Service (online)', 'Special service'],
+  app: {
+    name: 'RCCG The Limelight Church',
+    shortName: 'Limelight',
+    themeColor: '#16290D',
+    backgroundColor: '#F6F8F0',
+    lockup: { alt: 'The Limelight Church Manchester, The Redeemed Christian Church of God', width: 533, height: 180 },
+  },
   // Quality Assurance: Sunday Worship 9:45–12:30, Midweek Empowerment Service Thursday 6:30–8:30pm.
   qa: {
     sunday: { name: 'Sunday Worship', time: '09:45', minutes: 165 },

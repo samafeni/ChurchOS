@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, NotificationType } from '@prisma/client';
+import { PushService } from './push.service';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { SmsService } from '../mail/sms.service';
@@ -74,6 +75,7 @@ export class NotificationsService implements OnApplicationBootstrap {
     private readonly mail: MailService,
     private readonly config: ConfigService,
     private readonly sms: SmsService,
+    @Optional() private readonly push?: PushService,
   ) {}
 
   // Birthday and anniversary wording, listed in Messages › templates so a
@@ -420,6 +422,14 @@ export class NotificationsService implements OnApplicationBootstrap {
     await this.prisma.notification.createMany({
       data: personIds.map((personId) => ({ personId, type, title, body, channel: NotificationChannel.PORTAL })),
     });
+    // Also a phone alert on devices with the church app's alerts turned on,
+    // opening the first link in the message (if it's one of ours).
+    if (this.push) {
+      const site = (this.config.get<string>('frontendUrl') || '').replace(/\/$/, '');
+      const link = site ? body.match(new RegExp(`${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/[^\\s)]*)`))?.[1] : undefined;
+      const text = body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+      void this.push.send(personIds, { title, body: text, url: link || '/portal/notifications' });
+    }
   }
 
   /**

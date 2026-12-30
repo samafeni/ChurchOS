@@ -34,5 +34,5 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   // Everything except Next's own files, images and the API proxy.
-  matcher: ['/((?!_next/|api/|images/|favicon|robots.txt|sitemap.xml).*)'],
+  matcher: ['/((?!_next/|api/|images/|favicon|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|app/).*)'],
 };

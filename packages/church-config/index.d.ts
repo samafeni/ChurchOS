@@ -64,6 +64,15 @@ export interface ChurchConfig {
   midweekLine: string;
   /** Meetings the ushers can record a head-count for (Attendance page). */
   attendanceServices: string[];
+  /** The installable church app: names, colours and its files under apps/web/public/app/<id>/. */
+  app: {
+    name: string;
+    shortName: string;
+    themeColor: string;
+    backgroundColor: string;
+    /** The lockup shown at the top of the installed app (not on the website). */
+    lockup: { alt: string; width: number; height: number };
+  };
   /** Quality Assurance: the services checks run for (UK time) and the first QA officers. */
   qa: {
     sunday: { name: string; time: string; minutes: number };

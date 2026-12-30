@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { churchProfile } from '@/lib/church-profile';
 import { QaHomeBanner } from '@/components/qa/QaHomeBanner';
+import { AppCard } from '@/components/app/AppCard';
 import { ServiceFeedback } from '@/components/qa/ServiceFeedback';
 import type { EventSummary } from '@churchos/shared-types';
 import { church } from '@churchos/church-config';
@@ -102,6 +103,7 @@ export default function DashboardPage() {
   return (
     <Container className="flex flex-col gap-8 py-8">
       <QaHomeBanner />
+      <AppCard compact />
       <ServiceFeedback token={accessToken} compact />
       {needsDetails && (
         <div className="rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-[15px] text-ink" role="status">

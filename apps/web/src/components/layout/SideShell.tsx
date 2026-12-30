@@ -9,6 +9,8 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { ADMIN_NAV, allowed, NavGroup } from '@/lib/admin-nav';
 import { useMinistryNames } from '@/lib/ministry-names';
 import { PORTAL_NAV } from '@/lib/portal-nav';
+import { useAppInstall } from '@/lib/app-install';
+import Image from 'next/image';
 import { Avatar } from '@/components/ui';
 import { CommandSearch, SearchEntry } from '@/components/search/CommandSearch';
 import { ChatWidget } from '@/components/assistant/ChatWidget';
@@ -79,6 +81,7 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
 
   const isStaff = roles?.some((r) => STAFF.includes(r)) ?? false;
   const nav = <SideNav groups={groups} pathname={pathname} home={home} storeKey={`churchos.${area}.openGroups`} />;
+  const inApp = useAppInstall().installed;
   const brand = <Brand home={home} label={area === 'admin' ? 'Admin' : 'My portal'} />;
 
   return (
@@ -105,6 +108,12 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-40 print:hidden border-b border-ink/10 bg-white/95 backdrop-blur">
+          {/* In the installed church app (phones), the church's lockup sits at the top (not on the website). */}
+          {inApp && (
+            <Link href={home} className="flex justify-center border-b border-ink/5 bg-white px-4 pb-2 pt-[max(env(safe-area-inset-top),0.5rem)] lg:hidden" aria-label={church.app.name}>
+              <Image src={`/app/${church.id}/lockup.png`} alt={church.app.lockup.alt} width={church.app.lockup.width} height={church.app.lockup.height} className="h-10 w-auto" priority />
+            </Link>
+          )}
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu" className="rounded-lg p-2 text-midnight hover:bg-ivory lg:hidden">
               <Menu className="h-6 w-6" aria-hidden />
