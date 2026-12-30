@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '../../common/decorators/public.decorator';
+import { NotFoundException, BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -20,6 +22,22 @@ export class ThanksgivingController {
   @Get('mine')
   mine(@CurrentPerson() p: JwtPayload) {
     return this.t.mine(p.sub);
+  }
+
+  /** A shareable invitation (link + WhatsApp message) for my family's thanksgiving. */
+  @Post('mine/invite')
+  invite(@CurrentPerson() p: JwtPayload, @Body() body: { bookingId?: string }) {
+    return this.t.invite(p.sub, p.roles.some((r) => STAFF.includes(r)), body?.bookingId);
+  }
+
+  /** The public invitation page. */
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('invite/:code')
+  async publicInvite(@Param('code') code: string) {
+    const r = await this.t.publicInvite(code);
+    if (!r) throw new NotFoundException('This invitation is no longer available.');
+    return r;
   }
 
   /** Registered families by name, for the staff picker (names only). */

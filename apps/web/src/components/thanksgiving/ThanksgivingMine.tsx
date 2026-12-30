@@ -8,6 +8,7 @@ import { usePortalApi } from '@/hooks/usePortalApi';
 import { useAuth } from '@/lib/auth-context';
 import { ApiError } from '@/services/api-client';
 import { FamilyPicker, PickedFamily } from './FamilyPicker';
+import { InviteShare } from './InviteShare';
 import { Booking, familyLabel, REASONS, reasonLabel, Sunday } from './types';
 
 interface Mine { family: PickedFamily | null; sundays: Sunday[]; bookings: Booking[] }
@@ -71,6 +72,13 @@ export function ThanksgivingMine() {
             <p className="font-semibold text-ink">{familyLabel(mine.familyName)}: {mine.label}</p>
             <p className="text-[15px] text-ink-soft">{reasonLabel(mine.reason, mine.note)}</p>
             <p className="mt-1 text-sm text-ink-soft">To change the Sunday, choose another one below.</p>
+          </CardBody>
+        </Card>
+      )}
+      {mine && (
+        <Card>
+          <CardBody>
+            <InviteShare key={`${mine.id}-${mine.sunday}`} bookingId={mine.id} />
           </CardBody>
         </Card>
       )}

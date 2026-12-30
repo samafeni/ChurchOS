@@ -1,9 +1,10 @@
+import { randomBytes } from 'crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { londonDate } from '../../common/time/london';
+import { londonDate, londonToUtc } from '../../common/time/london';
 import { normalisePhone } from '../../common/validation/phone';
 
 // The family thanksgiving season: every Sunday from January to March.
@@ -102,6 +103,49 @@ export class ThanksgivingService {
       const b = rows.filter((r) => r.sunday === sunday);
       return { sunday, label: sundayLabel(sunday), booked: b.length, ...(withNames ? { families: b } : {}) };
     });
+  }
+
+  /**
+   * An invitation link for the family's thanksgiving, to share with friends
+   * and family (opens WhatsApp in the portal). The link carries the sharer's
+   * referral code so new visitors are counted as their invitation.
+   */
+  async invite(personId: string, staff = false, bookingId?: string, now = new Date()) {
+    const today = londonDate(now).date;
+    const family = await this.familyOf(personId);
+    const booking = await this.prisma.familyThanksgiving.findFirst({
+      where: {
+        cancelledAt: null,
+        sunday: { gte: today },
+        ...(bookingId ? { id: bookingId } : {}),
+        ...(staff && bookingId ? {} : { OR: [{ personId }, ...(family ? [{ familyId: family.id }] : [])] }),
+      },
+      orderBy: { sunday: 'asc' },
+    });
+    if (!booking) throw new BadRequestException('Book your family\'s Sunday first, then invite friends and family.');
+    let code = booking.inviteCode;
+    if (!code) {
+      code = randomBytes(6).toString('base64url');
+      await this.prisma.familyThanksgiving.update({ where: { id: booking.id }, data: { inviteCode: code } });
+    }
+    const me = await this.prisma.person.findUnique({ where: { id: personId }, select: { referralCode: true } });
+    const url = `${this.site}/thanksgiving/${code}${me?.referralCode ? `?ref=${encodeURIComponent(me.referralCode)}` : ''}`;
+    const what = booking.reason !== 'OTHER' && booking.reason in REASONS ? ` for ${REASONS[booking.reason as Reason].replace(/ thanksgiving$/i, '').replace(/^New Year$/, 'the New Year').replace(/^Birthday$/, 'a birthday').replace(/^Wedding anniversary$/, 'our wedding anniversary')}` : '';
+    const message = `Hello! 🙏🏾 Our family will be giving thanks to God${what} on ${sundayLabel(booking.sunday)} at RCCG Carlisle Prayer Chapel. We'd love you to come and celebrate with us! The service starts at 10am.\n\nDetails and directions: ${url}\n\n${familyLabel(booking.familyName).replace(/^./, (c) => c.toUpperCase())}`;
+    return { url, message, sunday: booking.sunday, label: sundayLabel(booking.sunday) };
+  }
+
+  /** What the public invitation page shows (no contact details or notes). */
+  async publicInvite(code: string) {
+    const b = await this.prisma.familyThanksgiving.findUnique({ where: { inviteCode: String(code).slice(0, 20) } });
+    if (!b || b.cancelledAt) return null;
+    return {
+      family: familyLabel(b.familyName),
+      sunday: b.sunday,
+      label: sundayLabel(b.sunday),
+      reason: b.reason !== 'OTHER' && b.reason in REASONS ? REASONS[b.reason as Reason] : 'Family thanksgiving',
+      startsAt: londonToUtc(b.sunday, '10:00').toISOString(),
+    };
   }
 
   /** Registered households matching a name (surname or household name): names only, for the picker. */

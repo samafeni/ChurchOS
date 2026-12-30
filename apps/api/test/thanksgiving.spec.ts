@@ -11,12 +11,14 @@ function make() {
       findUnique: jest.fn(async ({ where }: any) => (where.id === 'fam-ade' ? { householdName: 'Adewale household' } : null)),
       findMany: jest.fn(async () => [{ id: 'fam-ade', householdName: 'Adewale household', _count: { members: 3, children: 2 } }]),
     },
-    person: { findUnique: jest.fn(async () => ({ family: { id: 'fam-ade', householdName: 'Adewale household' } })) },
+    person: { findUnique: jest.fn(async () => ({ referralCode: 'SAM123', family: { id: 'fam-ade', householdName: 'Adewale household' } })) },
     parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
     familyThanksgiving: {
       findMany: jest.fn(async ({ where }: any) => rows.filter((r) => !r.cancelledAt && (where.sunday?.in ? where.sunday.in.includes(r.sunday) : true))),
-      findFirst: jest.fn(async ({ where }: any) => rows.find((r) => !r.cancelledAt && r.sunday === where.sunday && where.OR.some((o: any) => (o.familyName && r.familyName.toLowerCase() === o.familyName.equals.toLowerCase()) || (o.familyId && o.familyId === r.familyId))) ?? null),
+      findFirst: jest.fn(async ({ where }: any) => rows.find((r) => !r.cancelledAt && (typeof where.sunday === 'string' ? r.sunday === where.sunday : !where.sunday?.gte || r.sunday >= where.sunday.gte) && (!where.id || r.id === where.id) && (!where.OR || where.OR.some((o: any) => (o.familyName && r.familyName.toLowerCase() === o.familyName.equals.toLowerCase()) || (o.familyId && o.familyId === r.familyId) || (o.personId && o.personId === r.personId)))) ?? null),
       updateMany: jest.fn(async ({ where, data }: any) => { if (where.familyId) { rows.filter((r) => !r.cancelledAt && r.familyId === where.familyId).forEach((r) => (r.cancelledAt = data.cancelledAt)); return; } rows.filter((r) => !r.cancelledAt && r.familyName.toLowerCase() === where.familyName.equals.toLowerCase() && where.OR.some((o: any) => (o.phone && o.phone === r.phone) || (o.personId && o.personId === r.personId))).forEach((r) => (r.cancelledAt = data.cancelledAt)); }),
+      update: jest.fn(async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id), data)),
+      findUnique: jest.fn(async ({ where }: any) => rows.find((r) => r.inviteCode === where.inviteCode) ?? null),
       create: jest.fn(async ({ data }: any) => { const r = { id: String(rows.length + 1), cancelledAt: null, createdAt: new Date(), ...data }; rows.push(r); return r; }),
     },
   };
@@ -93,5 +95,21 @@ describe('Family thanksgiving', () => {
     expect(f.booking.familyId).toBeNull();
     expect(rows.filter((r) => !r.cancelledAt).map((r) => r.sunday)).toEqual(['2027-02-14', '2027-03-07']);
     expect([sameFamily('Odukoya', 'The Odukoyas'), sameFamily('Adewale household', 'adewale family'), sameFamily('Ade', 'Adewale')]).toEqual([true, true, false]);
+  });
+
+  it('makes a WhatsApp invitation link for the family, carrying the sharer\'s referral code', async () => {
+    const { svc } = make();
+    const now = at('2026-12-30T12:00:00Z');
+    await expect(svc.invite('dad', false, undefined, now)).rejects.toThrow(/Book your family/);
+    await svc.book({ sunday: '2027-02-14', familyName: '', familyId: 'fam-ade', personId: 'mum', reason: 'WEDDING_ANNIVERSARY', note: 'private' }, 'PORTAL', null, now);
+    const inv = await svc.invite('dad', false, undefined, now);
+    expect(inv.url).toMatch(/^https:\/\/rccgcarlisle\.org\/thanksgiving\/[\w-]{8}\?ref=SAM123$/);
+    expect(inv.message).toContain('Our family will be giving thanks to God for our wedding anniversary on Sunday 14 February 2027 at RCCG Carlisle Prayer Chapel');
+    expect((await svc.invite('dad', false, undefined, now)).url).toBe(inv.url); // same link each time
+    const code = inv.url.split('/').pop()!.split('?')[0];
+    const pub = await svc.publicInvite(code);
+    expect(pub).toEqual({ family: 'Adewale family', sunday: '2027-02-14', label: 'Sunday 14 February 2027', reason: 'Wedding anniversary thanksgiving', startsAt: '2027-02-14T10:00:00.000Z' });
+    expect(JSON.stringify(pub)).not.toContain('private');
+    expect(await svc.publicInvite('nope')).toBeNull();
   });
 });

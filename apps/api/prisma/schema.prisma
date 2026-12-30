@@ -1872,6 +1872,7 @@ model FamilyThanksgiving {
   phone       String?
   email       String?
   personId    String?
+  inviteCode  String?  @unique // public invitation link (/thanksgiving/<code>)
   familyId    String?  // the registered household, when picked from the list
   reason      String   @default("OTHER") // NEW_YEAR | BIRTHDAY | WEDDING_ANNIVERSARY | OTHER
   note        String?
