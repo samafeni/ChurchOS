@@ -31,9 +31,9 @@ export const PORTAL_NAV: NavGroup[] = [
       { href: '/portal/sermons', label: 'Sermons', keywords: 'watch video messages' },
       { href: '/portal/thanksgiving', label: 'Family thanksgiving', keywords: 'thanksgiving family sunday book' },
       { href: '/portal/give', label: 'Give', keywords: 'tithe offering donate stewardship bank transfer gift aid' },
-      { href: '/portal/gift-check', label: 'Gift check', roles: GIFT_CHECKERS, keywords: 'welcome gift code protocol' },
-      { href: '/portal/attendance', label: 'Attendance', roles: GIFT_CHECKERS, keywords: 'head count service ushers protocol numbers' },
-      { href: '/portal/qa', label: 'Service checks', roles: GIFT_CHECKERS, keywords: 'quality assurance readiness checklist punctuality cleanliness QA board issues' },
+      { href: '/portal/gift-check', label: 'Gift check', roles: GIFT_CHECKERS, duty: 'giftCheck', keywords: 'welcome gift code protocol' },
+      { href: '/portal/attendance', label: 'Attendance', roles: GIFT_CHECKERS, duty: 'attendance', keywords: 'head count service ushers protocol numbers' },
+      { href: '/portal/qa', label: 'Service checks', roles: GIFT_CHECKERS, duty: 'serviceChecks', keywords: 'quality assurance readiness checklist punctuality cleanliness QA board issues' },
     ],
   },
   {

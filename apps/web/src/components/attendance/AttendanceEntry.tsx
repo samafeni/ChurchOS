@@ -60,7 +60,8 @@ export function AttendanceEntry() {
   const [teamsBusy, setTeamsBusy] = useState(false);
   const [teamsMsg, setTeamsMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const load = useCallback(() => portalFetch<AttendanceRecord[]>('/attendance?limit=30').then(setRecords).catch(() => setRecords([])), [portalFetch]);
+  const [blocked, setBlocked] = useState(false);
+  const load = useCallback(() => portalFetch<AttendanceRecord[]>('/attendance?limit=30').then(setRecords).catch((err) => { if (err instanceof ApiError && err.status === 403) setBlocked(true); setRecords([]); }), [portalFetch]);
   useEffect(() => {
     load();
   }, [load]);
@@ -135,6 +136,9 @@ export function AttendanceEntry() {
   }
 
   const serviceOptions = [...new Set([...SERVICES, f.service])].map((s) => ({ value: s, label: s }));
+
+  if (blocked)
+    return <Container className="max-w-2xl py-8"><Card><CardBody className="text-[15px] text-ink-soft">Attendance is taken by the Ushers and Protocol teams. If you've joined one of them, ask your head of department to add you on the portal.</CardBody></Card></Container>;
 
   return (
     <Container className="py-8">

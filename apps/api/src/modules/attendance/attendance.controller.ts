@@ -1,13 +1,14 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AttendanceService } from './attendance.service';
 import { TeamsAttendanceService } from './teams-attendance.service';
+import { DutiesService } from '../duties/duties.service';
 import { SaveAttendanceDto } from './dto/save-attendance.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 
-// Ushers and protocol (Workers) enter the head-count after each meeting;
+// Ushers and Protocol members (and staff) enter the head-count after each meeting;
 // admins can also remove a mistaken entry.
 @ApiTags('Attendance')
 @Roles('WORKER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
@@ -16,15 +17,22 @@ export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
     private readonly teams: TeamsAttendanceService,
+    private readonly duties: DutiesService,
   ) {}
 
+  private async mustCount(p: JwtPayload) {
+    if (!(await this.duties.forPerson(p.sub, p.roles)).attendance) throw new ForbiddenException('Attendance is taken by the Ushers and Protocol teams.');
+  }
+
   @Get()
-  async list(@Query('limit') limit?: string) {
+  async list(@CurrentPerson() person: JwtPayload, @Query('limit') limit?: string) {
+    await this.mustCount(person);
     return this.attendance.list(limit ? parseInt(limit, 10) : undefined);
   }
 
   @Put()
   async save(@Body() dto: SaveAttendanceDto, @CurrentPerson() person: JwtPayload) {
+    await this.mustCount(person);
     return this.attendance.save(dto, person.sub);
   }
 
