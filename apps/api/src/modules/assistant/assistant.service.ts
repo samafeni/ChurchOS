@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationType, Prisma, WaAuthor, WaConversationStatus, WaHandoverReason } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -8,6 +8,7 @@ import { PrayerService } from '../prayer/prayer.service';
 import { EventsService } from '../events/events.service';
 import { SermonsService } from '../sermons/sermons.service';
 import { PeopleService } from '../people/people.service';
+import { ThanksgivingService } from '../thanksgiving/thanksgiving.service';
 import { SmsService } from '../mail/sms.service';
 import { londonLabel } from '../../common/time/london';
 import { normalisePhone } from '../../common/validation/phone';
@@ -66,6 +67,7 @@ export class AssistantService {
     private readonly events: EventsService,
     private readonly sermons: SermonsService,
     private readonly people: PeopleService,
+    @Optional() private readonly thanksgiving?: ThanksgivingService,
   ) {}
 
   private get site(): string {
@@ -228,6 +230,7 @@ WHAT YOU DO
 - Appointments with the pastor: call get_free_appointment_slots, offer 3–4 suitable times, ask in person or online, get their full name (and optionally a reason and email), then request_appointment. Tell them it's *held until ${church.pastors.familiar} confirms*, and they'll hear back here.
 - Prayer: listen kindly, offer to pray with them in a short written prayer if they'd like, and use send_prayer_request (ask if urgent and if it may be shared anonymously).
 - Visitors: welcome them, share service times and what to expect, and offer plan_a_visit (needs name and email).
+- Family thanksgiving: families choose a Sunday between January and March 2027 to give thanks in the service. If someone asks, call get_thanksgiving_sundays, help them pick a Sunday, take the family surname and the reason (New Year thanksgiving, Birthday thanksgiving, Wedding anniversary, or Other: ask what for), then book_family_thanksgiving and confirm. Several families can share a Sunday.
 
 STAYING IN TOUCH (gently)
 - The church likes to follow up with people it meets. Once you have helped with their first question, and only if you don't already have them (see CONTEXT), ask once, lightly, for their first name and a phone number or email, e.g. "So someone from church can follow up with you, may I take your name and a phone number or email? Totally optional." On WhatsApp you already have their number, so just ask their name (and email if they'd like).
@@ -359,6 +362,24 @@ ${churchKnowledge(this.site)}`;
           data: { contactName: name, contactEmail: validEmail, contactPhone: ph, ...(known ? { personId: known.id } : {}) },
         });
         return `Saved${name ? ` name ${name}` : ''}${validEmail ? ` email ${validEmail}` : ''}${ph ? ` phone ${ph}` : ''}.${known ? ' They are already on the church records.' : ''}${input.email && !validEmail ? ' The email looked wrong; ask them to check it.' : ''}`;
+      }
+      case 'get_thanksgiving_sundays': {
+        if (!this.thanksgiving) return 'Not available right now; offer to pass it to the office.';
+        const list = await this.thanksgiving.sundays();
+        return list.length ? list.map((x) => `${x.sunday} (${x.label}): ${x.booked} ${x.booked === 1 ? 'family' : 'families'} booked`).join('\n') : 'The family thanksgiving season (January to March 2027) has no Sundays left.';
+      }
+      case 'book_family_thanksgiving': {
+        if (!this.thanksgiving) return 'Not available right now; offer to pass it to the office.';
+        try {
+          const r = await this.thanksgiving.book(
+            { sunday: str(input.sunday, 10), familyName: str(input.familyName, 120), contactName: str(input.contactName, 120) || null, reason: str(input.reason, 30) || null, note: str(input.note, 500) || null, phone: null, personId: ctx.personId },
+            'WEBCHAT',
+          );
+          const nudge = r.booking.familyId ? '' : ` Their family is not registered on the church portal yet: warmly encourage them to create an account at ${this.site}/create-account and add their household, so the church can plan for every family (they can also choose or change their Sunday there).`;
+          return (r.already ? `Already booked: ${r.booking.familyName} family on ${r.booking.sunday}.` : `Booked: ${r.booking.familyName} family on ${r.booking.sunday}. The pastors have been told.`) + nudge;
+        } catch (err) {
+          return `Not booked: ${(err as Error).message}`;
+        }
       }
       case 'hand_over_to_person': {
         await this.handover(ctx, asReason(input.reason), str(input.summary, 600) || 'Needs a person');

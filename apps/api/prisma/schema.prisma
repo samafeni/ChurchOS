@@ -1830,3 +1830,29 @@ model PushKeys {
   privateKey String
   createdAt  DateTime @default(now())
 }
+
+// ── Family thanksgiving ─────────────────────────────────────────────────
+// A family chooses a Sunday (January to March) to give thanks in the service.
+// Booked through the website assistant, the portal, or by staff.
+model FamilyThanksgiving {
+  id          String    @id @default(uuid())
+  parishId    String
+  // The Sunday, as YYYY-MM-DD (UK date).
+  sunday      String
+  familyName  String
+  contactName String?
+  phone       String?
+  email       String?
+  personId    String?
+  familyId    String?  // the registered household, when picked from the list
+  reason      String   @default("OTHER") // NEW_YEAR | BIRTHDAY | WEDDING_ANNIVERSARY | OTHER
+  note        String?
+  // WEBCHAT, PORTAL or STAFF (WHATSAPP on churches that use it).
+  source      String
+  createdById String?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([parishId, sunday])
+  @@index([familyId])
+}

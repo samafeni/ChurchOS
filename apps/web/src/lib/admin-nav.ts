@@ -77,6 +77,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/events', label: 'Events', keywords: 'calendar services revival clean carlisle' },
       { href: '/admin/sermons', label: 'Sermons', keywords: 'youtube video watch' },
       { href: '/portal/attendance', label: 'Attendance', keywords: 'head count service ushers protocol numbers weekly' },
+      { href: '/admin/thanksgiving', label: 'Family thanksgiving', keywords: 'thanksgiving family sunday january february march list' },
       { href: '/admin/communications', label: 'Messages', keywords: 'communications email sms broadcast announcement send' },
     ],
   },

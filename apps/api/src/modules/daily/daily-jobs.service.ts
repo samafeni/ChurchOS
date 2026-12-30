@@ -17,6 +17,7 @@ import { alertBus } from '../../common/alerts/alert-bus';
 import { church } from '@churchos/church-config';
 import { TeamsAttendanceService } from '../attendance/teams-attendance.service';
 import { QaService } from '../qa/qa.service';
+import { ThanksgivingService } from '../thanksgiving/thanksgiving.service';
 import { QaExcellenceService } from '../qa/qa-excellence.service';
 
 const RUN_FROM_HOUR = 7; // 7am UK time
@@ -101,6 +102,7 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
     @Optional() private readonly teamsAttendance?: TeamsAttendanceService,
     @Optional() private readonly qa?: QaService,
     @Optional() private readonly qaExcellence?: QaExcellenceService,
+    @Optional() private readonly thanksgiving?: ThanksgivingService,
   ) {}
 
   onApplicationBootstrap() {
@@ -148,6 +150,12 @@ export class DailyJobsService implements OnApplicationBootstrap, OnApplicationSh
       if (await this.claim('xero-sync', today.date)) await this.xero.sync();
       // WhatsApp assistant messages are kept 12 months (privacy notice).
       if (await this.claim('assistant-purge', today.date)) await this.assistant.purgeOld(now);
+      // Family thanksgiving: Sunday's list to the pastors before 8am.
+      try {
+        await this.thanksgiving?.weekly(async (key) => this.claim(key, today.date));
+      } catch (err) {
+        this.logger.warn(`Thanksgiving list failed: ${(err as Error).message}`);
+      }
       // Quality assurance: remind department heads before checks are due and tell QA officers about overdue ones.
       if (this.qa) {
         try {
