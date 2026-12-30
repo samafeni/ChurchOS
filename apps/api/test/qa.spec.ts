@@ -1,5 +1,6 @@
 import { arrivalOnTime, checklistRounds, roundState, serviceSlots } from '../src/modules/qa/qa-schedule';
-import { QaService } from '../src/modules/qa/qa.service';
+import { GENERAL_PROGRAMME, QaService } from '../src/modules/qa/qa.service';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 import { church } from '@churchos/church-config';
 
@@ -14,7 +15,7 @@ describe('QA schedule', () => {
       { id: 'e1', title: 'Crossover Night', startsAt: at('2026-12-31T22:00:00Z'), endsAt: at('2027-01-01T00:30:00Z') },
       { id: 'e2', title: 'Thanksgiving Service', startsAt: at('2027-01-03T10:00:00Z'), endsAt: at('2027-01-03T12:00:00Z') },
     ], 0, 7);
-    expect(slots.map((s) => `${s.kind} ${s.startsAt.toISOString()}`)).toEqual([
+    expect(slots.filter((s) => s.kind !== 'NIGHT').map((s) => `${s.kind} ${s.startsAt.toISOString()}`)).toEqual([
       ...(LIME
         ? ['MIDWEEK 2026-12-31T18:30:00.000Z', 'EVENT 2026-12-31T22:00:00.000Z', 'SUNDAY 2027-01-03T09:45:00.000Z']
         : ['MIDWEEK 2026-12-30T19:00:00.000Z', 'EVENT 2026-12-31T22:00:00.000Z', 'SUNDAY 2027-01-03T10:00:00.000Z']),
@@ -22,7 +23,7 @@ describe('QA schedule', () => {
   });
 
   it('uses British Summer Time', () => {
-    const [s] = serviceSlots(at('2027-06-05T12:00:00Z'), [], 0, 1); // Saturday -> Sunday 06/06
+    const [s] = serviceSlots(at('2027-06-05T12:00:00Z'), [], 0, 1).filter((x) => x.kind !== 'NIGHT'); // Saturday -> Sunday 06/06
     expect(s.startsAt.toISOString()).toBe(LIME ? '2027-06-06T08:45:00.000Z' : '2027-06-06T09:00:00.000Z');
   });
 
@@ -298,5 +299,74 @@ describe('First QA officers (church-config qa.officers)', () => {
     const { prisma, svc } = make(2, {});
     await svc.onApplicationBootstrap();
     expect(prisma.person.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('Night Prayers and church running orders (church-config qa.night, qa.programme)', () => {
+  limelightOnly('holds Night Prayers every night 22:00-23:00, except when a special event takes its place', () => {
+    const slots = serviceSlots(at('2026-12-29T21:00:00Z'), [
+      { id: 'e1', title: 'Crossover Night', startsAt: at('2026-12-31T22:00:00Z'), endsAt: at('2027-01-01T00:30:00Z') },
+    ], 0, 3);
+    const nights = slots.filter((s) => s.kind === 'NIGHT');
+    expect(nights.map((s) => s.startsAt.toISOString())).toEqual(['2026-12-29T22:00:00.000Z', '2026-12-30T22:00:00.000Z', '2027-01-01T22:00:00.000Z']);
+    expect(nights[0].endsAt.toISOString()).toBe('2026-12-29T23:00:00.000Z');
+    expect(slots.some((s) => s.kind === 'EVENT' && s.name === 'Crossover Night')).toBe(true);
+  });
+
+  carlisleOnly('Carlisle holds no Night Prayers', () => {
+    expect(serviceSlots(at('2026-12-29T21:00:00Z'), [], 0, 7).some((s) => s.kind === 'NIGHT')).toBe(false);
+  });
+
+  limelightOnly("each running order fills the service from opening to closing time", () => {
+    const total = (k: 'SUNDAY' | 'MIDWEEK' | 'NIGHT') => (church.qa.programme?.[k] ?? []).reduce((n, i) => n + i.minutes, 0);
+    expect(total('SUNDAY')).toBe(church.qa.sunday.minutes); // 09:45-12:30
+    expect(total('MIDWEEK')).toBe(church.qa.midweek.minutes); // 18:30-20:30
+    expect(total('NIGHT')).toBe(church.qa.night!.minutes); // 22:00-23:00
+  });
+
+  const seeded = (current: Record<string, { label: string; minutes: number }[]>, opts: { done?: boolean; nightLists?: number } = {}) => {
+    const created: any[] = [];
+    const prisma: any = {
+      parish: { findFirst: jest.fn(async () => ({ id: 'par' })) },
+      dailyJobRun: { findUnique: jest.fn(async () => (opts.done ? { job: 'x' } : null)), create: jest.fn() },
+      qaProgrammeItem: {
+        findMany: jest.fn(async ({ where }: any) => current[where.kind] ?? []),
+        deleteMany: jest.fn((a: any) => ({ op: 'delete', ...a })),
+        createMany: jest.fn((a: any) => (created.push(...a.data), { op: 'create' })),
+      },
+      qaChecklist: { count: jest.fn(async () => opts.nightLists ?? 0), create: jest.fn() },
+      qaOfficer: { count: jest.fn(async () => 1) },
+      $transaction: jest.fn(async (ops: any[]) => ops),
+    };
+    return { prisma, created, svc: new QaService(prisma, { get: () => undefined } as any, {} as any) };
+  };
+
+  limelightOnly('replaces the general running order with the church’s own, once', async () => {
+    const { prisma, created, svc } = seeded({ SUNDAY: GENERAL_PROGRAMME.SUNDAY!, MIDWEEK: GENERAL_PROGRAMME.MIDWEEK! });
+    await svc.onApplicationBootstrap();
+    expect(created.filter((c) => c.kind === 'SUNDAY').map((c) => c.minutes).reduce((a, b) => a + b, 0)).toBe(165);
+    expect(created.filter((c) => c.kind === 'MIDWEEK').map((c) => c.minutes).reduce((a, b) => a + b, 0)).toBe(120);
+    expect(created.filter((c) => c.kind === 'NIGHT')).toHaveLength(3);
+    expect(prisma.dailyJobRun.create).toHaveBeenCalledWith({ data: { job: 'qa-programme:SUNDAY', runDate: 'once' } });
+    expect(prisma.qaChecklist.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: 'Night Prayers online', appliesTo: ['NIGHT'] }) }));
+  });
+
+  limelightOnly('never overwrites a running order the QA officers have edited, and runs only once', async () => {
+    const edited = seeded({ SUNDAY: [{ label: 'Our own order', minutes: 165 }], MIDWEEK: GENERAL_PROGRAMME.MIDWEEK! });
+    await edited.svc.onApplicationBootstrap();
+    expect(edited.created.some((c) => c.kind === 'SUNDAY')).toBe(false);
+    expect(edited.created.some((c) => c.kind === 'MIDWEEK')).toBe(true);
+
+    const again = seeded({ SUNDAY: GENERAL_PROGRAMME.SUNDAY! }, { done: true });
+    await again.svc.onApplicationBootstrap();
+    expect(again.prisma.qaProgrammeItem.createMany).not.toHaveBeenCalled();
+    expect(again.prisma.qaChecklist.create).not.toHaveBeenCalled();
+  });
+
+  carlisleOnly('Carlisle keeps its running orders and gets no Night Prayers checklist', async () => {
+    const { prisma, svc } = seeded({ SUNDAY: GENERAL_PROGRAMME.SUNDAY! });
+    await svc.onApplicationBootstrap();
+    expect(prisma.qaProgrammeItem.createMany).not.toHaveBeenCalled();
+    expect(prisma.qaChecklist.create).not.toHaveBeenCalled();
   });
 });

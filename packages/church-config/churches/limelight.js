@@ -57,11 +57,58 @@ module.exports = {
     to: '2027-03-28',
     pastorEmails: ['pastorate@rccgtlcmanchester.org', 'fisjoy2002@yahoo.com', 'oyewolydia@gmail.com'],
   },
-  // Quality Assurance: Sunday Worship 9:45–12:30, Midweek Empowerment Service Thursday 6:30–8:30pm.
+  // Quality Assurance: Sunday Worship 9:45–12:30, Midweek Empowerment Service Thursday 6:30–8:30pm,
+  // Night Prayers every night 10–11pm.
   qa: {
     sunday: { name: 'Sunday Worship', time: '09:45', minutes: 165 },
     midweek: { name: 'Midweek Empowerment Service', weekday: 'Thu', time: '18:30', minutes: 120 },
     officers: [{ firstName: 'walter' }, { firstName: 'busayo' }],
+    // Daily Night Prayers 10–11pm online, with a short QA check each night.
+    night: {
+      name: 'Night Prayers',
+      time: '22:00',
+      minutes: 60,
+      checklist: {
+        name: 'Night Prayers online',
+        items: [
+          'Prayer link shared with the church',
+          'Host joined 10 minutes early',
+          'Prayer points ready',
+          'Sound tested (no echo)',
+          'Started at 10pm',
+          'Ended by 11pm',
+        ],
+      },
+    },
+    // Starting running orders that fill each service from opening to closing time.
+    programme: {
+      // Sunday Worship 09:45–12:30 (165 minutes)
+      SUNDAY: [
+        { label: 'Opening prayer', minutes: 10 },
+        { label: 'Praise and worship', minutes: 30 },
+        { label: 'Welcome and announcements', minutes: 10 },
+        { label: 'Testimonies and thanksgiving', minutes: 20 },
+        { label: 'Offering', minutes: 10 },
+        { label: 'Special song', minutes: 5 },
+        { label: 'Sermon', minutes: 55 },
+        { label: 'Altar call and prayer', minutes: 15 },
+        { label: 'Closing and benediction', minutes: 10 },
+      ],
+      // Midweek Empowerment Service, Thursday 18:30–20:30 (120 minutes)
+      MIDWEEK: [
+        { label: 'Opening prayer', minutes: 10 },
+        { label: 'Worship', minutes: 20 },
+        { label: 'The Word (Bible study)', minutes: 60 },
+        { label: 'Prayer', minutes: 20 },
+        { label: 'Closing', minutes: 10 },
+      ],
+      // Night Prayers, every night 22:00–23:00 (60 minutes)
+      NIGHT: [
+        { label: 'Opening worship', minutes: 10 },
+        { label: 'Prayer points', minutes: 40 },
+        { label: 'Closing prayer and grace', minutes: 10 },
+      ],
+    },
   },
   // Thursday 6:30–8:30pm service; its Teams attendance report is read from 9pm.
   teamsAttendance: { service: 'Midweek Empowerment Service (online)', weekday: 'Thu', fromHour: 21 },

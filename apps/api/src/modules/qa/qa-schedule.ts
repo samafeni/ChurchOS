@@ -8,6 +8,11 @@ const MIN = 60_000;
 export const SUNDAY_SERVICE = { name: church.qa.sunday.name, time: church.qa.sunday.time, minutes: church.qa.sunday.minutes };
 export const MIDWEEK_SERVICE = { name: church.qa.midweek.name, time: church.qa.midweek.time, minutes: church.qa.midweek.minutes };
 const MIDWEEK_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(church.qa.midweek.weekday);
+// A daily online prayer meeting, for churches that hold one (Limelight's Night Prayers).
+export const NIGHT_SERVICE = church.qa.night ? { name: church.qa.night.name, time: church.qa.night.time, minutes: church.qa.night.minutes } : null;
+/** Online-only gatherings: no door check-in and no department checks. */
+export const ONLINE_KINDS: readonly QaServiceKind[] = [QaServiceKind.MIDWEEK, QaServiceKind.NIGHT];
+export const isOnlineKind = (kind: QaServiceKind | string): boolean => (ONLINE_KINDS as readonly string[]).includes(kind);
 
 export interface ServiceSlot {
   kind: QaServiceKind;
@@ -46,17 +51,25 @@ export function serviceSlots(now: Date, events: SlotEvent[], fromDays = -1, toDa
       const startsAt = londonToUtc(date, regular.time);
       slots.push({ kind: regular.kind, name: regular.name, startsAt, endsAt: new Date(startsAt.getTime() + regular.minutes * MIN) });
     }
+    if (NIGHT_SERVICE) {
+      const startsAt = londonToUtc(date, NIGHT_SERVICE.time);
+      slots.push({ kind: QaServiceKind.NIGHT, name: NIGHT_SERVICE.name, startsAt, endsAt: new Date(startsAt.getTime() + NIGHT_SERVICE.minutes * MIN) });
+    }
   }
   const lo = londonToUtc(addDays(today, fromDays), '00:00').getTime();
   const hi = londonToUtc(addDays(today, toDays + 1), '00:00').getTime();
   for (const e of events) {
     const t = e.startsAt.getTime();
     if (t < lo || t >= hi) continue;
-    if (slots.some((s) => s.kind !== QaServiceKind.EVENT && Math.abs(s.startsAt.getTime() - t) < 45 * MIN)) continue;
+    // A special event at Night Prayers time replaces Night Prayers that night (below), so only Sunday and midweek merge it.
+    if (slots.some((s) => s.kind !== QaServiceKind.EVENT && s.kind !== QaServiceKind.NIGHT && Math.abs(s.startsAt.getTime() - t) < 45 * MIN)) continue;
     const endsAt = e.endsAt > e.startsAt ? e.endsAt : new Date(t + 120 * MIN);
     slots.push({ kind: QaServiceKind.EVENT, name: e.title, startsAt: e.startsAt, endsAt, eventId: e.id });
   }
-  return slots.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const specials = slots.filter((s) => s.kind === QaServiceKind.EVENT);
+  return slots
+    .filter((s) => s.kind !== QaServiceKind.NIGHT || !specials.some((e) => Math.abs(e.startsAt.getTime() - s.startsAt.getTime()) < 45 * MIN))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
 
 export interface ChecklistTiming {

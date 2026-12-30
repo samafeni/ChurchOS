@@ -84,7 +84,7 @@ export function QaBoard({ serviceId }: { serviceId: string }) {
         </CardBody>
       </Card>
 
-      {b.service.kind !== 'MIDWEEK' && (
+      {b.service.kind !== 'MIDWEEK' && b.service.kind !== 'NIGHT' && (
         <Card>
           <CardBody>
             <h2 className="mb-1 font-display text-lg font-semibold text-ink">Punctuality</h2>

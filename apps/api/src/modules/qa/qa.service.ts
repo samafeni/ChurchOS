@@ -7,7 +7,7 @@ import { NotificationType, QaItemStatus, QaServiceKind, RoleName } from '@prisma
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { londonLabel } from '../../common/time/london';
-import { arrivalOnTime, checklistRounds, roundState, serviceSlots, RoundState } from './qa-schedule';
+import { arrivalOnTime, checklistRounds, isOnlineKind, ONLINE_KINDS, roundState, serviceSlots, RoundState } from './qa-schedule';
 import { FEEDBACK_AREAS, FEEDBACK_LABELS, mean, runningOrderTiming } from './qa-score';
 
 const MIN = 60_000;
@@ -63,6 +63,7 @@ export class QaService implements OnApplicationBootstrap {
   // are none, so Super Admins' later changes stay. A first name counts only when
   // exactly one person has it.
   async onApplicationBootstrap() {
+    await this.seedChurchQa();
     try {
       if (await this.prisma.qaOfficer.count()) return;
       for (const o of church.qa.officers) {
@@ -74,6 +75,56 @@ export class QaService implements OnApplicationBootstrap {
       }
     } catch (err) {
       this.logger.warn(`Could not add the first QA officers: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * The church's own QA set-up from its config, put in place once:
+   * - its starting running orders, only while a service kind still has the general one
+   *   every church started with (never over the QA officers' own edits);
+   * - the checklist for its daily online prayer meeting, if it holds one.
+   */
+  async seedChurchQa(): Promise<void> {
+    let parish: { id: string } | null = null;
+    try {
+      parish = await this.prisma.parish.findFirst({ select: { id: true } });
+    } catch {
+      return;
+    }
+    if (!parish) return;
+    const parishId = parish.id;
+    const once = async (key: string, work: () => Promise<void>) => {
+      try {
+        if (await this.prisma.dailyJobRun.findUnique({ where: { job_runDate: { job: key, runDate: 'once' } } })) return;
+        await work();
+        await this.prisma.dailyJobRun.create({ data: { job: key, runDate: 'once' } });
+      } catch (err) {
+        this.logger.warn(`Could not set up ${key}: ${(err as Error).message}`);
+      }
+    };
+    for (const [kind, items] of Object.entries(church.qa.programme ?? {}) as [QaServiceKind, { label: string; minutes: number }[]][]) {
+      if (!items?.length) continue;
+      await once(`qa-programme:${kind}`, async () => {
+        const current = await this.prisma.qaProgrammeItem.findMany({ where: { parishId, kind, active: true }, orderBy: { sortOrder: 'asc' }, select: { label: true, minutes: true } });
+        if (current.length && !sameProgramme(current, GENERAL_PROGRAMME[kind] ?? [])) return; // edited by the church: leave it
+        await this.prisma.$transaction([
+          this.prisma.qaProgrammeItem.deleteMany({ where: { parishId, kind } }),
+          this.prisma.qaProgrammeItem.createMany({ data: items.map((i, n) => ({ parishId, kind, label: i.label, minutes: i.minutes, sortOrder: n })) }),
+        ]);
+      });
+    }
+    const night = church.qa.night;
+    if (night) {
+      await once('qa-night-checklist', async () => {
+        if (await this.prisma.qaChecklist.count({ where: { parishId, appliesTo: { has: QaServiceKind.NIGHT } } })) return;
+        await this.prisma.qaChecklist.create({
+          data: {
+            parishId, name: night.checklist.name, teamId: null, appliesTo: [QaServiceKind.NIGHT], rated: false,
+            opensMinutesBefore: 30, dueMinutesBefore: 5, callMinutesBefore: 10, sortOrder: 20,
+            items: { create: night.checklist.items.map((label, n) => ({ label, sortOrder: n })) },
+          },
+        });
+      });
     }
   }
 
@@ -395,7 +446,7 @@ export class QaService implements OnApplicationBootstrap {
   private validate(input: ChecklistInput) {
     if (!input.name?.trim()) throw new BadRequestException('Give the checklist a name.');
     if (!input.appliesTo?.length) throw new BadRequestException('Choose at least one kind of service.');
-    if (!Array.isArray(input.appliesTo) || input.appliesTo.some((k) => !['SUNDAY', 'MIDWEEK', 'EVENT'].includes(k))) throw new BadRequestException('Choose the services this applies to.');
+    if (!Array.isArray(input.appliesTo) || input.appliesTo.some((k) => !['SUNDAY', 'MIDWEEK', 'EVENT', 'NIGHT'].includes(k))) throw new BadRequestException('Choose the services this applies to.');
     if (!Array.isArray(input.items) || !input.items.some((i) => typeof i?.label === 'string' && i.label.trim())) throw new BadRequestException('Add at least one item.');
     const n = (v: unknown, lo: number, hi: number, label: string) => {
       if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new BadRequestException(`Please check ${label}.`);
@@ -501,7 +552,7 @@ export class QaService implements OnApplicationBootstrap {
     const given = Buffer.from(String(key ?? ''));
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new BadRequestException('This check-in code is not valid. Please scan the poster at the door.');
     const service = await this.prisma.qaService.findFirst({
-      where: { parishId, kind: { not: 'MIDWEEK' }, startsAt: { lte: new Date(now.getTime() + 3 * 60 * MIN) }, endsAt: { gte: now } },
+      where: { parishId, kind: { notIn: [...ONLINE_KINDS] }, startsAt: { lte: new Date(now.getTime() + 3 * 60 * MIN) }, endsAt: { gte: now } },
       orderBy: { startsAt: 'asc' },
     });
     if (!service) throw new BadRequestException('There is no service to check in to right now. Check-in opens 3 hours before a service.');
@@ -611,7 +662,7 @@ export class QaService implements OnApplicationBootstrap {
     }
 
     const depts = b.arrivals.departments.filter((d) => teamId === null || d.teamId === teamId);
-    if (depts.length && b.service.kind !== 'MIDWEEK') {
+    if (depts.length && !isOnlineKind(b.service.kind)) {
       lines.push('', 'Punctuality (door check-in against call time):');
       for (const d of depts) lines.push(`  ${d.team}: ${d.onTime} on time, ${d.late} late, ${d.notArrived} of ${d.members} not checked in`);
     }
@@ -685,4 +736,31 @@ export class QaService implements OnApplicationBootstrap {
     const ids = (await this.prisma.qaOfficer.findMany()).map((o) => o.personId);
     return this.prisma.person.findMany({ where: { id: { in: ids }, NOT: { email: { endsWith: '@deleted.invalid' } } }, select: { id: true, email: true, firstName: true, lastName: true } });
   }
+}
+
+/** The running orders every church started with (migration 20261230000000_qa_phase2). */
+export const GENERAL_PROGRAMME: Partial<Record<QaServiceKind, { label: string; minutes: number }[]>> = {
+  SUNDAY: [
+    { label: 'Solemn service (prayer and Bible study)', minutes: 60 },
+    { label: 'Praise and worship', minutes: 20 },
+    { label: 'Welcome and announcements', minutes: 10 },
+    { label: 'Testimonies and thanksgiving', minutes: 10 },
+    { label: 'Offering', minutes: 10 },
+    { label: 'Special song', minutes: 5 },
+    { label: 'Sermon', minutes: 45 },
+    { label: 'Altar call and prayer', minutes: 10 },
+    { label: 'Closing and benediction', minutes: 10 },
+  ],
+  MIDWEEK: [
+    { label: 'Opening prayer', minutes: 5 },
+    { label: 'Worship', minutes: 10 },
+    { label: 'Bible study', minutes: 30 },
+    { label: 'Prayer', minutes: 10 },
+    { label: 'Closing', minutes: 5 },
+  ],
+  NIGHT: [],
+};
+
+export function sameProgramme(a: { label: string; minutes: number }[], b: { label: string; minutes: number }[]): boolean {
+  return a.length === b.length && a.every((x, i) => x.label === b[i].label && x.minutes === b[i].minutes);
 }

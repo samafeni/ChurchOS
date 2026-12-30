@@ -5,7 +5,7 @@ export type RoundState = 'upcoming' | 'open' | 'overdue' | 'done' | 'late' | 've
 
 export interface QaServiceRow {
   id: string;
-  kind: 'SUNDAY' | 'MIDWEEK' | 'EVENT';
+  kind: 'SUNDAY' | 'MIDWEEK' | 'EVENT' | 'NIGHT';
   name: string;
   startsAt: string;
   endsAt: string;

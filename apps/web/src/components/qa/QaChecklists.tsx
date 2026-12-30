@@ -1,5 +1,6 @@
 'use client';
 
+import { church } from '@churchos/church-config';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -8,7 +9,7 @@ import { Button, Card, CardBody, Container, Input, Spinner } from '@/components/
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 
-type Kind = 'SUNDAY' | 'MIDWEEK' | 'EVENT';
+type Kind = 'SUNDAY' | 'MIDWEEK' | 'EVENT' | 'NIGHT';
 interface Checklist {
   id: string;
   name: string;
@@ -30,6 +31,8 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'SUNDAY', label: 'Sunday service' },
   { value: 'MIDWEEK', label: 'Midweek (Teams)' },
   { value: 'EVENT', label: 'Special events' },
+  // Only for churches with a daily online prayer meeting (Limelight's Night Prayers).
+  ...(church.qa.night ? [{ value: 'NIGHT' as const, label: `${church.qa.night.name} (online)` }] : []),
 ];
 const blank: Checklist = { id: '', name: '', teamId: null, appliesTo: ['SUNDAY'], rated: false, anchor: 'START', opensMinutesBefore: 60, dueMinutesBefore: 20, repeatEveryMinutes: null, callMinutesBefore: 30, active: true, items: [{ id: '', label: '', kind: 'CHECK' }] };
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { church } from '@churchos/church-config';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
@@ -7,12 +8,14 @@ import { Button, Card, CardBody, Container, Spinner } from '@/components/ui';
 import { usePortalApi } from '@/hooks/usePortalApi';
 import { ApiError } from '@/services/api-client';
 
-type Kind = 'SUNDAY' | 'MIDWEEK' | 'EVENT';
+type Kind = 'SUNDAY' | 'MIDWEEK' | 'EVENT' | 'NIGHT';
 interface Item { label: string; minutes: number }
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'SUNDAY', label: 'Sunday service' },
   { value: 'MIDWEEK', label: 'Midweek (Teams)' },
   { value: 'EVENT', label: 'Special events' },
+  // Only for churches with a daily online prayer meeting (Limelight's Night Prayers).
+  ...(church.qa.night ? [{ value: 'NIGHT' as const, label: `${church.qa.night.name} (online)` }] : []),
 ];
 
 // The usual order of service each running order starts from.
@@ -28,7 +31,7 @@ export function QaProgramme() {
     portalFetch<{ canEdit: boolean; items: (Item & { kind: Kind })[] }>('/qa/programme')
       .then((r) => {
         setCanEdit(r.canEdit);
-        setItems({ SUNDAY: [], MIDWEEK: [], EVENT: [], ...Object.fromEntries(KINDS.map((k) => [k.value, r.items.filter((i) => i.kind === k.value).map(({ label, minutes }) => ({ label, minutes }))])) } as Record<Kind, Item[]>);
+        setItems({ SUNDAY: [], MIDWEEK: [], EVENT: [], NIGHT: [], ...Object.fromEntries(KINDS.map((k) => [k.value, r.items.filter((i) => i.kind === k.value).map(({ label, minutes }) => ({ label, minutes }))])) } as Record<Kind, Item[]>);
       })
       .catch((e) => setError(e instanceof ApiError && e.detail ? e.detail : 'Could not load.'));
   }, [portalFetch]);

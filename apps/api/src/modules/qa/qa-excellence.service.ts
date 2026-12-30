@@ -4,7 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { londonToUtc } from '../../common/time/london';
 import { Actor, QaService } from './qa.service';
-import { arrivalOnTime, checklistRounds } from './qa-schedule';
+import { arrivalOnTime, checklistRounds, isOnlineKind } from './qa-schedule';
 import { band, excellenceLabel, FEEDBACK_AREAS, FEEDBACK_LABELS, FeedbackArea, feedbackAreaFor, lateness, mean, round1, runningOrderTiming } from './qa-score';
 
 const MIN = 60_000;
@@ -58,7 +58,7 @@ export class QaExcellenceService {
 
   async saveProgramme(actor: Actor, kind: QaServiceKind, items: { label: string; minutes: number }[]) {
     if (!(await this.qa.canManageChecklists(actor))) throw new ForbiddenException('Only Super Admins and QA officers can change the order of service.');
-    if (!['SUNDAY', 'MIDWEEK', 'EVENT'].includes(kind)) throw new BadRequestException('Choose the kind of service.');
+    if (!['SUNDAY', 'MIDWEEK', 'EVENT', 'NIGHT'].includes(kind)) throw new BadRequestException('Choose the kind of service.');
     const clean = (Array.isArray(items) ? items : [])
       .map((i) => ({ label: String(i?.label ?? '').trim().slice(0, 120), minutes: Math.round(Number(i?.minutes)) }))
       .filter((i) => i.label);
@@ -189,7 +189,7 @@ export class QaExcellenceService {
           }
         }
       }
-      if (s.kind !== 'MIDWEEK' && members.length) {
+      if (!isOnlineKind(s.kind) && members.length) {
         const arrivals = await this.prisma.qaArrival.findMany({ where: { serviceId: s.id } });
         if (arrivals.length) anyArrivals++;
         const call = Math.max(...applying.map((l) => l.callMinutesBefore));

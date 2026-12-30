@@ -1586,6 +1586,8 @@ enum QaServiceKind {
   SUNDAY
   MIDWEEK
   EVENT
+  // A daily online prayer meeting (church config qa.night)
+  NIGHT
 }
 
 // What a checklist's times count from: the start of the service (readiness)

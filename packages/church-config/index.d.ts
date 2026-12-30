@@ -83,6 +83,13 @@ export interface ChurchConfig {
     midweek: { name: string; weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat'; time: string; minutes: number };
     /** Added on start-up while the church has no QA officers: by email, or a first name only one person has. */
     officers: { email?: string; firstName?: string }[];
+    /** A daily online prayer meeting with its own QA checks (Limelight's Night Prayers). Leave out for none. */
+    night?: { name: string; time: string; minutes: number; checklist: { name: string; items: string[] } };
+    /**
+     * The church's own starting running order for each kind of service. Put in place once on
+     * start-up, only while the church still has the general one (never over staff edits).
+     */
+    programme?: Partial<Record<'SUNDAY' | 'MIDWEEK' | 'NIGHT', { label: string; minutes: number }[]>>;
   };
   /** The online midweek meeting whose Teams attendance report is read automatically. */
   teamsAttendance: { service: string; weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'; fromHour: number };
