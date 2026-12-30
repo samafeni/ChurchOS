@@ -18,6 +18,7 @@ interface EventDetail {
   endsAt: string;
   venue: string | null;
   requiresPreCapture: boolean;
+  onlineJoinLink?: string | null;
 }
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
@@ -51,6 +52,20 @@ export default async function EventDetailPage({ params }: { params: { id: string
         <div className="mt-8 rounded-[24px] border border-ivory-line bg-white px-4 py-7">
           <Countdown startsAt={event.startsAt} variant="rings" />
         </div>
+
+        {event.onlineJoinLink && event.format !== 'IN_PERSON' && (
+          <a
+            href={event.onlineJoinLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 flex h-14 items-center justify-center gap-2 rounded-full bg-[#5059C9] px-6 text-[17px] font-semibold text-white shadow-lg hover:bg-[#444BB0]"
+          >
+            <Video className="h-5 w-5" aria-hidden /> Join on Microsoft Teams
+          </a>
+        )}
+        {event.onlineJoinLink && event.format !== 'IN_PERSON' && (
+          <p className="mt-2 text-center text-sm text-ink-soft">Please join with your full name so we can welcome you and record attendance.</p>
+        )}
 
         <div className="mt-4">
           <ShareLinks url={pageUrl} title={event.title} />
