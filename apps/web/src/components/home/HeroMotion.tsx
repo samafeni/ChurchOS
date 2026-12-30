@@ -8,6 +8,7 @@ const fade = '[-webkit-mask-image:linear-gradient(180deg,#000_70%,transparent_10
 
 // Photos that fade in turn behind the big lettering.
 const BACKDROPS = [
+  '/images/worship-unsplash.jpg', // Unsplash (free licence); banners blurred
   '/images/worship-hands.jpg',
   '/images/congregation-joy.jpg',
   '/images/preacher-blue.jpg',
