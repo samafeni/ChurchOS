@@ -83,6 +83,8 @@ export interface ChurchContent {
   /** The church's own logo lockup, drawn for the dark header and footer.
    *  Without one, the header shows the RCCG seal and the name in two lines. */
   logo?: { src: string; alt: string; width: number; height: number };
+  /** The same lockup for white paper and pages (posters, printouts). */
+  logoOnLight?: { src: string; alt: string; width: number; height: number };
   ticker: { text: string; href?: string }[];
 
   /** "Your first Sunday" panel beside the I'm New and Plan-a-visit forms. */

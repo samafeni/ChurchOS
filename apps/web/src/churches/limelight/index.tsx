@@ -128,6 +128,7 @@ export const limelight: ChurchContent = {
   // lime) so it reads on the dark green header and footer. Original:
   // /images/limelight/logo.png.
   logo: { src: `${IMG}/logo-on-dark.png`, alt: 'The Limelight Church Manchester, The Redeemed Christian Church of God', width: 533, height: 180 },
+  logoOnLight: { src: `${IMG}/logo.png`, alt: 'The Limelight Church Manchester, The Redeemed Christian Church of God', width: 533, height: 180 },
 
   ticker: [
     { text: 'Sundays: Sunday Worship 9:45am', href: '/im-new' },

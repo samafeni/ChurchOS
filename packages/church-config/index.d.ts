@@ -64,6 +64,13 @@ export interface ChurchConfig {
   midweekLine: string;
   /** Meetings the ushers can record a head-count for (Attendance page). */
   attendanceServices: string[];
+  /** Quality Assurance: the services checks run for (UK time) and the first QA officers. */
+  qa: {
+    sunday: { name: string; time: string; minutes: number };
+    midweek: { name: string; weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat'; time: string; minutes: number };
+    /** Added on start-up while the church has no QA officers: by email, or a first name only one person has. */
+    officers: { email?: string; firstName?: string }[];
+  };
   /** The online midweek meeting whose Teams attendance report is read automatically. */
   teamsAttendance: { service: string; weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'; fromHour: number };
   /** For the assistant: one line per regular meeting. */

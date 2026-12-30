@@ -37,6 +37,11 @@ module.exports = {
   ],
   sundayServices: ['Solemn Service 10am', 'Celebration Service 11am'],
   attendanceServices: ['1st service', '2nd service', 'Sunday service', 'Midweek service', 'Revival Tent', 'Special service'],
+  qa: {
+    sunday: { name: 'Sunday service', time: '10:00', minutes: 180 },
+    midweek: { name: 'Midweek service (Teams)', weekday: 'Wed', time: '19:00', minutes: 60 },
+    officers: [{ email: 'samuel.ejeh@rccgcarlisle.org' }, { firstName: 'titus' }],
+  },
   teamsAttendance: { service: 'Midweek service (Teams)', weekday: 'Wed', fromHour: 20 },
   midweekLine: 'Our Wednesday Bible Study (online, 7pm)',
   assistantServices: [

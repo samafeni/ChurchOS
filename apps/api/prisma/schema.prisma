@@ -1574,3 +1574,236 @@ model AttendanceRecord {
   @@unique([parishId, date, service])
   @@index([parishId, date])
 }
+
+// ── Quality Assurance (QAESD unit) ───────────────────────────────────────
+// Readiness and facilities checklists done before (and, for repeat checks,
+// during) every service; workers' arrival check-in; issues to fix.
+
+enum QaServiceKind {
+  SUNDAY
+  MIDWEEK
+  EVENT
+}
+
+// What a checklist's times count from: the start of the service (readiness)
+// or its end (closing down after the service).
+enum QaAnchor {
+  START
+  END
+}
+
+// CHECK: Done / Not done / N/A.  YESNO: a question; the answer in `flagOn`
+// needs attention (e.g. "Any lost property?" Yes).
+enum QaItemKind {
+  CHECK
+  YESNO
+}
+
+enum QaItemStatus {
+  PASS
+  FAIL
+  NA
+}
+
+enum QaIssueStatus {
+  OPEN
+  RESOLVED
+}
+
+// People in the QA unit (QA officers): see every checklist and the live board.
+model QaOfficer {
+  personId  String   @id
+  addedAt   DateTime @default(now())
+}
+
+model QaChecklist {
+  id                  String          @id @default(uuid())
+  parishId            String
+  name                String
+  // Owning department (its HOD and position holders fill it in). Empty = QA officers fill it.
+  teamId              String?
+  appliesTo           QaServiceKind[] @default([SUNDAY])
+  // Rate each item 1-5 (e.g. cleanliness of each area) as well as pass/fail.
+  rated               Boolean         @default(false)
+  // Minutes before the anchor (negative = after it).
+  anchor              QaAnchor        @default(START)
+  opensMinutesBefore  Int             @default(60)
+  dueMinutesBefore    Int             @default(20)
+  // Repeat during the service, e.g. toilets every 45 minutes. Empty = once.
+  repeatEveryMinutes  Int?
+  // When this department's workers should arrive (for punctuality).
+  callMinutesBefore   Int             @default(30)
+  active              Boolean         @default(true)
+  sortOrder           Int             @default(0)
+  createdAt           DateTime        @default(now())
+  items               QaChecklistItem[]
+  runs                QaCheckRun[]
+
+  @@index([parishId])
+}
+
+model QaChecklistItem {
+  id          String      @id @default(uuid())
+  checklistId String
+  checklist   QaChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  label       String
+  kind        QaItemKind  @default(CHECK)
+  // YESNO: which answer needs attention (true = Yes).
+  flagOn      Boolean     @default(true)
+  // Tell the pastors straight away when flagged (e.g. someone unwell).
+  urgent      Boolean     @default(false)
+  sortOrder   Int         @default(0)
+  active      Boolean     @default(true)
+  results     QaCheckResult[]
+}
+
+// One service or event the checks are done for.
+model QaService {
+  id         String        @id @default(uuid())
+  parishId   String
+  kind       QaServiceKind
+  name       String
+  startsAt   DateTime
+  endsAt     DateTime
+  eventId    String?
+  createdAt  DateTime      @default(now())
+  // When the last item of the running order finished ("End service").
+  endedAt    DateTime?
+  runs       QaCheckRun[]
+  arrivals   QaArrival[]
+  issues     QaIssue[]
+  segments   QaSegment[]
+  feedback   QaFeedback[]
+
+  @@unique([parishId, kind, startsAt])
+  @@index([startsAt])
+}
+
+// A checklist filled in for a service. round 0 = readiness; 1, 2... = repeat checks.
+model QaCheckRun {
+  id            String      @id @default(uuid())
+  serviceId     String
+  service       QaService   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  checklistId   String
+  checklist     QaChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  round         Int         @default(0)
+  dueAt         DateTime
+  submittedById String
+  submittedAt   DateTime    @default(now())
+  notes         String?
+  verifiedById  String?
+  verifiedAt    DateTime?
+  results       QaCheckResult[]
+
+  @@unique([serviceId, checklistId, round])
+}
+
+model QaCheckResult {
+  id      String          @id @default(uuid())
+  runId   String
+  run     QaCheckRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  itemId  String
+  item    QaChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  status  QaItemStatus
+  // YESNO answer.
+  answer  Boolean?
+  rating  Int?
+  note    String?
+  // A QA officer disagreed on verification.
+  qaFailed Boolean        @default(false)
+
+  @@unique([runId, itemId])
+}
+
+// A worker scanning the door QR on arrival.
+model QaArrival {
+  id        String    @id @default(uuid())
+  serviceId String
+  service   QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  personId  String
+  arrivedAt DateTime  @default(now())
+
+  @@unique([serviceId, personId])
+}
+
+// Something to fix, raised from a failed or low-rated check.
+model QaIssue {
+  id           String        @id @default(uuid())
+  parishId     String
+  serviceId    String?
+  service      QaService?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  checklistId  String?
+  teamId       String?
+  title        String
+  note         String?
+  status       QaIssueStatus @default(OPEN)
+  raisedById   String?
+  createdAt    DateTime      @default(now())
+  resolvedById String?
+  resolvedAt   DateTime?
+  resolution   String?
+
+  @@index([parishId, status])
+}
+
+// The usual order of service for each kind of service (planned minutes).
+model QaProgrammeItem {
+  id        String        @id @default(uuid())
+  parishId  String
+  kind      QaServiceKind
+  label     String
+  minutes   Int
+  sortOrder Int           @default(0)
+  active    Boolean       @default(true)
+
+  @@index([parishId, kind])
+}
+
+// The running order of one service: planned length and when it actually started.
+model QaSegment {
+  id             String    @id @default(uuid())
+  serviceId      String
+  service        QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  label          String
+  plannedMinutes Int
+  sortOrder      Int       @default(0)
+  startedAt      DateTime?
+  startedById    String?
+
+  @@index([serviceId])
+}
+
+// "How was today's service?" 1-5 ratings from the congregation.
+model QaFeedback {
+  id          String    @id @default(uuid())
+  serviceId   String
+  service     QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  personId    String?
+  welcome     Int?
+  worship     Int?
+  sound       Int?
+  cleanliness Int?
+  timing      Int?
+  comment     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([serviceId])
+}
+
+// Monthly departmental scorecard: five measures scored 1-5 (worked out from the
+// checks, check-ins and feedback; QA officers can adjust any score).
+model QaScorecard {
+  id            String    @id @default(uuid())
+  parishId      String
+  teamId        String
+  month         String
+  // QA officer's scores by measure key, e.g. {"teamwork": 4}, overriding the worked-out ones.
+  overrides     Json?
+  comment       String?
+  hodResponse   String?
+  publishedAt   DateTime?
+  publishedById String?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([teamId, month])
+}

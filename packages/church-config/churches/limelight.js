@@ -41,8 +41,14 @@ module.exports = {
   ],
   sundayServices: ['Sunday Worship 9:45am'],
   attendanceServices: ['Sunday Worship', 'Midweek Empowerment Service', 'Midweek Empowerment Service (online)', 'Special service'],
-  // Thursday 6:30pm service; its Teams attendance report is read from 8pm.
-  teamsAttendance: { service: 'Midweek Empowerment Service (online)', weekday: 'Thu', fromHour: 20 },
+  // Quality Assurance: Sunday Worship 9:45–12:30, Midweek Empowerment Service Thursday 6:30–8:30pm.
+  qa: {
+    sunday: { name: 'Sunday Worship', time: '09:45', minutes: 165 },
+    midweek: { name: 'Midweek Empowerment Service', weekday: 'Thu', time: '18:30', minutes: 120 },
+    officers: [{ firstName: 'walter' }, { firstName: 'busayo' }],
+  },
+  // Thursday 6:30–8:30pm service; its Teams attendance report is read from 9pm.
+  teamsAttendance: { service: 'Midweek Empowerment Service (online)', weekday: 'Thu', fromHour: 21 },
   midweekLine: 'Our Thursday Midweek Empowerment Service (6:30pm)',
   assistantServices: [
     'Sunday 9:45am: Sunday Worship (prayers, worship and the Word)',
