@@ -156,6 +156,11 @@ export interface ChurchConfig {
   assistantWhatsapp: string;
   youtubeChannelId: string;
   youtubeLiveUrl: string;
+  /**
+   * Live audio on Mixlr, for churches that stream there. When set, the Watch page and the
+   * pages of Sunday services and special services (online or hybrid) show Watch and Listen buttons.
+   */
+  mixlrUrl?: string;
   /** The church's own Microsoft Teams meeting link, used for group meetings unless a group has its own. Empty: groups must set their own. */
   teamsLink: string;
   /**

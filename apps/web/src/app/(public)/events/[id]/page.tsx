@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { Calendar, MapPin, Video } from 'lucide-react';
+import { Calendar, Headphones, MapPin, Video } from 'lucide-react';
 import { Container, Card, CardBody } from '@/components/ui';
 import { Countdown } from '@/components/events/Countdown';
 import { ShareLinks } from '@/components/events/ShareLinks';
@@ -66,6 +66,28 @@ export default async function EventDetailPage({ params }: { params: { id: string
         )}
         {event.onlineJoinLink && event.format !== 'IN_PERSON' && (
           <p className="mt-2 text-center text-sm text-ink-soft">Please join with your full name so we can welcome you and record attendance.</p>
+        )}
+
+        {/* Sunday and special services are streamed: watch on YouTube or listen on Mixlr (church-config mixlrUrl). */}
+        {church.mixlrUrl && event.format !== 'IN_PERSON' && (event.type === 'SUNDAY' || event.type === 'OTHER') && (
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <a
+              href={church.youtubeLiveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#FF0000] px-6 text-[17px] font-semibold text-white shadow-lg hover:bg-[#D90000]"
+            >
+              <Video className="h-5 w-5" aria-hidden /> Watch live on YouTube
+            </a>
+            <a
+              href={church.mixlrUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-14 items-center justify-center gap-2 rounded-full bg-midnight px-6 text-[17px] font-semibold text-white shadow-lg hover:opacity-90"
+            >
+              <Headphones className="h-5 w-5" aria-hidden /> Listen live on Mixlr
+            </a>
+          </div>
         )}
 
         <div className="mt-4">

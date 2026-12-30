@@ -4,7 +4,7 @@ import { churchProfile } from '@/lib/church-profile';
 import { BrandIcon } from '@/components/layout/SocialIcons';
 import { serverFetch } from '@/lib/server-api';
 import { SermonArchive, type ArchiveSermon } from '@/components/watch/SermonArchive';
-import { PlayCircle } from 'lucide-react';
+import { Headphones, PlayCircle } from 'lucide-react';
 import type { SermonLiveStatus } from '@churchos/shared-types';
 import { church } from '@churchos/church-config';
 import { site } from '@/churches';
@@ -29,6 +29,12 @@ export default async function WatchPage() {
           <BrandIcon brand="youtube" className="h-5 w-5 text-[#FF0000]" />
           Subscribe on YouTube
         </a>
+        {church.mixlrUrl && (
+          <a href={church.mixlrUrl} target="_blank" rel="noopener noreferrer" className="btn-square bg-ivory px-6 py-3.5 text-[17px] font-semibold text-midnight">
+            <Headphones className="h-5 w-5" aria-hidden />
+            Listen live on Mixlr
+          </a>
+        )}
       </PageHero>
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 py-12 md:px-8 md:py-20">
 

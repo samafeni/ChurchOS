@@ -164,6 +164,8 @@ module.exports = {
   assistantWhatsapp: '',
   youtubeChannelId: 'UCA9EXYqK-gFEz5iVbHmORbQ',
   youtubeLiveUrl: 'https://www.youtube.com/@TheLimelightChurchRCCG/live',
+  // Live audio (the old website's Join Live button).
+  mixlrUrl: 'https://rccgtlc-manchester.mixlr.com/',
   // "Limelight General Meeting": weekly series (Wednesdays 13:00-13:30, from
   // 06/01/2027) with no end date, organised by pastorate@rccgtlcmanchester.org
   // (30/12/2026), so the link never expires.
