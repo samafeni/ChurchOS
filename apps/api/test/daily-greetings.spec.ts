@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { DailyJobsService, isSameDay, londonParts } from '../src/modules/daily/daily-jobs.service';
+import { carlisleOnly } from './church-only';
 
 describe('daily greetings', () => {
   it('uses the UK date and hour, including summer time', () => {
@@ -14,7 +15,7 @@ describe('daily greetings', () => {
     expect(isSameDay(new Date('2000-02-29T00:00:00Z'), { date: '2028-02-28', month: 2, day: 28 })).toBe(false);
   });
 
-  it('greets by email, portal and text; shares with the church family unless switched off', async () => {
+  carlisleOnly('greets by email, portal and text; shares with the church family unless switched off', async () => {
     const people = [
       { id: 'a', email: 'a@x.com', phone: '07700900001', firstName: 'Ada', lastName: 'Obi', dateOfBirth: new Date('1990-12-03'), weddingAnniversary: null, notificationPreferences: null },
       { id: 'b', email: 'b@x.com', phone: '07700900002', firstName: 'Ben', lastName: 'Eze', dateOfBirth: null, weddingAnniversary: new Date('2015-12-03'), notificationPreferences: { BIRTHDAY_ANNIVERSARY: [] } },

@@ -1,15 +1,16 @@
 import { cleanTitle, parseTitleDate, seriesFor, youtubeIdFrom } from '../src/modules/sermons/youtube/youtube-title';
 import { parseFeed } from '../src/modules/sermons/youtube/youtube-sync.service';
+import { carlisleOnly } from './church-only';
 
 describe('YouTube sermon titles', () => {
-  it('cleans the church naming pattern', () => {
+  carlisleOnly('cleans the church naming pattern', () => {
     const t = 'THE MYSTERY OF THE COVENANT HOME | 29TH NOV 2026 | RCCG CARLISLE PRAYER CHAPEL.';
     expect(seriesFor(t)).toBe('Sunday Services');
     expect(cleanTitle(t, 'Sunday Services')).toBe('The Mystery of the Covenant Home');
     expect(parseTitleDate(t)?.toISOString().slice(0, 10)).toBe('2026-11-29');
   });
 
-  it('handles revival tent, prayer and old date formats', () => {
+  carlisleOnly('handles revival tent, prayer and old date formats', () => {
     const r = '3 HOURS PRAYING IN HOLY GHOST | 26TH SEPTEMBER 2026 | REVIVAL TENT | RCCG CARLISLE PRAYER CHAPEL';
     expect(seriesFor(r)).toBe('Revival Tent');
     expect(cleanTitle(r, 'Revival Tent')).toBe('Revival Tent: Praying in the Holy Spirit');

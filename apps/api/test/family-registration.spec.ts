@@ -10,6 +10,7 @@ import {
 } from '../src/modules/families/family-match';
 import { FamilyRegistrationService } from '../src/modules/families/family-registration.service';
 import { PeopleService } from '../src/modules/people/people.service';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 describe('family matching rules', () => {
   it('treats spacing, case and common abbreviations as the same address', () => {
@@ -35,9 +36,15 @@ describe('family matching rules', () => {
     expect(childKey('Daniel', '2018-04-02')).not.toBe(childKey('Daniel', '2019-04-02'));
   });
 
-  it('makes readable gift codes and accepts them typed loosely', () => {
+  carlisleOnly('makes readable gift codes and accepts them typed loosely', () => {
     const code = makeGiftCode();
     expect(code).toMatch(/^CPC-[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/);
+    expect(normaliseGiftCode(code.toLowerCase().replace(/-/g, ' '))).toBe(code);
+  });
+
+  limelightOnly('makes readable Limelight gift codes and accepts them typed loosely', () => {
+    const code = makeGiftCode();
+    expect(code).toMatch(/^TLC-[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/);
     expect(normaliseGiftCode(code.toLowerCase().replace(/-/g, ' '))).toBe(code);
   });
 });

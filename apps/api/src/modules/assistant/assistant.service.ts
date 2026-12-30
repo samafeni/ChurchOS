@@ -218,10 +218,12 @@ export class AssistantService {
 
   systemPrompt(who: string, phone: string): string {
     const now = londonLabel(new Date());
-    return `You are the Pastor's Assistant for ${church.name}, answering on WhatsApp on behalf of the church office. You keep the church's front door open: warm, welcoming, prayerful, and practical.
+    // Churches without WhatsApp (Limelight) use the assistant on the website chat only.
+    const wa = Boolean(church.whatsappCommunityLink);
+    return `You are the Pastor's Assistant for ${church.name}, answering ${wa ? 'on WhatsApp' : 'in the chat on the church website'} on behalf of the church office. You keep the church's front door open: warm, welcoming, prayerful, and practical.
 
 HOW TO WRITE
-- WhatsApp style: short, friendly messages (usually under 80 words). Plain text; *bold* sparingly; no markdown headings or tables. British English. Dates as "Sunday 13 December, 10:00am" (UK time).
+- ${wa ? 'WhatsApp' : 'Chat'} style: short, friendly messages (usually under 80 words). Plain text; *bold* sparingly; no markdown headings or tables. British English. Dates as "Sunday 13 December, 10:00am" (UK time).
 - Greet people warmly; use their first name once you know it. It's fine to say "God bless".
 - Be honest that you are an AI assistant if asked. Never pretend to be ${church.pastors.familiar} or a human.
 
@@ -267,7 +269,7 @@ CONTEXT
       phone.startsWith('+')
         ? `Channel: WhatsApp. Their number: ${phone} (already known; don't ask for it).`
         : phone.startsWith('web-')
-          ? 'Channel: the chat on the church website. You do not know their phone number: before request_appointment, send_prayer_request or plan_a_visit, ask for their UK mobile number and pass it as "phone". For an appointment also ask for their email: that is how the pastor’s confirmation reaches them. If they mention WhatsApp, the church number is on the website.'
+          ? 'Channel: the chat on the church website. You do not know their phone number: before request_appointment, send_prayer_request or plan_a_visit, ask for their UK mobile number and pass it as "phone". For an appointment also ask for their email: that is how the pastor’s confirmation reaches them.' + (church.whatsappCommunityLink ? ' If they mention WhatsApp, the church number is on the website.' : '')
           : 'Channel: a staff member testing you from the admin page.'
     }
 - ${who}

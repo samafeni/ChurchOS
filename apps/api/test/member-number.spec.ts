@@ -1,4 +1,5 @@
 import { assignMemberNumber, backfillMemberNumbers } from '../src/common/member-number';
+import { carlisleOnly } from './church-only';
 
 function fakeDb(people: { id: string; memberNumber: string | null; email: string; createdAt: number }[], next = 20) {
   const seq = { nextValue: next };
@@ -20,7 +21,7 @@ function fakeDb(people: { id: string; memberNumber: string | null; email: string
 }
 
 describe('member numbers', () => {
-  it('gives the next number, keeps an existing one, skips taken numbers and deleted people', async () => {
+  carlisleOnly('gives the next number, keeps an existing one, skips taken numbers and deleted people', async () => {
     const people = [
       { id: 'pastor', memberNumber: 'RCCG-CPC-0001', email: 'p@x.org', createdAt: 1 },
       { id: 'old', memberNumber: 'RCCG-CPC-0020', email: 'o@x.org', createdAt: 2 },

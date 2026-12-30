@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { PeopleService } from '../src/modules/people/people.service';
+import { carlisleOnly } from './church-only';
 
 jest.mock('../src/common/member-number', () => ({ assignMemberNumber: jest.fn(async () => 'RCCG-CPC-0020'), backfillMemberNumbers: jest.fn(async () => 0) }));
 
@@ -72,7 +73,7 @@ describe('household size and the welcome gift', () => {
     expect(r).toMatchObject({ giftCode: null, remaining: 2, newlyIssued: false });
   });
 
-  it('issues it once everyone is really in the household', async () => {
+  carlisleOnly('issues it once everyone is really in the household', async () => {
     const r = await make(3, 2, 1, 0).issueGiftIfComplete('f');
     expect(r.newlyIssued).toBe(true);
     expect(r.giftCode).toMatch(/^CPC-/);

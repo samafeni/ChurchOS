@@ -1,4 +1,5 @@
 import { SmsService } from '../src/modules/mail/sms.service';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 describe('text messages', () => {
   const prisma: any = { smsLog: { create: jest.fn(async () => ({ id: 'l' })), update: jest.fn(), findFirst: jest.fn(async () => null) } };
@@ -50,9 +51,15 @@ describe('SMS sender name and stop line', () => {
     expect(S.sender({ senderId: 'TOO-LONG-NAME-HERE', phoneNumber: '+447723144860' })).toBe('+447723144860');
     expect(S.sender({})).toBeNull();
   });
-  it('ends notices with how to stop, within 300 characters', () => {
+  carlisleOnly('ends notices with how to stop, within 300 characters', () => {
     const t = S.withStop('x'.repeat(400));
     expect(t.length).toBeLessThanOrEqual(300);
     expect(t.endsWith('Stop texts: rccgcarlisle.org/portal/settings')).toBe(true);
+  });
+
+  limelightOnly('ends Limelight notices with how to stop, within 300 characters', () => {
+    const t = S.withStop('x'.repeat(400));
+    expect(t.length).toBeLessThanOrEqual(300);
+    expect(t.endsWith('Stop texts: rccgtlcmanchester.org/portal/settings')).toBe(true);
   });
 });

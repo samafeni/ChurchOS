@@ -1,4 +1,5 @@
 import { buttonLabel, renderEmailHtml } from '../src/modules/mail/email-html';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 describe('branded emails', () => {
   const site = 'https://ca-churchos-web.example.io';
@@ -24,10 +25,16 @@ describe('branded emails', () => {
     expect(html).toContain('&lt;script&gt;');
   });
 
-  it('carries the church branding', () => {
+  carlisleOnly('carries the church branding', () => {
     expect(html).toContain('RCCG CARLISLE');
     expect(html).toContain(`${site}/images/rccg-logo.png`);
     expect(html).toContain('Registered charity 1217433');
+  });
+
+  limelightOnly('carries the Limelight branding', () => {
+    expect(html).toContain('RCCG The Limelight Church Manchester');
+    expect(html).toContain('Registered charity 1213328');
+    expect(html).not.toContain('Carlisle');
   });
 
   it('labels each kind of link', () => {

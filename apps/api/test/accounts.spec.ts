@@ -5,14 +5,22 @@ import { JwtService } from '@nestjs/jwt';
 import { effectiveRoles, isChurchEmail } from '../src/common/auth/staff-roles';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { PeopleService } from '../src/modules/people/people.service';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 jest.mock('../src/common/member-number', () => ({ assignMemberNumber: jest.fn(async () => 'RCCG-CPC-0020'), backfillMemberNumbers: jest.fn(async () => 0) }));
 
 describe('Super Admin only on church email accounts; other admin roles on any email', () => {
-  it('recognises @rccgcarlisle.org addresses, case-insensitively', () => {
+  carlisleOnly('recognises @rccgcarlisle.org addresses, case-insensitively', () => {
     expect(isChurchEmail('Pastor@RCCGCarlisle.org')).toBe(true);
     expect(isChurchEmail('someone@gmail.com')).toBe(false);
     expect(isChurchEmail('fake@rccgcarlisle.org.evil.com')).toBe(false);
+  });
+
+  limelightOnly('recognises @rccgtlcmanchester.org addresses, case-insensitively', () => {
+    expect(isChurchEmail('Pastorate@RCCGTLCManchester.org')).toBe(true);
+    expect(isChurchEmail('someone@gmail.com')).toBe(false);
+    expect(isChurchEmail('fake@rccgtlcmanchester.org.evil.com')).toBe(false);
+    expect(isChurchEmail('pastor@rccgcarlisle.org')).toBe(false);
   });
 
   it('drops staff roles from personal emails but keeps member and worker', () => {

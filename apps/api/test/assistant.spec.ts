@@ -2,6 +2,7 @@ import { AssistantService } from '../src/modules/assistant/assistant.service';
 import { WhatsAppService } from '../src/modules/assistant/whatsapp.service';
 import { looksLikeRisk } from '../src/modules/assistant/safety';
 import { isValidTwilioSignature, twilioSignature } from '../src/modules/assistant/twilio-signature';
+import { carlisleOnly, limelightOnly } from './church-only';
 
 describe('Twilio signature', () => {
   it('matches the example in Twilio docs', () => {
@@ -226,7 +227,7 @@ describe('Pastor\'s Assistant', () => {
     expect(h.svc.systemPrompt('x', '+447700900123')).toContain("already known; don't ask");
   });
 
-  it('the system prompt carries the church facts and rules', () => {
+  carlisleOnly('the system prompt carries the church facts and rules', () => {
     const h = harness();
     const p = h.svc.systemPrompt('WhatsApp name: Ada.', '+447700900123');
     expect(p).toContain('Botcherby Community Centre');
@@ -235,5 +236,16 @@ describe('Pastor\'s Assistant', () => {
     expect(p).toContain('https://rccgcarlisle.org/im-new');
     expect(p).toContain('King James Version');
     expect(p).toContain('prayer points');
+  });
+
+  limelightOnly('Limelight: the system prompt carries its own facts and speaks for the website chat, not WhatsApp', () => {
+    const h = harness();
+    const p = h.svc.systemPrompt('x', 'web-abc');
+    expect(p).toContain('RCCG The Limelight Church Manchester');
+    expect(p).toContain('Midland Street');
+    expect(p).toContain('in the chat on the church website');
+    expect(p).not.toContain('answering on WhatsApp');
+    expect(p).not.toContain('WhatsApp style');
+    expect(p).not.toContain('Carlisle');
   });
 });
