@@ -4,7 +4,7 @@ import { familyLabel, sameFamily, SEASON, ThanksgivingService } from '../src/mod
 
 const at = (iso: string) => new Date(iso);
 
-function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[] } = {}) {
+function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[]; familyPeople?: any[] } = {}) {
   const rows: any[] = [];
   const sent: any[] = [];
   const portal: any[] = [];
@@ -16,11 +16,14 @@ function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[] } = {})
     person: {
       findUnique: jest.fn(async () => ({ referralCode: 'SAM123', family: { id: 'fam-ade', householdName: 'Adewale household' } })),
       // Pastors' portal accounts (church-config thanksgiving.pastorEmails), when there are any.
-      findMany: jest.fn(async () => (opts.noSeniorAccount ? [] : [{ id: 'senior', email: church.thanksgiving.pastorEmails[0], firstName: 'Pastor', copyEmailsTo: opts.seniorCopies ?? [] }])),
+      // The family's adults (asked with isMinor: false), or else the pastors' portal accounts.
+      findMany: jest.fn(async ({ where }: any) =>
+        where.isMinor === false ? (opts.familyPeople ?? []) : opts.noSeniorAccount ? [] : [{ id: 'senior', email: church.thanksgiving.pastorEmails[0], firstName: 'Pastor', copyEmailsTo: opts.seniorCopies ?? [] }],
+      ),
     },
     parishSettings: { findFirstOrThrow: jest.fn(async () => ({ parishId: 'p' })) },
     familyThanksgiving: {
-      findMany: jest.fn(async ({ where }: any) => rows.filter((r) => !r.cancelledAt && (where.sunday?.in ? where.sunday.in.includes(r.sunday) : true))),
+      findMany: jest.fn(async ({ where }: any) => rows.filter((r) => !r.cancelledAt && (where.sunday?.in ? where.sunday.in.includes(r.sunday) : typeof where.sunday === 'string' ? r.sunday === where.sunday : true))),
       findFirst: jest.fn(async ({ where }: any) => rows.find((r) => !r.cancelledAt && (typeof where.sunday === 'string' ? r.sunday === where.sunday : !where.sunday?.gte || r.sunday >= where.sunday.gte) && (!where.id || r.id === where.id) && (!where.OR || where.OR.some((o: any) => (o.familyName && r.familyName.toLowerCase() === o.familyName.equals.toLowerCase()) || (o.familyId && o.familyId === r.familyId) || (o.personId && o.personId === r.personId)))) ?? null),
       updateMany: jest.fn(async ({ where, data }: any) => { if (where.familyId) { rows.filter((r) => !r.cancelledAt && r.familyId === where.familyId).forEach((r) => (r.cancelledAt = data.cancelledAt)); return; } rows.filter((r) => !r.cancelledAt && r.familyName.toLowerCase() === where.familyName.equals.toLowerCase() && where.OR.some((o: any) => (o.phone && o.phone === r.phone) || (o.personId && o.personId === r.personId))).forEach((r) => (r.cancelledAt = data.cancelledAt)); }),
       update: jest.fn(async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id), data)),
@@ -33,6 +36,7 @@ function make(opts: { noSeniorAccount?: boolean; seniorCopies?: string[] } = {})
     notifyPortal: jest.fn(async (ids: string[], _t: any, title: string) => portal.push({ ids, title })),
     deliverNow: jest.fn(async (to: any[], m: any) => sent.push({ to: to.map((x) => x.id), subject: m.subject, body: m.body })),
     emailAddress: jest.fn(),
+    textNumber: jest.fn(async () => true),
   };
   const svc = new ThanksgivingService(prisma, { get: () => church.siteUrl } as any, notifications);
   return { svc, rows, sent, portal, notifications };
@@ -140,5 +144,48 @@ describe('Family thanksgiving', () => {
     const { svc, notifications } = make({ seniorCopies: church.thanksgiving.pastorEmails.slice(1) });
     await svc.weekly(async () => true, at('2027-01-10T07:05:00Z'));
     expect(notifications.emailAddress).not.toHaveBeenCalled();
+  });
+
+  describe('messages to the family', () => {
+    const adults = [
+      { id: 'dad', email: 'dad@x.org', firstName: 'Tunde', phone: '+447700900111', referralCode: 'DAD1' },
+      { id: 'mum', email: 'mum@x.org', firstName: 'Bisi', phone: null, referralCode: 'MUM1' },
+    ];
+
+    it('confirms a booking to each adult, with their own invitation link to share', async () => {
+      const { svc, sent } = make({ familyPeople: adults });
+      await svc.book({ sunday: '2027-01-10', familyName: '', familyId: 'fam-ade', personId: 'dad', reason: 'NEW_YEAR' }, 'PORTAL', null, at('2026-12-30T12:00:00Z'));
+      const mine = sent.filter((m) => m.subject.startsWith("You're booked in"));
+      expect(mine.map((m) => m.to[0])).toEqual(['dad', 'mum']);
+      expect(mine[0].subject).toBe("You're booked in: Adewale family thanksgiving on Sunday 10 January 2027 🎉");
+      expect(mine[0].body).toContain('Hi Tunde,');
+      expect(mine[0].body).toMatch(/\/thanksgiving\/[\w-]{8}\?ref=DAD1/);
+      expect(mine[1].body).toMatch(/\?ref=MUM1/);
+      expect(mine[0].body).toContain(church.address);
+    });
+
+    it('reminds them the Monday before, and says "see you tomorrow" on Saturday evening, once each', async () => {
+      const { svc, sent } = make({ familyPeople: adults });
+      await svc.book({ sunday: '2027-01-10', familyName: '', familyId: 'fam-ade', personId: 'dad', reason: 'BIRTHDAY' }, 'PORTAL', null, at('2026-12-30T12:00:00Z'));
+      sent.length = 0;
+      const claimed = new Set<string>();
+      const claim = async (k: string) => (claimed.has(k) ? false : (claimed.add(k), true));
+      expect(await svc.familyReminders(claim, at('2027-01-04T09:30:00Z'))).toBe(0); // Monday, before 10am
+      expect(await svc.familyReminders(claim, at('2027-01-04T10:05:00Z'))).toBe(2);
+      expect(await svc.familyReminders(claim, at('2027-01-04T10:15:00Z'))).toBe(0); // already sent
+      expect(sent[0].subject).toBe('This Sunday: Adewale family thanksgiving 🎉');
+      expect(await svc.familyReminders(claim, at('2027-01-09T17:50:00Z'))).toBe(0); // Saturday, before 6pm
+      expect(await svc.familyReminders(claim, at('2027-01-09T18:05:00Z'))).toBe(2);
+      const tomorrow = sent.find((m) => m.subject.startsWith('See you tomorrow'));
+      expect(tomorrow.body).toContain('Bring your biggest smile 😊 and put on your dancing shoes 💃🏾🕺🏾');
+      expect(tomorrow.body).toMatch(/\/thanksgiving\/[\w-]{8}\?ref=DAD1/);
+    });
+
+    it('reaches a family added by staff through the contact on the booking (email and text)', async () => {
+      const { svc, notifications } = make();
+      await svc.book({ sunday: '2027-01-10', familyName: 'Bello', contactName: 'Ada Bello', email: 'ada@x.org', phone: '07700 900333', reason: 'NEW_YEAR' }, 'STAFF', 'a', at('2026-12-30T12:00:00Z'));
+      expect(notifications.emailAddress).toHaveBeenCalledWith('ada@x.org', "You're booked in: Bello family thanksgiving on Sunday 10 January 2027 🎉", expect.stringContaining('Hi Ada,'), 'thanksgiving.family.booked');
+      expect(notifications.textNumber).toHaveBeenCalledWith('+447700900333', expect.stringContaining('Bello family thanksgiving is booked for Sunday 10 January 2027'), 'thanksgiving.family.booked');
+    });
   });
 });

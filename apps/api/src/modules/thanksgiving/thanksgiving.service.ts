@@ -232,6 +232,7 @@ export class ThanksgivingService {
         `${familyLabel(familyName)} would like to give thanks on ${sundayLabel(sunday)}: ${reasonLabel(reason, note)}. Booked through ${source === 'PORTAL' ? 'the portal' : 'the website chat'}.\n\nThe list: ${this.site}/admin/thanksgiving`,
       );
     }
+    await this.tellFamily(booking, 'booked', now).catch(() => undefined);
     return { booking, already: false };
   }
 
@@ -249,7 +250,9 @@ export class ThanksgivingService {
     if (change.reason !== undefined) data.reason = asReason(change.reason);
     if (change.note !== undefined) data.note = change.note?.trim().slice(0, 500) || null;
     if ((data.reason ?? row.reason) === 'OTHER' && !((data.note !== undefined ? data.note : row.note) ?? '').trim()) throw new BadRequestException('Please say what the family is thanking God for.');
-    return this.prisma.familyThanksgiving.update({ where: { id }, data });
+    const updated = await this.prisma.familyThanksgiving.update({ where: { id }, data });
+    if (updated.sunday !== row.sunday) await this.tellFamily(updated, 'moved').catch(() => undefined);
+    return updated;
   }
 
   async cancel(id: string) {
@@ -319,5 +322,118 @@ export class ThanksgivingService {
     // Pastors first; a pastor who is also a Super Admin keeps their email copies.
     const byId = new Map([...admins, ...found].map((p) => [p.id, p]));
     return [...new Set([...found, ...admins].map((p) => p.id))].map((id) => byId.get(id)!);
+  }
+
+  // ── Messages to the family ────────────────────────────────────────────────
+
+  /**
+   * Reminders to families (daily job, from 7am every 10 minutes):
+   * the Monday before their Sunday (from 10am) and "see you tomorrow" on the
+   * Saturday evening (from 6pm), each once per booking.
+   */
+  async familyReminders(claim: (key: string) => Promise<boolean>, now = new Date()) {
+    const { date, weekday } = londonDate(now);
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }).format(now));
+    const kind = weekday === 1 && hour >= 10 ? 'week' : weekday === 6 && hour >= 18 ? 'tomorrow' : null;
+    if (!kind) return 0;
+    const sunday = addDays(date, kind === 'week' ? 6 : 1);
+    const rows = await this.prisma.familyThanksgiving.findMany({ where: { cancelledAt: null, sunday } });
+    let sent = 0;
+    for (const b of rows) {
+      // Just booked? Their confirmation is enough.
+      if (now.getTime() - new Date(b.createdAt).getTime() < 12 * 3600_000) continue;
+      if (!(await claim(`thanksgiving-${kind}:${b.id}`))) continue;
+      sent += await this.tellFamily(b, kind, now);
+    }
+    return sent;
+  }
+
+  /** The adults in the booking family on the portal: the person who booked and the household's adults. */
+  private async familyPeople(b: { personId: string | null; familyId: string | null }) {
+    const adult = new Date();
+    adult.setFullYear(adult.getFullYear() - 18);
+    const OR = [...(b.personId ? [{ id: b.personId }] : []), ...(b.familyId ? [{ familyId: b.familyId }] : [])];
+    if (!OR.length) return [];
+    return this.prisma.person.findMany({
+      where: { OR, isMinor: false, NOT: { email: { endsWith: '@deleted.invalid' } }, AND: [{ OR: [{ dateOfBirth: null }, { dateOfBirth: { lte: adult } }] }] },
+      select: { id: true, email: true, firstName: true, phone: true, referralCode: true },
+    });
+  }
+
+  /** The family's own invitation link (with the sharer's referral code, when known). */
+  private async inviteLink(b: { id: string; inviteCode: string | null }, referralCode?: string | null) {
+    let code = b.inviteCode;
+    if (!code) {
+      code = randomBytes(6).toString('base64url');
+      await this.prisma.familyThanksgiving.update({ where: { id: b.id }, data: { inviteCode: code } });
+      b.inviteCode = code;
+    }
+    return `${this.site}/thanksgiving/${code}${referralCode ? `?ref=${encodeURIComponent(referralCode)}` : ''}`;
+  }
+
+  /**
+   * Tells the family (email, portal, app alert and text): booked or moved
+   * (confirmation), the week before, and "see you tomorrow" on Saturday.
+   * Every message carries their invitation link to share.
+   */
+  async tellFamily(
+    b: { id: string; sunday: string; familyName: string; reason: string; note: string | null; personId: string | null; familyId: string | null; email: string | null; phone: string | null; contactName: string | null; inviteCode: string | null },
+    kind: 'booked' | 'moved' | 'week' | 'tomorrow',
+    now = new Date(),
+  ): Promise<number> {
+    if (b.sunday < londonDate(now).date) return 0;
+    const family = familyLabel(b.familyName).replace(/^./, (c) => c.toUpperCase());
+    const day = sundayLabel(b.sunday);
+    const time = clock(church.qa.sunday.time);
+    const why = reasonLabel(b.reason, b.reason === 'OTHER' ? null : b.note);
+    const write = (name: string, link: string) => {
+      const hi = `Hi ${name || 'friend'},`;
+      const share = `Invite your family and friends to celebrate with you. This link has the date, time, directions and a countdown:\n${link}`;
+      const sign = `God bless you,\n${church.name}`;
+      switch (kind) {
+        case 'booked':
+        case 'moved':
+          return {
+            subject: `You're booked in: ${family} thanksgiving on ${day} 🎉`,
+            body: [hi, '', `${kind === 'moved' ? 'Your Sunday has changed. ' : 'Wonderful news! '}The ${family} will give thanks to God on ${day}${why ? ` (${why})` : ''}. The service starts at ${time} at ${church.address}.`, '', share, '', `Need to change the Sunday? ${this.site}/portal/thanksgiving`, '', sign].join('\n'),
+            sms: `${church.app.shortName}: ${family} thanksgiving is booked for ${day}, ${time} 🎉 Invite family & friends: ${link}`,
+          };
+        case 'week':
+          return {
+            subject: `This Sunday: ${family} thanksgiving 🎉`,
+            body: [hi, '', `Get ready to celebrate! 🎉 This Sunday, ${day}, is the ${family} thanksgiving. The service starts at ${time} at ${church.address}.`, '', `There's still time to invite your family and friends. The more, the merrier!\n${link}`, '', sign].join('\n'),
+            sms: `${church.app.shortName}: this Sunday (${day}, ${time}) is the ${family} thanksgiving 🎉 Invite family & friends, the more the merrier: ${link}`,
+          };
+        case 'tomorrow':
+          return {
+            subject: `See you tomorrow! 🎉 ${family} thanksgiving`,
+            body: [
+              hi, '',
+              `See you tomorrow! 🎉 Tomorrow is the ${family} thanksgiving, and we can't wait to celebrate with you.`, '',
+              `Bring your biggest smile 😊 and put on your dancing shoes 💃🏾🕺🏾: we're going to praise God together!`, '',
+              `⏰ ${time}\n📍 ${church.address}`, '',
+              `Room for one more? Send your invitation:\n${link}`, '',
+              `See you in the morning!\n${church.name}`,
+            ].join('\n'),
+            sms: `See you tomorrow! 🎉 ${family} thanksgiving, ${time}. Bring your smile 😊 and your dancing shoes 💃🏾🕺🏾 Invite one more: ${link}`,
+          };
+      }
+    };
+
+    const people = await this.familyPeople(b);
+    let n = 0;
+    for (const p of people) {
+      const m = write(p.firstName, await this.inviteLink(b, p.referralCode));
+      await this.notifications.deliverNow([p] as never, { type: NotificationType.ANNOUNCEMENT, templateKey: `thanksgiving.family.${kind}`, respectPreferences: false, ...m });
+      n++;
+    }
+    // A family added by staff who isn't on the portal: the contact on the booking.
+    if (!people.length && (b.email || b.phone)) {
+      const m = write((b.contactName ?? '').split(' ')[0], await this.inviteLink(b));
+      if (b.email) await this.notifications.emailAddress(b.email, m.subject, m.body, `thanksgiving.family.${kind}`);
+      if (b.phone) await this.notifications.textNumber(b.phone, m.sms, `thanksgiving.family.${kind}`);
+      n++;
+    }
+    return n;
   }
 }

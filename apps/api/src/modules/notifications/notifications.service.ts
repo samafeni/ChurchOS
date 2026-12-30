@@ -407,6 +407,11 @@ export class NotificationsService implements OnApplicationBootstrap {
   }
 
   /** A note to the pastoral alert mailbox (PASTORAL_ALERT_EMAIL). */
+  /** A text to a number (e.g. a family added by staff who isn't on the portal). */
+  async textNumber(to: string, body: string, templateKey: string): Promise<boolean> {
+    return this.sms.send({ to, body, templateKey });
+  }
+
   /** An email to an address (e.g. a pastor's own mailbox that has no portal account). */
   async emailAddress(to: string, subject: string, body: string, templateKey: string): Promise<void> {
     await this.mail.send({ to, subject, body, templateKey });
