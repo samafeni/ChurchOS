@@ -2,7 +2,8 @@ export interface Sunday { sunday: string; label: string; booked: number }
 export interface Booking { id: string; sunday: string; label: string; familyName: string; contactName: string | null; phone: string | null; email: string | null; familyId?: string | null; reason: string; note: string | null; source: string; createdAt: string }
 export const familyLabel = (n: string) => {
   const x = n.trim().replace(/^the\s+/i, '');
-  return /famil(y|ies)$/i.test(x) ? x : `${x} family`;
+  const neat = x === x.toUpperCase() && /[A-Z]{2}/.test(x) ? x.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : x;
+  return /famil(y|ies)$/i.test(neat) ? neat : `${neat} family`;
 };
 export const REASONS: [string, string][] = [
   ['NEW_YEAR', 'New Year thanksgiving'],
