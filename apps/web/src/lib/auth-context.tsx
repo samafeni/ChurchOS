@@ -42,10 +42,22 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   verifyTwoFactor: (loginToken: string, code: string) => Promise<RoleName[]>;
-  logout: () => Promise<void>;
+  logout: (opts?: { to?: string }) => Promise<void>;
   reloadSession: () => Promise<SessionPerson | null>;
   refreshProfile: () => Promise<void>;
 }
+
+// The idle sign-out (IdleGuard) keeps the last activity time here; a fresh
+// sign-in starts the clock again and signing out clears it.
+const ACTIVE_KEY = 'churchos.lastActive';
+const markActive = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(ACTIVE_KEY, String(Date.now()));
+    else localStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    /* private mode */
+  }
+};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -106,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { requires2FA: true, loginToken: result.loginToken };
     }
     if (result.accessToken) {
+      markActive(true);
       const me = await loadSession(result.accessToken);
       return { requires2FA: false, roles: me.roles, staffSetupRequired: me.staffSetupRequired };
     }
@@ -117,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ loginToken, code }),
     });
+    markActive(true);
     const me = await loadSession(result.accessToken);
     return me.roles;
   }, [loadSession]);
@@ -137,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(myProfile);
   }, [accessToken]);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (opts?: { to?: string }) => {
     try {
       if (accessToken) {
         await apiFetch('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } });
@@ -146,10 +160,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Best-effort — clear local state regardless of whether the server
       // call succeeded, since the user's intent is unambiguous either way.
     }
+    markActive(false);
+    // A sign-out with a message (e.g. idle): load the page afresh so nothing
+    // else redirects first and drops the message.
+    if (opts?.to) {
+      window.location.replace(opts.to);
+      return;
+    }
     setPerson(null);
     setProfile(null);
     setAccessToken(null);
-    router.push('/login');
+    router.push(opts?.to || '/login');
   }, [accessToken, router]);
 
   return (
