@@ -11,7 +11,7 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 // Ushers and Protocol members (and staff) enter the head-count after each meeting;
 // admins can also remove a mistaken entry.
 @ApiTags('Attendance')
-@Roles('WORKER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
+@Roles('WORKER', 'MEMBER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN')
 @Controller('attendance')
 export class AttendanceController {
   constructor(

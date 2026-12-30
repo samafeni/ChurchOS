@@ -47,7 +47,8 @@ function SideShell({ children, area }: { children: ReactNode; area: 'admin' | 'p
   const names = useMinistryNames();
   // Worker tools (attendance, service checks) only for people whose department needs them.
   const [duties, setDuties] = useState<Record<string, boolean> | null>(null);
-  const needsDuties = area === 'portal' && Boolean(roles?.some((r) => r === 'WORKER' || STAFF.includes(r)));
+  // Everyone signed in: QA officers and department members can be plain members.
+  const needsDuties = area === 'portal' && Boolean(roles?.length);
   useEffect(() => {
     if (!needsDuties) return;
     portalFetch<Record<string, boolean>>('/me/duties').then(setDuties).catch(() => setDuties(null));

@@ -1,7 +1,6 @@
 import { Home, UserRound, GraduationCap, Church, HeartHandshake, Settings } from 'lucide-react';
 import type { NavGroup } from './admin-nav';
 
-const GIFT_CHECKERS = ['WORKER', 'ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN'];
 
 // The member portal menu, grouped like the admin one so it stays short.
 export const PORTAL_NAV: NavGroup[] = [
@@ -31,9 +30,9 @@ export const PORTAL_NAV: NavGroup[] = [
       { href: '/portal/sermons', label: 'Sermons', keywords: 'watch video messages' },
       { href: '/portal/thanksgiving', label: 'Family thanksgiving', keywords: 'thanksgiving family sunday book' },
       { href: '/portal/give', label: 'Give', keywords: 'tithe offering donate stewardship bank transfer gift aid' },
-      { href: '/portal/gift-check', label: 'Gift check', roles: GIFT_CHECKERS, duty: 'giftCheck', keywords: 'welcome gift code protocol' },
-      { href: '/portal/attendance', label: 'Attendance', roles: GIFT_CHECKERS, duty: 'attendance', keywords: 'head count service ushers protocol numbers' },
-      { href: '/portal/qa', label: 'Service checks', roles: GIFT_CHECKERS, duty: 'serviceChecks', keywords: 'quality assurance readiness checklist punctuality cleanliness QA board issues' },
+      { href: '/portal/gift-check', label: 'Gift check', duty: 'giftCheck', keywords: 'welcome gift code protocol' },
+      { href: '/portal/attendance', label: 'Attendance', duty: 'attendance', keywords: 'head count service ushers protocol numbers' },
+      { href: '/portal/qa', label: 'Service checks', duty: 'serviceChecks', keywords: 'quality assurance readiness checklist punctuality cleanliness QA board issues' },
     ],
   },
   {

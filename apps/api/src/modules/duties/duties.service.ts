@@ -5,6 +5,8 @@ import { PrismaService } from '../../database/prisma.service';
 const STAFF: RoleName[] = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN'];
 /** Departments that take the head count. */
 export const ATTENDANCE_TEAMS = /^\s*(ushers?|protocol)\b/i;
+/** Departments that hand out the welcome gifts. */
+export const GIFT_TEAMS = /^\s*protocol\b/i;
 
 export interface Duties {
   attendance: boolean;
@@ -18,7 +20,7 @@ export interface Duties {
  * - Attendance: Ushers and Protocol members (and QA officers)
  * - Service checks: Super Admins, QA officers, and HODs / position holders of a department with a checklist
  *   (Admins and MICs only for the departments they lead)
- * - Gift check: any worker (unchanged)
+ * - Gift check: Protocol members and QA officers (Bro Titus hands out gifts)
  */
 @Injectable()
 export class DutiesService {
@@ -27,7 +29,6 @@ export class DutiesService {
   async forPerson(personId: string, roles: readonly string[]): Promise<Duties> {
     const superAdmin = roles.includes('SUPER_ADMIN');
     const staff = roles.some((r) => STAFF.includes(r as RoleName));
-    const worker = roles.includes('WORKER');
     const [officer, memberships, positions, checklists] = await Promise.all([
       this.prisma.qaOfficer.findUnique({ where: { personId }, select: { personId: true } }),
       this.prisma.teamMembership.findMany({ where: { personId }, select: { teamId: true, isHod: true, team: { select: { name: true, kind: true } } } }),
@@ -39,7 +40,7 @@ export class DutiesService {
     return {
       attendance: staff || Boolean(officer) || memberships.some((m) => m.team.kind === 'DEPARTMENT' && ATTENDANCE_TEAMS.test(m.team.name)),
       serviceChecks: superAdmin || Boolean(officer) || [...led].some((t) => checked.has(t)),
-      giftCheck: staff || worker || Boolean(officer),
+      giftCheck: staff || Boolean(officer) || memberships.some((m) => m.team.kind === 'DEPARTMENT' && GIFT_TEAMS.test(m.team.name)),
     };
   }
 }

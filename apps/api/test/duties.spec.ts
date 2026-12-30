@@ -29,4 +29,11 @@ describe('Worker duties (portal menu)', () => {
     expect((await make({ teams: [{ name: 'Choir', isHod: true }], checklistTeams: ['Ushers'] }).forPerson('p', ['WORKER'])).serviceChecks).toBe(false);
     expect(await make({ officer: true }).forPerson('p', ['MEMBER'])).toEqual({ attendance: true, serviceChecks: true, giftCheck: true });
   });
+
+  it('shows Gift check only to Protocol, QA officers and staff', async () => {
+    expect((await make({ teams: [{ name: 'Protocol' }] }).forPerson('p', ['WORKER'])).giftCheck).toBe(true);
+    expect((await make({ teams: [{ name: 'Choir' }] }).forPerson('p', ['WORKER'])).giftCheck).toBe(false);
+    expect((await make({ officer: true }).forPerson('p', ['MEMBER'])).giftCheck).toBe(true);
+    expect((await make({}).forPerson('p', ['ADMIN'])).giftCheck).toBe(true);
+  });
 });

@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+import { DutiesService } from '../duties/duties.service';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { FamilyRegistrationService } from './family-registration.service';
 import { CurrentPerson } from '../../common/decorators/current-person.decorator';
@@ -18,19 +20,27 @@ export class FamiliesController {
   constructor(
     private readonly familiesService: FamiliesService,
     private readonly registration: FamilyRegistrationService,
+    private readonly duties: DutiesService,
   ) {}
+
+  // Welcome gifts are handed out by Protocol and the QA officers (Bro Titus).
+  private async mustGiftCheck(p: JwtPayload) {
+    if (!(await this.duties.forPerson(p.sub, p.roles)).giftCheck) throw new ForbiddenException('Welcome gifts are handed out by the Protocol team.');
+  }
 
   // Protocol team on Sunday: look up a family's welcome-gift code and mark
   // the gift as handed over (one per household). Workers can do this too.
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER', 'MEMBER')
   @Get('gift/:code')
-  async findByGiftCode(@Param('code') code: string) {
+  async findByGiftCode(@Param('code') code: string, @CurrentPerson() person: JwtPayload) {
+    await this.mustGiftCheck(person);
     return this.registration.findByGiftCode(code);
   }
 
-  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER')
+  @Roles('ADMIN', 'MINISTER_IN_CHARGE', 'SUPER_ADMIN', 'WORKER', 'MEMBER')
   @Post(':id/gift-collected')
   async markGiftCollected(@Param('id') id: string, @CurrentPerson() person: JwtPayload) {
+    await this.mustGiftCheck(person);
     return this.registration.markGiftCollected(id, person.sub);
   }
 
