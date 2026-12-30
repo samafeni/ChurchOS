@@ -9,7 +9,6 @@ import { londonLabel } from '../../common/time/london';
 import { arrivalOnTime, checklistRounds, roundState, serviceSlots, RoundState } from './qa-schedule';
 import { FEEDBACK_AREAS, FEEDBACK_LABELS, mean, runningOrderTiming } from './qa-score';
 
-const STAFF: RoleName[] = ['SUPER_ADMIN', 'MINISTER_IN_CHARGE', 'ADMIN'];
 const MIN = 60_000;
 
 export interface Actor {
@@ -61,8 +60,13 @@ export class QaService {
 
   // ── who can do what ─────────────────────────────────────────────────────
 
+  /**
+   * The QA unit: Super Admins and QA officers only. They see the whole
+   * QAESD dashboard (board, every check, issues, scorecards, running order).
+   * Everyone else, Admins and MICs included, sees only the departments they lead.
+   */
   async isOfficer(actor: Actor): Promise<boolean> {
-    if (actor.roles.some((r) => STAFF.includes(r))) return true;
+    if (actor.roles.includes('SUPER_ADMIN')) return true;
     return Boolean(await this.prisma.qaOfficer.findUnique({ where: { personId: actor.sub } }));
   }
 

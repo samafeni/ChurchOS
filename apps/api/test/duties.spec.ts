@@ -11,8 +11,10 @@ function make(o: { officer?: boolean; teams?: { name: string; isHod?: boolean; i
 }
 
 describe('Worker duties (portal menu)', () => {
-  it('gives staff everything', async () => {
+  it('gives Super Admins everything; Admins and MICs get service checks only for departments they lead', async () => {
     expect(await make({}).forPerson('p', ['SUPER_ADMIN'])).toEqual({ attendance: true, serviceChecks: true, giftCheck: true });
+    expect(await make({}).forPerson('p', ['ADMIN'])).toEqual({ attendance: true, serviceChecks: false, giftCheck: true });
+    expect((await make({ teams: [{ name: 'Media', isHod: true }], checklistTeams: ['Media'] }).forPerson('p', ['MINISTER_IN_CHARGE'])).serviceChecks).toBe(true);
   });
   it('shows attendance only to Ushers and Protocol', async () => {
     expect((await make({ teams: [{ name: 'Ushers' }] }).forPerson('p', ['WORKER'])).attendance).toBe(true);
