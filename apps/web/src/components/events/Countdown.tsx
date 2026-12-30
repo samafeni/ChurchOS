@@ -52,12 +52,16 @@ function Live({ dark }: { dark?: boolean }) {
 export function Countdown({ startsAt, variant = 'tiles', dark }: { startsAt: string; variant?: 'tiles' | 'rings'; dark?: boolean }) {
   const left = useCountdown(startsAt);
   if (!left) return <Live dark={dark} />;
-  return variant === 'rings' ? <Rings left={left} dark={dark} /> : <Tiles left={left} />;
+  return variant === 'rings' ? <Rings left={left} dark={dark} /> : <Tiles left={left} startsAt={startsAt} />;
 }
 
-function Tiles({ left }: { left: Left }) {
+const ukDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+
+function Tiles({ left, startsAt }: { left: Left; startsAt: string }) {
   const soon = left.totalMs < 3_600_000;
-  const today = left.days === 0;
+  // "Today" means the same calendar day in the UK, not just "within 24 hours".
+  const today = ukDay(new Date(startsAt)) === ukDay(new Date());
+  const tomorrow = !today && ukDay(new Date(startsAt)) === ukDay(new Date(Date.now() + 86_400_000));
   const units: [string, number][] = [
     ['days', left.days],
     ['hrs', left.hours],
@@ -66,9 +70,9 @@ function Tiles({ left }: { left: Left }) {
   ];
   return (
     <div className="flex flex-col gap-2" suppressHydrationWarning aria-label={`${left.days} days ${left.hours} hours ${left.minutes} minutes to go`}>
-      {today && (
+      {(today || tomorrow || soon) && (
         <span className="self-start rounded-full bg-brass/15 px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-brass-dark">
-          {soon ? 'Starting soon' : 'Today'}
+          {soon ? 'Starting soon' : today ? 'Today' : 'Tomorrow'}
         </span>
       )}
       <div className="flex items-stretch gap-1.5" aria-hidden="true">
