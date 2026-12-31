@@ -179,12 +179,29 @@ export class QaService implements OnApplicationBootstrap {
       where: { parishId, cancelledAt: null, publishState: { not: 'DRAFT' }, startsAt: { gte: new Date(now.getTime() - 2 * 86400_000), lte: new Date(now.getTime() + 10 * 86400_000) } },
       select: { id: true, title: true, startsAt: true, endsAt: true },
     });
-    for (const s of serviceSlots(now, events)) {
+    const slots = serviceSlots(now, events);
+    for (const s of slots) {
       await this.prisma.qaService.upsert({
         where: { parishId_kind_startsAt: { parishId, kind: s.kind, startsAt: s.startsAt } },
         create: { parishId, kind: s.kind, name: s.name, startsAt: s.startsAt, endsAt: s.endsAt, eventId: s.eventId ?? null },
         update: { name: s.name, endsAt: s.endsAt },
       });
+    }
+    // Services that are no longer on the schedule (an event moved or cancelled, or replaced, like
+    // Night Prayers on Crossover night) go, but only future ones nobody has started: no checks,
+    // arrivals, issues, order of service or feedback, never sent and not added by hand.
+    const keep = slots.map((s) => ({ kind: s.kind, startsAt: s.startsAt }));
+    try {
+      await this.prisma.qaService.deleteMany({
+        where: {
+          parishId, manual: false, orderSentAt: null,
+          startsAt: { gt: now, lte: new Date(now.getTime() + 8 * 86400_000) },
+          NOT: keep.length ? { OR: keep } : undefined,
+          runs: { none: {} }, arrivals: { none: {} }, issues: { none: {} }, segments: { none: {} }, feedback: { none: {} },
+        },
+      });
+    } catch (err) {
+      this.logger.warn(`Could not tidy old services: ${(err as Error).message}`);
     }
     return parishId;
   }

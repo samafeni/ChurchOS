@@ -320,6 +320,19 @@ describe('Night Prayers and church running orders (church-config qa.night, qa.pr
     expect(slots.some((s) => s.kind === 'EVENT' && s.name === 'Crossover Night')).toBe(true);
   });
 
+  limelightOnly('a service running through Night Prayers time takes its place, and the Night Prayers website event is not a second service', () => {
+    const slots = serviceSlots(at('2026-12-31T12:00:00Z'), [
+      { id: 'x', title: 'CROSS COVER SERVICE', startsAt: at('2026-12-31T21:00:00Z'), endsAt: at('2027-01-01T00:30:00Z') },
+      { id: 'night-prayers', title: 'Night Prayers', startsAt: at('2026-12-31T22:00:00Z'), endsAt: at('2026-12-31T23:00:00Z') },
+      { id: 'night-prayers', title: 'Night Prayers', startsAt: at('2027-01-01T22:00:00Z'), endsAt: at('2027-01-01T23:00:00Z') },
+    ], 0, 1);
+    expect(slots.map((s) => `${s.kind} ${s.name} ${s.startsAt.toISOString()}`)).toEqual([
+      'MIDWEEK Midweek Empowerment Service 2026-12-31T18:30:00.000Z',
+      'EVENT CROSS COVER SERVICE 2026-12-31T21:00:00.000Z',
+      'NIGHT Night Prayers 2027-01-01T22:00:00.000Z',
+    ]);
+  });
+
   carlisleOnly('Carlisle holds no Night Prayers', () => {
     expect(serviceSlots(at('2026-12-29T21:00:00Z'), [], 0, 7).some((s) => s.kind === 'NIGHT')).toBe(false);
   });

@@ -9,6 +9,8 @@ export const SUNDAY_SERVICE = { name: church.qa.sunday.name, time: church.qa.sun
 export const MIDWEEK_SERVICE = { name: church.qa.midweek.name, time: church.qa.midweek.time, minutes: church.qa.midweek.minutes };
 const MIDWEEK_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(church.qa.midweek.weekday);
 // A daily online prayer meeting, for churches that hold one (Limelight's Night Prayers).
+// The church's regular website events (Night Prayers), which are not special events.
+const REGULAR_EVENT_IDS = new Set((church.regularEvents ?? []).map((e) => e.id));
 export const NIGHT_SERVICE = church.qa.night ? { name: church.qa.night.name, time: church.qa.night.time, minutes: church.qa.night.minutes } : null;
 /** Online-only gatherings: no door check-in and no department checks. */
 export const ONLINE_KINDS: readonly QaServiceKind[] = [QaServiceKind.MIDWEEK, QaServiceKind.NIGHT];
@@ -61,14 +63,18 @@ export function serviceSlots(now: Date, events: SlotEvent[], fromDays = -1, toDa
   for (const e of events) {
     const t = e.startsAt.getTime();
     if (t < lo || t >= hi) continue;
-    // A special event at Night Prayers time replaces Night Prayers that night (below), so only Sunday and midweek merge it.
+    // An event at the time of Sunday or midweek is that service, not a second one.
     if (slots.some((s) => s.kind !== QaServiceKind.EVENT && s.kind !== QaServiceKind.NIGHT && Math.abs(s.startsAt.getTime() - t) < 45 * MIN)) continue;
+    // The church's own Night Prayers event on the website (church-config regularEvents) is Night Prayers itself.
+    if (REGULAR_EVENT_IDS.has(e.id) && slots.some((s) => s.kind === QaServiceKind.NIGHT && Math.abs(s.startsAt.getTime() - t) < 45 * MIN)) continue;
     const endsAt = e.endsAt > e.startsAt ? e.endsAt : new Date(t + 120 * MIN);
     slots.push({ kind: QaServiceKind.EVENT, name: e.title, startsAt: e.startsAt, endsAt, eventId: e.id });
   }
+  // A special event running at Night Prayers time (e.g. the Crossover Service, 21:00 to past midnight) takes its place that night.
   const specials = slots.filter((s) => s.kind === QaServiceKind.EVENT);
+  const overlaps = (a: ServiceSlot, b: ServiceSlot) => a.startsAt < b.endsAt && b.startsAt < a.endsAt;
   return slots
-    .filter((s) => s.kind !== QaServiceKind.NIGHT || !specials.some((e) => Math.abs(e.startsAt.getTime() - s.startsAt.getTime()) < 45 * MIN))
+    .filter((s) => s.kind !== QaServiceKind.NIGHT || !specials.some((e) => overlaps(e, s)))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
 
