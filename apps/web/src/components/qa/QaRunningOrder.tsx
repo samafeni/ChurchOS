@@ -9,7 +9,7 @@ import { ApiError } from '@/services/api-client';
 import { cn } from '@/lib/utils';
 import { dayLabel, hhmm, QaServiceRow } from './qa-ui';
 
-interface Seg { id: string; label: string; plannedMinutes: number; plannedStart: string; startedAt: string | null; actualMinutes: number | null; lateMinutes: number | null; overMinutes: number | null }
+interface Seg { id: string; section?: string | null; roleLabel?: string; leaderName?: string | null; label: string; plannedMinutes: number; plannedStart: string; startedAt: string | null; actualMinutes: number | null; lateMinutes: number | null; overMinutes: number | null }
 interface Running { service: QaServiceRow; segments: Seg[]; startDelay: number | null; plannedEnd: string; endOverrun: number | null; endedAt: string | null }
 
 const mins = (m: number | null, early = 'early', late = 'late') => (m === null ? '' : m === 0 ? 'on time' : m > 0 ? `${m} min ${late}` : `${-m} min ${early}`);
@@ -66,7 +66,7 @@ export function QaRunningOrder({ serviceId }: { serviceId: string }) {
             <>
               {current && (
                 <p className="text-[15px] text-ink-soft">
-                  Now: <strong className="text-ink">{current.label}</strong> · {runningFor} of {current.plannedMinutes} min
+                  Now: <strong className="text-ink">{current.label}</strong>{current.leaderName ? ` (${current.leaderName})` : ''} · {runningFor} of {current.plannedMinutes} min
                   {runningFor !== null && runningFor > current.plannedMinutes && <span className="font-semibold text-red-700"> · {runningFor - current.plannedMinutes} min over</span>}
                 </p>
               )}
@@ -93,7 +93,7 @@ export function QaRunningOrder({ serviceId }: { serviceId: string }) {
             <tbody className="divide-y divide-ink/5">
               {r.segments.map((s) => (
                 <tr key={s.id} className={cn(s.id === current?.id && !r.endedAt && 'bg-navy-50')}>
-                  <td className="px-4 py-2.5 font-medium text-ink">{s.label}</td>
+                  <td className="px-4 py-2.5 font-medium text-ink">{s.label}{s.leaderName && <span className="block text-sm font-normal text-ink-soft">{s.roleLabel}: {s.leaderName}</span>}</td>
                   <td className="pr-3">{hhmm(s.plannedStart)} · {s.plannedMinutes} min</td>
                   <td className={cn('pr-3', (s.lateMinutes ?? 0) > 5 && 'text-red-700')}>{s.startedAt ? `${hhmm(s.startedAt)}${s.lateMinutes ? ` (${mins(s.lateMinutes)})` : ''}` : '–'}</td>
                   <td className={cn('pr-4', (s.overMinutes ?? 0) >= 5 && 'font-semibold text-red-700')}>{s.actualMinutes !== null ? `${s.actualMinutes} min${s.overMinutes ? ` (${s.overMinutes > 0 ? '+' : ''}${s.overMinutes})` : ''}` : ''}</td>
@@ -103,7 +103,7 @@ export function QaRunningOrder({ serviceId }: { serviceId: string }) {
           </table>
         </CardBody>
       </Card>
-      <p className="text-sm text-ink-soft">The usual order of service can be changed under Service checks → Order of service.</p>
+      <p className="text-sm text-ink-soft">Change the parts or who takes them in <Link href={`/portal/qa/order/${serviceId}`} className="font-semibold text-navy underline">this service&apos;s order of service</Link>.</p>
     </Container>
   );
 }

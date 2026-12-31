@@ -5,6 +5,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { londonToUtc } from '../../common/time/london';
 import { Actor, QaService } from './qa.service';
 import { arrivalOnTime, checklistRounds } from './qa-schedule';
+import { ensureSegments } from './qa-order';
 import { band, excellenceLabel, FEEDBACK_AREAS, FEEDBACK_LABELS, FeedbackArea, feedbackAreaFor, lateness, mean, round1, runningOrderTiming } from './qa-score';
 
 const MIN = 60_000;
@@ -52,7 +53,7 @@ export class QaExcellenceService {
 
   async programme(actor: Actor) {
     if (!(await this.qa.isOfficer(actor))) throw new ForbiddenException('Only the QA unit can see the order of service.');
-    const items = await this.prisma.qaProgrammeItem.findMany({ where: { active: true }, orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] });
+    const items = await this.prisma.qaProgrammeItem.findMany({ where: { active: true, templateId: null }, orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] });
     return { canEdit: await this.qa.canManageChecklists(actor), items };
   }
 
@@ -65,7 +66,7 @@ export class QaExcellenceService {
     if (!clean.length || clean.some((i) => !Number.isFinite(i.minutes) || i.minutes < 1 || i.minutes > 300)) throw new BadRequestException('Give each part a name and a length in minutes.');
     const parishId = await this.parishId();
     await this.prisma.$transaction([
-      this.prisma.qaProgrammeItem.updateMany({ where: { parishId, kind, active: true }, data: { active: false } }),
+      this.prisma.qaProgrammeItem.updateMany({ where: { parishId, kind, templateId: null, active: true }, data: { active: false } }),
       this.prisma.qaProgrammeItem.createMany({ data: clean.map((i, n) => ({ parishId, kind, label: i.label, minutes: i.minutes, sortOrder: n })) }),
     ]);
     return { ok: true };
@@ -77,16 +78,9 @@ export class QaExcellenceService {
     if (!(await this.qa.isOfficer(actor))) throw new ForbiddenException('Only the QA unit runs the order of service.');
     const service = await this.prisma.qaService.findUnique({ where: { id: serviceId } });
     if (!service) throw new NotFoundException('Service not found.');
-    let segments = await this.prisma.qaSegment.findMany({ where: { serviceId }, orderBy: { sortOrder: 'asc' } });
-    if (!segments.length) {
-      const plan = await this.prisma.qaProgrammeItem.findMany({ where: { kind: service.kind, active: true }, orderBy: { sortOrder: 'asc' } });
-      if (plan.length) {
-        await this.prisma.qaSegment.createMany({ data: plan.map((p, n) => ({ serviceId, label: p.label, plannedMinutes: p.minutes, sortOrder: n })) });
-        segments = await this.prisma.qaSegment.findMany({ where: { serviceId }, orderBy: { sortOrder: 'asc' } });
-      }
-    }
+    const segments = await ensureSegments(this.prisma, service);
     const timing = runningOrderTiming(service.startsAt, segments, service.endedAt);
-    return { service, segments: segments.map((s, i) => ({ id: s.id, ...timing.segments[i] })), startDelay: timing.startDelay, plannedEnd: timing.plannedEnd, endOverrun: timing.endOverrun, endedAt: service.endedAt };
+    return { service, segments: segments.map((s, i) => ({ id: s.id, section: s.section, roleLabel: s.roleLabel || (s.leaderTeamId ? 'Led by' : 'Leader'), leaderName: s.leaderName, ...timing.segments[i] })), startDelay: timing.startDelay, plannedEnd: timing.plannedEnd, endOverrun: timing.endOverrun, endedAt: service.endedAt };
   }
 
   /** Mark the next part as started now (the previous one ends). */

@@ -1698,6 +1698,14 @@ model QaService {
   createdAt  DateTime      @default(now())
   // When the last item of the running order finished ("End service").
   endedAt    DateTime?
+  // Order of service: who coordinates it, which special-event template it
+  // started from, and when it was last sent to everyone taking part.
+  coordinatorPersonId String?
+  coordinatorName     String?
+  orderTemplateId     String?
+  orderSentAt         DateTime?
+  // A special event added by hand from the order-of-service page.
+  manual     Boolean       @default(false)
   runs       QaCheckRun[]
   arrivals   QaArrival[]
   issues     QaIssue[]
@@ -1803,12 +1811,33 @@ model QaProgrammeItem {
   id        String        @id @default(uuid())
   parishId  String
   kind      QaServiceKind
+  // A named special event (e.g. Crossover Service); empty = the usual order for this kind.
+  templateId String?
+  // Heading the part sits under, e.g. "First Service".
+  section   String?
   label     String
   minutes   Int
+  // Who takes the part: a person, a department, or just a name.
+  roleLabel      String?
+  leaderName     String?
+  leaderPersonId String?
+  leaderTeamId   String?
   sortOrder Int           @default(0)
   active    Boolean       @default(true)
 
   @@index([parishId, kind])
+  @@index([templateId])
+}
+
+// A named special event's usual order of service (e.g. Crossover Service, Holy Ghost Night).
+model QaProgrammeTemplate {
+  id        String   @id @default(uuid())
+  parishId  String
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([parishId])
 }
 
 // The running order of one service: planned length and when it actually started.
@@ -1816,8 +1845,13 @@ model QaSegment {
   id             String    @id @default(uuid())
   serviceId      String
   service        QaService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  section        String?
   label          String
   plannedMinutes Int
+  roleLabel      String?
+  leaderName     String?
+  leaderPersonId String?
+  leaderTeamId   String?
   sortOrder      Int       @default(0)
   startedAt      DateTime?
   startedById    String?
