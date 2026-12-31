@@ -11,6 +11,8 @@ import { arrivalOnTime, checklistRounds, isOnlineKind, ONLINE_KINDS, roundState,
 import { FEEDBACK_AREAS, FEEDBACK_LABELS, mean, runningOrderTiming } from './qa-score';
 
 const MIN = 60_000;
+/** Days after a service that its checks can still be filled in. */
+export const CATCH_UP_DAYS = 7;
 
 export interface Actor {
   sub: string;
@@ -105,10 +107,10 @@ export class QaService implements OnApplicationBootstrap {
     for (const [kind, items] of Object.entries(church.qa.programme ?? {}) as [QaServiceKind, { label: string; minutes: number }[]][]) {
       if (!items?.length) continue;
       await once(`qa-programme:${kind}`, async () => {
-        const current = await this.prisma.qaProgrammeItem.findMany({ where: { parishId, kind, active: true }, orderBy: { sortOrder: 'asc' }, select: { label: true, minutes: true } });
+        const current = await this.prisma.qaProgrammeItem.findMany({ where: { parishId, kind, templateId: null, active: true }, orderBy: { sortOrder: 'asc' }, select: { label: true, minutes: true } });
         if (current.length && !sameProgramme(current, GENERAL_PROGRAMME[kind] ?? [])) return; // edited by the church: leave it
         await this.prisma.$transaction([
-          this.prisma.qaProgrammeItem.deleteMany({ where: { parishId, kind } }),
+          this.prisma.qaProgrammeItem.deleteMany({ where: { parishId, kind, templateId: null } }),
           this.prisma.qaProgrammeItem.createMany({ data: items.map((i, n) => ({ parishId, kind, label: i.label, minutes: i.minutes, sortOrder: n })) }),
         ]);
       });
@@ -217,20 +219,25 @@ export class QaService implements OnApplicationBootstrap {
     const services = await this.upcoming(now);
     const canManage = await this.canManageChecklists(actor);
     const out = [];
-    for (const s of services.slice(0, 4)) {
+    // Past services (up to a week) with checks still to do, so they can be caught up.
+    const past = await this.prisma.qaService.findMany({
+      where: { endsAt: { gte: new Date(now.getTime() - CATCH_UP_DAYS * 24 * 60 * MIN), lt: new Date(now.getTime() - 12 * 60 * MIN) } },
+      orderBy: { startsAt: 'desc' },
+    });
+    for (const s of [...services.slice(0, 4), ...past]) {
+      const isPast = past.includes(s);
       const lists = (await this.checklistsFor(s.kind)).filter((c) => officer || (c.teamId && led.includes(c.teamId)));
       if (!lists.length) continue;
       const runs = await this.prisma.qaCheckRun.findMany({ where: { serviceId: s.id }, select: { checklistId: true, round: true, submittedAt: true, verifiedAt: true } });
       const names = await this.teamNames(lists.map((c) => c.teamId));
-      out.push({
-        service: s,
-        checks: lists.flatMap((c) =>
-          checklistRounds(c, s).map((r) => {
-            const run = runs.find((x) => x.checklistId === c.id && x.round === r.round);
-            return { checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt, state: roundState(r, run, now), items: c.items.length };
-          }),
-        ),
-      });
+      const checks = lists.flatMap((c) =>
+        checklistRounds(c, s).map((r) => {
+          const run = runs.find((x) => x.checklistId === c.id && x.round === r.round);
+          return { checklistId: c.id, name: c.name, team: c.teamId ? names.get(c.teamId) ?? null : null, anchor: c.anchor, round: r.round, opensAt: r.opensAt, dueAt: r.dueAt, state: roundState(r, run, now), items: c.items.length };
+        }),
+      );
+      const shown = isPast ? checks.filter((c) => c.state === 'overdue') : checks;
+      if (shown.length) out.push({ service: s, past: isPast, checks: shown });
     }
     return { officer, canManage, services: out };
   }
@@ -254,7 +261,9 @@ export class QaService implements OnApplicationBootstrap {
   async submit(actor: Actor, serviceId: string, checklistId: string, round: number, results: ResultInput[], notes: string | null, now = new Date()) {
     const f = await this.form(actor, serviceId, checklistId, round, now);
     if (now < f.round.opensAt) throw new BadRequestException(`This check opens at ${hhmm(f.round.opensAt)}.`);
-    if (now.getTime() > f.service.endsAt.getTime() + 6 * 60 * MIN) throw new BadRequestException('This service is over; the check can no longer be changed.');
+    // Officers are often worshipping during the service too, so checks can be
+    // filled in or corrected for a week afterwards (counted as late if after the due time).
+    if (now.getTime() > f.service.endsAt.getTime() + CATCH_UP_DAYS * 24 * 60 * MIN) throw new BadRequestException(`This service was more than ${CATCH_UP_DAYS} days ago, so its checks can no longer be changed.`);
     if (f.run?.verifiedAt) throw new BadRequestException('A QA officer has already verified this check.');
     const items = new Map(f.checklist.items.map((i) => [i.id, i]));
     if (!Array.isArray(results)) throw new BadRequestException('Please answer the checklist.');

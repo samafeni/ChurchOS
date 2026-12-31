@@ -125,6 +125,13 @@ describe('QA checks', () => {
     expect(alerts).toEqual(['Urgent from Facilities readiness walk: Did anyone seem unwell?']);
   });
 
+  it('can still be filled in after the service, for up to a week (counted as late)', async () => {
+    const { svc } = make({ hodOf: ['t1'] });
+    const answers = [{ itemId: 'i1', status: 'PASS' as const, rating: 5 }, { itemId: 'i2', status: 'PASS' as const, rating: 5 }];
+    await expect(svc.submit(member, 's1', 'c1', 0, answers, null, at('2027-01-05T20:00:00Z'))).resolves.toMatchObject({ ok: true, onTime: false });
+    await expect(svc.submit(member, 's1', 'c1', 0, answers, null, at('2027-01-11T09:00:00Z'))).rejects.toThrow(/more than 7 days ago/);
+  });
+
   it('does not open before its time', async () => {
     const { svc } = make({ hodOf: ['t1'] });
     await expect(svc.submit(member, 's1', 'c1', 0, [], null, at('2027-01-03T08:30:00Z'))).rejects.toThrow(/opens at 09:00/);

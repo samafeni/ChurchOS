@@ -116,6 +116,11 @@ export function QaCheckForm({ serviceId, checklistId, round }: { serviceId: stri
       </div>
 
       {notOpen && <p className="rounded-lg bg-navy-50 px-4 py-3 text-[15px] text-navy-700">This check opens at {hhmm(form.round.opensAt)}. You can look through the list now.</p>}
+      {form.state === 'overdue' && !locked && (
+        <p className="rounded-lg bg-gold-50 px-4 py-3 text-[15px] text-gold-700">
+          {new Date(form.service.endsAt) < new Date() ? 'The service is over, but you can still fill this in for up to 7 days afterwards.' : 'This check is past its due time, but you can still fill it in.'} It will show as done late.
+        </p>
+      )}
 
       <Card>
         <CardBody className="flex flex-col divide-y divide-ink/5 p-0">

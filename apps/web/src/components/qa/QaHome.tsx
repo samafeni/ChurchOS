@@ -21,7 +21,7 @@ interface MyCheck {
 interface MyChecks {
   officer: boolean;
   canManage?: boolean;
-  services: { service: QaServiceRow; checks: MyCheck[] }[];
+  services: { service: QaServiceRow; past?: boolean; checks: MyCheck[] }[];
 }
 
 // Service checks: the head of each department fills in their readiness
@@ -51,12 +51,12 @@ export function QaHome() {
 
       {data?.officer && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {data.services[0] && <QuickLink href={`/portal/qa/board/${data.services[0].service.id}`} icon={LayoutGrid} label="Live board" sub={data.services[0].service.name} />}
-          {data.services[0] && <QuickLink href={`/portal/qa/running/${data.services[0].service.id}`} icon={Timer} label="Running order" sub="Tap as each part starts" />}
+          {data.services[0] && !data.services[0].past && <QuickLink href={`/portal/qa/board/${data.services[0].service.id}`} icon={LayoutGrid} label="Live board" sub={data.services[0].service.name} />}
+          {data.services[0] && !data.services[0].past && <QuickLink href={`/portal/qa/running/${data.services[0].service.id}`} icon={Timer} label="Running order" sub="Tap as each part starts" />}
           <QuickLink href="/portal/qa/issues" icon={Wrench} label="Issues to fix" sub="From failed checks" />
           <QuickLink href="/portal/qa/scorecards" icon={Award} label="Excellence scorecards" sub="Monthly, by department" />
           {data.canManage && <QuickLink href="/portal/qa/checklists" icon={ListChecks} label="Checklists" sub="Items, times, repeats" />}
-          <QuickLink href="/portal/qa/programme" icon={ListOrdered} label="Order of service" sub="Planned timings" />
+          <QuickLink href="/portal/qa/order" icon={ListOrdered} label="Order of service" sub="Parts, who takes them, send out" />
           <QuickLink href="/portal/qa/poster" icon={QrCode} label="QR posters" sub="Check-in and feedback" />
         </div>
       )}
@@ -77,8 +77,15 @@ export function QaHome() {
         </Card>
       )}
 
-      {data?.services.map(({ service, checks }) => (
-        <Card key={service.id}>
+      {data?.services.map(({ service, past, checks }, i) => (
+        <div key={service.id} className="flex flex-col gap-3">
+        {past && !data.services[i - 1]?.past && (
+          <div>
+            <h2 className="font-display text-xl font-semibold text-ink">Catch up after the service</h2>
+            <p className="mt-1 text-[15px] text-ink-soft">Checks from the last 7 days that haven&apos;t been filled in yet. You can still do them now; they show as done late.</p>
+          </div>
+        )}
+        <Card>
           <CardBody className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-lg font-semibold text-ink">{service.name}</h2>
@@ -104,7 +111,7 @@ export function QaHome() {
                               {c.team ? `${c.team} · ` : ''}opens {hhmm(c.opensAt)}, due {hhmm(c.dueAt)} · {c.items} items
                             </span>
                           </span>
-                          <StateBadge state={c.state} />
+                          {past && c.state === 'overdue' ? <span className="text-sm font-semibold text-navy">Fill in now</span> : <StateBadge state={c.state} />}
                         </Link>
                       </li>
                     ))}
@@ -114,6 +121,7 @@ export function QaHome() {
             })}
           </CardBody>
         </Card>
+        </div>
       ))}
     </Container>
   );
